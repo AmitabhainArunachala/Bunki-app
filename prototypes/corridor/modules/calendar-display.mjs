@@ -62,7 +62,7 @@ export const calendarMember = anchor => members.has(anchor);
 // A missing entry means "leave the native renderer alone". A null span
 // means no per-token annotation. All-kana labels may already read aloud.
 export function calendarSlots(plan, tokens, {
-  allKana = false, author = false, guard = false, breaks = new Set(), annotations = new Set(), reserved = () => false, sealed = () => false,
+  nativeClock = false, allKana = false, author = false, guard = false, breaks = new Set(), annotations = new Set(), reserved = () => false, sealed = () => false,
 } = {}) {
   const slots = new Map();
   if (!plan?.valid || plan.byIndex?.length !== tokens.length) return slots;
@@ -96,6 +96,13 @@ export function calendarSlots(plan, tokens, {
     const kana = s => s.replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 96));
     const show = !(supplied && typeof reading === 'string' && kana(supplied) === kana(reading)) && !guard && status === 'proved' && typeof reading === 'string' && !!reading &&
       !annotations.has(end) && !part.some((t, i) => sealed(t, start + i));
+    // An always-visible clock whose original ruby already gives the exact
+    // transcript needs no replacement. Keep the token's own reading and
+    // English ladder. The coverage map still excludes it from study evidence.
+    if (nativeClock && show && !allKana && item.kind === 'time' &&
+        part.every(t => t.r && t.f?.length && t.f.map(p => p.t).join('') === t.s &&
+          t.f.map(p => p.r || p.t).join('') === t.r) &&
+        part.map(t => t.r).join('') === reading) continue;
     const face = show && allKana ? kanaFace(item, part) : null;
     const flat = face && face.join('') === reading;
     for (let i = start; i < end; i++) slots.set(i, {

@@ -189,7 +189,7 @@ const ARTICLE_WORDS = [
   ['90000171', 'アカイェス', '', 'n', 'person', 'Akayesu (Jean-Paul Akayesu, a Rwandan mayor found guilty of genocide in 1998)', '', ''],
   ['90000172', '円覚寺', 'えんがくじ', 'n', 'place', 'Engakuji (a Zen temple in Kamakura)', '', '', ['円覚|寺']],
   ['90000173', 'トヴェルスキー', '', 'n', 'person', 'Tversky (Amos Tversky, psychologist who worked with Daniel Kahneman)', '', ''],
-  ['90000174', '堕つる', 'おつる', 'exp', 'arch', 'to fall (into hell, into ruin)', 'The old form of 堕ちる.', '落ちる'],
+  ['90000174', '堕つる', 'おつる', 'v2t-k vi', 'arch', 'to fall (into hell, into ruin)', 'The old form of 堕ちる.', '落ちる'],
   ['90000175', '倦いて', 'あいて', 'exp', '', 'growing weary of; tired of', 'From the old verb 倦く, the same as 飽く.', '飽きる', ['倦|い|て']],
   ['90000176', '萍', 'うきぐさ,うきくさ', 'n', '', 'floating duckweed (a picture of a life without roots)', 'Also written 浮き草.', ''],
   ['90000177', '切り拓く', 'きりひらく', 'v5k vt', '', 'to open up (a path, one\'s own future); to clear (land)', 'Also written 切り開く.', '開く', ['切り|拓']],

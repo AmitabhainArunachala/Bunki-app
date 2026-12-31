@@ -1785,13 +1785,23 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     return { version, source, bodies, cacheName: `kairo:${SCOPE}:kairo-${version}` };
   }
 
-  function loadHandoffWorker({ source = SW, network, stores: sharedStores, getClients }) {
+  function loadHandoffWorker({
+    source = SW,
+    network,
+    stores: sharedStores,
+    getClients,
+    beforeMatch,
+  }) {
     const handlers = {};
     const stores = sharedStores ?? new Map();
     const record = { skipWaitingCalls: 0, claimCalls: 0, fetched: [] };
     const handle = (store) => ({
       addAll: async () => {},
-      match: async (key) => store.get(key.url ?? key)?.clone(),
+      match: async (key) => {
+        const url = key.url ?? key;
+        beforeMatch?.(url);
+        return store.get(url)?.clone();
+      },
       put: async (key, response) => {
         store.set(key.url ?? key, response.clone());
       },
@@ -2054,6 +2064,121 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     );
     expect(idAfterHandoff.sourceAssetSha256).toBe(genB.version);
     expect(await (await workerB.fetchPath('corridor.js')).text()).toBe('export const GEN = "B";');
+  });
+
+  it('refuses a handoff when another tab arrives while cached bytes are checked', async () => {
+    const gen = buildCustomRelease();
+    const tab = { id: 'first', url: SCOPE, postMessage() {} };
+    const clients = [tab];
+    const worker = loadHandoffWorker({
+      source: gen.source,
+      network: (path) => new Response(gen.bodies.get(path)),
+      getClients: () => [...clients],
+      beforeMatch(url) {
+        if (url === SCOPE + 'corridor.js' && clients.length === 1)
+          clients.push({ ...tab, id: 'late' });
+      },
+    });
+    await worker.run('install');
+    const result = await worker.send(
+      { type: 'kairo-sw/update/v1', action: 'ACTIVATE_UPDATE' },
+      tab,
+    );
+    expect(result).toMatchObject({ activated: false, reason: 'other-clients-open' });
+    expect(worker.record.skipWaitingCalls).toBe(0);
+  });
+
+  it.each(['STATUS', 'ACTIVATE_UPDATE'])(
+    'detects an early boot eviction while %s reads a later file',
+    async (action) => {
+      const gen = buildCustomRelease();
+      const tab = { id: 'tab', url: SCOPE, postMessage() {} };
+      let sawIndex = false;
+      const worker = loadHandoffWorker({
+        source: gen.source,
+        network: (path) => new Response(gen.bodies.get(path)),
+        getClients: () => [tab],
+        beforeMatch(url) {
+          if (url === SCOPE + 'index.html') sawIndex = true;
+          if (sawIndex && url === SCOPE + 'rooms/speak.css') {
+            worker.stores.get(gen.cacheName).delete(SCOPE + 'index.html');
+          }
+        },
+      });
+      await worker.run('install');
+      const result = await worker.send({ type: 'kairo-sw/update/v1', action }, tab);
+      expect(result.missing).toContain('index.html');
+      if (action === 'STATUS') expect(result.cacheReady).toBe(false);
+      else expect(result).toMatchObject({ activated: false, reason: 'cache-incomplete' });
+      expect(worker.record.skipWaitingCalls).toBe(0);
+    },
+  );
+
+  it('keeps the prior boot cache when a damaged waiting worker reaches activation without a tab', async () => {
+    const a = buildCustomRelease([], { 'index.html': 'index A' });
+    const b = buildCustomRelease([], { 'index.html': 'index B' });
+    let moduleReads = 0;
+    const prior = loadHandoffWorker({
+      source: a.source,
+      network: (path) => new Response(a.bodies.get(path)),
+      beforeMatch(url) {
+        if (url === SCOPE + 'corridor.js') moduleReads++;
+      },
+    });
+    await prior.run('install');
+    await prior.run('activate');
+    expect(moduleReads).toBe(0);
+    let online = true;
+    const next = loadHandoffWorker({
+      source: b.source,
+      stores: prior.stores,
+      network(path) {
+        if (!online) throw new TypeError('offline');
+        return new Response(b.bodies.get(path));
+      },
+    });
+    await next.run('install');
+    next.stores.get(b.cacheName).delete(SCOPE + 'index.html');
+    online = false;
+    await next.run('activate');
+    expect(next.record.claimCalls).toBe(0);
+    expect(
+      await prior.stores
+        .get(a.cacheName)
+        .get(SCOPE + 'index.html')
+        .clone()
+        .text(),
+    ).toBe('index A');
+    expect((await next.openPage('')).status).toBe(503);
+    online = true;
+    expect(await (await next.openPage('')).text()).toBe('index B');
+    online = false;
+    expect(await (await next.openPage('')).text()).toBe('index B');
+  });
+
+  it('rejects a wrong boot hit offline and restores the exact module when the network returns', async () => {
+    const gen = buildCustomRelease([], { 'corridor.js': 'GEN B' });
+    const tab = { id: 'tab', url: SCOPE, postMessage() {} };
+    let online = true;
+    const worker = loadHandoffWorker({
+      source: gen.source,
+      network(path) {
+        if (!online) throw new TypeError('offline');
+        return new Response(gen.bodies.get(path));
+      },
+    });
+    const status = () => worker.send({ type: 'kairo-sw/update/v1', action: 'STATUS' }, tab);
+    await worker.run('install');
+    await worker.run('activate');
+    worker.stores.get(gen.cacheName).set(SCOPE + 'corridor.js', new Response('GEN A'));
+    online = false;
+    expect((await status()).cacheReady).toBe(false);
+    expect((await worker.fetchPath('corridor.js')).status).toBe(503);
+    online = true;
+    expect(await (await worker.fetchPath('corridor.js')).text()).toBe('GEN B');
+    online = false;
+    expect((await status()).cacheReady).toBe(true);
+    expect(await (await worker.fetchPath('corridor.js')).text()).toBe('GEN B');
   });
 
   it('rejects a wrong generation of a cached boot module even when every URL is present', async () => {

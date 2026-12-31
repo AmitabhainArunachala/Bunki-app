@@ -1344,6 +1344,68 @@ const SWEEP_PRONUNCIATION_PROOFS = [
     basis: 'The source spells out 階猛（しな・たけし）氏. Token 24 now also reads 階 as しな. The complete printed pronunciation determines the bracket.' },
 ];
 
+// Independent, occurrence-bound checks for inflections whose recorded POS or
+// English cannot be compared literally. Never change the general resolver, borrow
+// another homograph's class, drop a token, or promote a gloss on its own.
+const reviewedCorrections = JSON.parse(readFileSync(new URL('./word-corrections.json', import.meta.url), 'utf8'));
+const reviewedEntries = JSON.parse(readFileSync(new URL('./dictionary-v2-article-entries.json', import.meta.url), 'utf8'));
+const gon = '6b5d6b750564e8baf0aabcfcb86218dd9447ff90b7014911c46fa9896a069301';
+const reviewedForms = [
+  // それに払い残しを足した額だ. The object of 足す is the unpaid balance.
+  // build-dictionary-v2.mjs documents this exact noun receipt despite the analyzer's 払い残す.
+  { article:'bunki-read-n2-japan-us-chip-fab', indices:[373], sha:'5e5287f8844218fd46adc6d0b771f03d8eb05ddd4ab8417d2d336a10e24fc3f1',
+    s:'払い残し', b:'払い残す', r:'はらいのこし', form:'払い残し', reading:'はらいのこし', gloss:'sum left unpaid', seq:'2845913', pos:['n'] },
+  // 地獄へ堕つること. The attributive verb modifies こと. Check both the
+  // article entry and its reviewed classical lemma, not an expression.
+  { article:'aozora:058059-1', indices:[400], sha:'eb7b3c4acec0990d5d4c0381662b146fa2c4c7d09b5ff8746822d4850e6e167f',
+    s:'堕つる', b:'堕つ', r:'おつる', form:'堕つる', reading:'おつる', gloss:'to fall (into hell, into ruin)', seq:'90000174', pos:['v2t-k','vi'],
+    lemma:['2013510','堕つ','おつ','to fall'] },
+  // そこからじっとのぞいて and 裏口からのぞいて both mean peeking in (覗く, never 除く).
+  { article:'aozora:000628', indices:[423,1943], sha:gon, s:'のぞい', b:'のぞく', r:'のぞい',
+    form:'のぞく', reading:'のぞく', gloss:'to peek in, to look in', pos:['v5k','vt'],
+    senses:[['1470840',0,'to peek (through a keyhole, gap, etc.)']] },
+  // ひどい目にあわされた. The person is subjected to something unpleasant.
+  // Both attested senses support this paraphrase, not the matching or meeting senses.
+  { article:'aozora:000628', indices:[2052], sha:gon, s:'あわさ', b:'あわす', r:'あわさ',
+    form:'あわす', reading:'あわす', gloss:'to make (someone) go through', pos:['v5s','vt'],
+    senses:[['2409950',1,'to subject to'],['1284460',4,'to cause to meet (e.g. an unpleasant fate)']] },
+];
+function reviewedClass(f, sha, tokens, indices, card) {
+  assert.equal(reviewedEntries.pin, '3.6.2+20260803141815');
+  assert.equal(sha, f.sha, 'reviewed text changed');
+  assert.deepEqual(indices, f.indices, 'reviewed token coordinates changed');
+  for (const index of indices) {
+    const { s,b,r,p,c } = tokens[index];
+    assert.deepEqual({s,b,r,p,c}, {s:f.s,b:f.b,r:f.r,p:'動詞',c:true});
+  }
+  assert.deepEqual([card.kind,card.word,card.reading || card.word,card.gloss], ['word',f.form,f.reading,f.gloss]);
+  const entry = meaningEntry(f.form, f.reading, f.gloss);
+  const proof = (seq, senseIndex, form, reading, gloss) => {
+    const actual = readingSenseProofs(bySeq.get(seq), detailOf(seq), form, reading, gloss);
+    assert.deepEqual(actual, [{seq,form,reading,senseIndex,gloss,pos:f.pos}]);
+    return actual[0];
+  };
+  if (f.senses) {
+    assert.deepEqual(entry,{from:'words',pos:[],proofs:[]});
+    assert.equal(reviewedCorrections.edition, 'jmdict-simplified ' + reviewedEntries.pin);
+    assert.deepEqual(reviewedCorrections.words.filter(([form]) => form === f.form), [[f.form,f.reading,f.gloss,f.s]]);
+    assert(regularVerbForms(f.reading,f.pos).has(f.r));
+    const proofs = f.senses.map(([seq,i,gloss]) => proof(seq,i,f.form,f.reading,gloss));
+    return { ...classEvidence('動詞',{proofs}), reviewedGloss:f.gloss, indices };
+  }
+  const [seq,form,reading,gloss] = f.lemma || [f.seq,f.form,f.reading,f.gloss];
+  const receipt = reviewedEntries.entries.find(row => row.seq === seq);
+  assert.deepEqual([receipt.spelling,receipt.reading],[form,reading]);
+  assert(receipt.receipts.some(r => r.article === f.article && r.token === indices[0] && r.s === f.s && r.b === f.b && r.r === f.r));
+  const source = proof(seq,0,form,reading,gloss);
+  const proofs = [{seq:f.seq,form:f.form,reading:f.reading,senseIndex:0,gloss:f.gloss,pos:f.pos}];
+  assert.deepEqual(entry,{from:'index',seq:f.seq,pos:f.pos,proofs});
+  if (f.lemma) return { ...classEvidence('動詞',entry), source };
+  const noun = source.pos.length === 1 && source.pos[0] === 'n' &&
+    source.form === tokens[indices[0]].s && source.reading === tokens[indices[0]].r;
+  return { proved:noun, required:true, unknown:!noun, pos:source.pos, proofs, source, reviewedClass:'名詞' };
+}
+
 function sweepEligibility(article, file, tokens) {
   const text = tokens.map(t => t.s).join('');
   const proofs = SWEEP_PRONUNCIATION_PROOFS.filter(p => p.article === article);
@@ -1450,7 +1512,9 @@ async function sweepCase(browser, contextOptions) {
         catch (error) { result.error = String(error.stack || error); }
         report.annotationChecks.push(result);
       }
-      for (const { index, token, occurrences } of distinct.values()) {
+      const reviewed = reviewedForms.filter(f => f.article === id);
+      for (const f of reviewed) assert([...distinct.values()].some(item => item.index === f.indices[0]), 'reviewed occurrence must be tapped');
+      for (const { index, token, occurrences, indices } of distinct.values()) {
         report.totals.tokens += 1;
         report.totals.occurrences += occurrences;
         article.occurrences += occurrences;
@@ -1473,6 +1537,12 @@ async function sweepCase(browser, contextOptions) {
         } else {
           report.totals.tapped += 1;
           const label = card.word || '', stated = k2h(card.reading || label), gloss = card.gloss || '';
+          const fixture = reviewed.find(f => f.indices[0] === index);
+          let reviewedEvidence;
+          if (fixture) {
+            try { reviewedEvidence = reviewedClass(fixture, eligibility.fileSha256, tokens, indices, card); }
+            catch (error) { out.issues.push(`reviewed class proof failed: ${error.message}`); }
+          }
           const asWritten = label === token.s && stated === k2h(token.r);
           // the label and the reading name one form: the dictionary form read the derived way, or the word as written read
           // as written — never the dictionary form beside the surface's reading (かえる read かえり; Codex 1352)
@@ -1509,7 +1579,7 @@ async function sweepCase(browser, contextOptions) {
             if (!entry) out.issues.push(`"${gloss}" belongs to no entry that writes ${label} and reads it ${stated}`);
             else {
               out.expressionSpan = exactExpressionSpan(tokens, index, label, stated);
-              out.classEvidence = classEvidence(token.p, entry,
+              out.classEvidence = reviewedEvidence || classEvidence(token.p, entry,
                 teExpressionFits(tokens, index, label, stated) || expressionFits(tokens, index, label, stated), out.expressionSpan);
               out.classUnknown = out.classEvidence.unknown;
               if (!out.classEvidence.proved) out.issues.push(out.classUnknown ? 'class evidence is unproved for this exact entry/form/reading/sense' : `${entry.seq || entry.from} is not a ${token.p} (${out.classEvidence.pos.join(' ')})`);

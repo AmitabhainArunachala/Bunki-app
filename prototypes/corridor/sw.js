@@ -855,6 +855,14 @@ async function verifyInstalledBootCore() {
     }
   };
   await Promise.all(Array.from({ length: 8 }, verifyNext));
+  // A key read by an early lane can be evicted before the last one settles.
+  if (!missing.length) {
+    const held = new Set((await cache.keys()).map((request) => request.url));
+    for (const url of required) {
+      if (!held.has(url)) missing.push(url.slice(SCOPE.length));
+    }
+    if (!missing.length && !(await caches.keys()).includes(CACHE_NAME)) missing.push(IDENTITY_PATH);
+  }
   if (missing.length) {
     installedRelease = undefined;
     return { ready: false, missing: missing.sort() };
@@ -910,6 +918,19 @@ async function handleActivateUpdate(data, source) {
       assetVersion: assetVersion ?? null,
     };
   }
+  const boot = await verifyInstalledBootCore();
+  if (!boot.ready) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'cache-incomplete',
+      missing: boot.missing,
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  // Check windows after the asynchronous scan, immediately before handoff.
   const force = data.force === true;
   const clients = await scopeWindowClients();
   if (!clients) {
@@ -939,18 +960,6 @@ async function handleActivateUpdate(data, source) {
         assetVersion: assetVersion ?? null,
       };
     }
-  }
-  const boot = await verifyInstalledBootCore();
-  if (!boot.ready) {
-    return {
-      type: UPDATE_CHANNEL,
-      ok: false,
-      activated: false,
-      reason: 'cache-incomplete',
-      missing: boot.missing,
-      version: VERSION,
-      assetVersion: assetVersion ?? null,
-    };
   }
   if (!activateUpdateFlight) {
     activateUpdateFlight = Promise.resolve()
@@ -1175,13 +1184,15 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(retirePreviewWorker());
     return;
   }
-  const activated = otherGenerations()
-    .then(async (keys) => {
-      if (STAMPED) await carryForwardPreservedAssets(keys).catch(() => {});
-      await Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key)));
-    })
-    .then(() => self.clients.claim())
-    .then(() => broadcastUpdateEvent('UPDATE_ACTIVATED'));
+  const activated = otherGenerations().then(async (keys) => {
+    // Closing the last window can activate a waiting worker without any update message.
+    // Keep the prior cache intact if the new core was damaged while waiting.
+    if (STAMPED && keys.length && !(await verifyInstalledBootCore()).ready) return;
+    if (STAMPED) await carryForwardPreservedAssets(keys).catch(() => {});
+    await Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key)));
+    await self.clients.claim();
+    await broadcastUpdateEvent('UPDATE_ACTIVATED');
+  });
   event.waitUntil(activated);
   activated.then(resumeFontFill, () => {});
 });
@@ -2177,7 +2188,11 @@ self.addEventListener('fetch', (event) => {
         const entryAudio = !navigation && audioAsset(entry.path);
         const entryRange = entryAudio ? (request.headers?.get?.('range') ?? null) : null;
         const entryIfRange = entryAudio ? (request.headers?.get?.('if-range') ?? null) : null;
-        const hit = skipCache ? undefined : await cache.match(canonical);
+        let hit = skipCache ? undefined : await cache.match(canonical);
+        // Treat a damaged boot hit as a miss. Only this release's verified bytes can replace it.
+        if (hit && (PRECACHE_URLS.has(canonical) || guidedAsset(entry.path))) {
+          hit = await verifiedResponse(hit, entry).catch(() => undefined);
+        }
         if (hit) {
           return {
             response: entryRange !== null ? await rangeResponse(hit, entryRange, entryIfRange) : hit,

@@ -1231,3 +1231,60 @@ test('the word web shows a slow example only on the plate still asking for it', 
     expect(section.isConnected).toBe(away);
   }
 });
+
+test.each([1, 6])(
+  'after %i polls under an open slip the example arrives with focus on the same glyph',
+  (polls) => {
+    const timers = [];
+    const glyph = { matches: (selector) => selector === '.ww-c-glyph' };
+    let slip = {};
+    let restored;
+    const next = {
+      querySelector: (selector) => ({
+        focus: ({ preventScroll }) => {
+          restored = [selector, preventScroll];
+        },
+      }),
+    };
+    const section = {
+      isConnected: true,
+      classList: { contains: () => false },
+      contains: (node) => node === glyph,
+      dataset: { wwCentre: 'word:元気' },
+      querySelector: () => null,
+      replaceWith: (replacement) => {
+        expect(replacement).toBe(next);
+        section.isConnected = false;
+      },
+    };
+    const document = { activeElement: slip, getElementById: (id) => (id === 'mini' ? slip : null) };
+    const host = vm.createContext({
+      window: new EventTarget(),
+      document,
+      miniAnchor: glyph,
+      setTimeout: (callback) => timers.push(callback),
+      wwTrail: () => [{ type: 'word', key: '元気' }],
+      D: { exampleDesk: { ready: () => true } },
+      sealStrip: null,
+      sealPending: null,
+      S: { stack: [] },
+      wwPassages: () => [{ target: '元気' }],
+      renderWordWeb: () => next,
+    });
+    vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+    vm.runInContext(corridorDeclarations('corridor.js', ['wwWatchPassages']), host);
+    host.wwWatchPassages(section, 0);
+    for (let tick = 0; tick < polls; tick++) {
+      timers.shift()?.();
+      expect(section.isConnected).toBe(true);
+      expect(restored).toBe(undefined);
+    }
+    // Escape returns focus to the headword button. No other gesture or refresh follows.
+    slip = null;
+    document.activeElement = glyph;
+    timers.shift()?.();
+    expect(section.isConnected).toBe(false);
+    expect(restored).toEqual(['.ww-c-glyph', true]);
+    expect(timers.length).toBe(0);
+  },
+);

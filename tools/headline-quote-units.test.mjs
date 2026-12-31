@@ -183,16 +183,16 @@ test('the sentence line of a word card has its final height in the step that mak
 // (its last row, "Study this sentence", stood under the cut for 2 to 6 px at 393 x 852; 2026-12-27). At most 24 px; more
 // than that keeps the cut below the kanji rows, and nothing moves. The actual placeFloating seats a card of the app's own
 // bands over a word in a scrolling page.
-const seat = corridorDeclarations('corridor.js', [
-  'rowCut',
-  'MINI_FADE',
-  'MINI_FADE_ROWS',
-  'MINI_INK',
-  'fadeCut',
-  'placeFloating',
-  'mustShowHeight',
-  'roomForCard',
-]);
+const seat =
+  corridorDeclarations('corridor.js', [
+    'rowCut',
+    'MINI_FADE',
+    'MINI_FADE_ROWS',
+    'MINI_INK',
+    'fadeCut',
+    'placeFloating',
+    'mustShowHeight',
+  ]) + corridorDeclarations('modules/return.mjs', ['roomForCard']);
 const ink = corridorDeclarations('modules/study-host.mjs', ['cardInk']);
 
 /** Seats the card over a word that leaves it `short` px less than its whole height, the page `scrolled` px down. */

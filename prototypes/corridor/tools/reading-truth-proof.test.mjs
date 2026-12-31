@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { addArticleWordDetails, articleWordRows } from '../modules/article-words.mjs';
@@ -256,4 +257,50 @@ test('思いがけない is an adjective the text cuts in two; a lone piece prov
   assert(classEvidence('動詞', entry, true, span).proved);
   assert(!classEvidence('動詞', entry, true, null).proved);
   assert(!classEvidence('動詞', { ...entry, proofs: entry.proofs.map(proof => ({ ...proof, pos: ['n'] })) }, true, span).proved);
+});
+
+test('the reviewed sweep requires the actual article, every occurrence, exact card, checked English and served class', () => {
+  const begin = verifier.indexOf('const reviewedCorrections ='), stop = verifier.indexOf('function sweepEligibility(',begin);
+  assert(begin >= 0 && stop > begin);
+  const own = articleWordRows(), details = addArticleWordDetails(new Map());
+  const lookup = seq => details.get(String(seq)) || detailOf(seq);
+  const served = resolver(lookup, (form, reading) => [...readAs(form,reading), ...own.filter(row => row[1] === form && row[5].includes(reading))]);
+  const check = (lookupDetail = lookup) => new Function('assert','readFileSync','base','classEvidence','regularVerbForms','readingSenseProofs','bySeq','detailOf','meaningEntry',
+    verifier.slice(begin,stop).replaceAll('import.meta.url','base') + '\nreturn { reviewedForms, reviewedClass, reviewedEntries, reviewedCorrections };')(
+      assert,readFileSync,import.meta.url,classEvidence,regularVerbForms,readingSenseProofs,bySeq,lookupDetail,served);
+  const { reviewedForms, reviewedClass } = check();
+  assert.deepEqual(reviewedForms.map(f => f.indices), [[373],[400],[423,1943],[2052]]);
+  for (const f of reviewedForms) {
+    const bytes = readFileSync(new URL(`../data/articles/${f.article.replace(':','-')}.json`,import.meta.url));
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const {tokens} = JSON.parse(bytes);
+    const card = {kind:'word',word:f.form,reading:f.reading,gloss:f.gloss};
+    const run = (judge = reviewedClass) => judge(f,sha,tokens,f.indices,card);
+    assert.equal(run().proved,true);
+    for (const change of [{kind:'particle'},{word:'別'},{reading:'よみ'},{gloss:'to remove'},{gloss:'to match (rhythm, speed, etc.)'}])
+      assert.throws(() => reviewedClass(f,sha,tokens,f.indices,{...card,...change}));
+    assert.throws(() => reviewedClass(f,'changed',tokens,f.indices,card));
+    assert.throws(() => reviewedClass(f,sha,tokens,[f.indices[0]+1],card));
+    for (const index of f.indices) {
+      const altered = tokens.slice();
+      altered[index] = {...tokens[index],r:'よみ'};
+      assert.throws(() => reviewedClass(f,sha,altered,f.indices,card));
+    }
+    const mutant = check();
+    if (f.senses) mutant.reviewedCorrections.words.find(([form]) => form===f.form)[2] = 'a different gloss';
+    else mutant.reviewedEntries.entries.find(r => r.seq === (f.lemma?.[0] || f.seq)).receipts = [];
+    assert.throws(() => run(mutant.reviewedClass));
+    for (const [seq,i] of f.senses || [[f.lemma?.[0] || f.seq,0]]) {
+      for (const pos of [[],['exp'],['adj-i'],['v5r']]) {
+        const wrong = structuredClone(lookup(seq));
+        wrong[3][i][0] = pos;
+        assert.throws(() => run(check(key => key===seq ? wrong : lookup(key)).reviewedClass));
+      }
+      const wrongSense = structuredClone(lookup(seq));
+      wrongSense[3][i][10] = [['a different meaning']];
+      assert.throws(() => run(check(key => key===seq ? wrongSense : lookup(key)).reviewedClass));
+      assert.throws(() => run(check(key => key===seq ? null : lookup(key)).reviewedClass));
+    }
+    assert.equal(run().proved,true);
+  }
 });

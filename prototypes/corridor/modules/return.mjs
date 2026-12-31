@@ -636,6 +636,41 @@ export function flushFit() {
   if (nodes) fitWith(nodes);
 }
 
+/** Ladder · D7 · how far the text must rise (+) or fall (−) so a seat beside the word holds a card of each height in turn
+ * (the whole card, then what it must show): the least move over the two sides, within what its scroller can scroll, with the
+ * word and its reading staying on the glass between the frame and the floor. When no height can be had, the move that gives
+ * the most room, if it gives more; else 0. */
+export function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop, belowOnly = false) {
+  const win = scroller === 'window';
+  const max = win ? document.documentElement.scrollHeight - window.innerHeight : scroller.scrollHeight - scroller.clientHeight;
+  for (const h of heights) {
+    let best = null;
+    // above the word: its card stays under the frame and the word over the floor; below it: the card ends over the floor and
+    // the word stays under the frame
+    const seats = [[r.bottom + 10 + h - floor, r.top - ceiling]];
+    if (!belowOnly) seats.unshift([r.bottom - floor, r.top - 10 - h - ceiling]);
+    for (const [low, high] of seats) {
+      const lo = Math.max(low, -at), hi = Math.min(high, max - at);
+      if (lo > hi) continue;
+      const s = Math.min(Math.max(0, lo), hi);
+      // Ladder R2 · D7 · in whole px and never short of the room it is for: away from 0 while that stays inside [lo, hi]
+      // (rounding to the nearest px gave back up to half a px: at 320×568 a box missed its fade by 0.2 px)
+      const whole = s < 0 ? Math.floor(s) : Math.ceil(s);
+      const move = whole >= lo && whole <= hi ? whole : Math.round(s);
+      if (best == null || Math.abs(move) < Math.abs(best)) best = move;
+    }
+    if (best != null && Math.abs(best) >= 1) return best;
+  }
+  // no height can be had beside the word wherever the text stands (a glass shorter than the card's must-show and its word:
+  // 390×520): the move that gives the card the most room, its word still on the glass, when that is more than it has.
+  // Standing still there cut it to what the word's middle left (131 px of 339: not one kanji row)
+  const sinks = Math.max(r.bottom - floor, -at), rises = Math.min(r.top - ceiling, max - at);
+  const roomAbove = (s) => belowOnly ? -Infinity : r.top - s - 10 - ceiling, roomBelow = (s) => floor - (r.bottom - s) - 10;
+  const now = Math.max(roomAbove(0), roomBelow(0));
+  const [move, room] = roomAbove(sinks) >= roomBelow(rises) ? [sinks, roomAbove(sinks)] : [rises, roomBelow(rises)];
+  return room > now + 1 && Math.abs(move) >= 1 ? Math.round(move) : 0;
+}
+
 // A shelf, illustration, or deck summary may still be shorter than it was on departure, and a browser silently clamps
 // scrollTo to the current document. Restore only the missing distance and yield immediately to the next action.
 function finishClampedReturn(goal, key) {

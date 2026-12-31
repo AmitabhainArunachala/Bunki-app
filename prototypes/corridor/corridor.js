@@ -35,7 +35,7 @@ import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFai
 import { lessonWithdrawals } from './modules/learning-map.mjs';
 import { addDevicePart, besideNote, importGuide, leftNote, personalCollectionsEmptyForAdoption, personalPort, putDevicePart, readDevicePart, refusalNote, roomPort, unkeptNote } from './modules/device-copy.mjs';
 import { appendReviewEnglish, appendReviewNotes, appendSavedNotes, learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
-import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
+import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, roomForCard, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
@@ -6824,7 +6824,7 @@ function openPassage(id, anchor = null) {
   if (id == null) throw new Error('source-unavailable');
   // An explicit source occurrence starts a new placement; it is not the
   // enclosing journey's bookmark, even when both belong to the same article.
-  const sourceAnchor = !anchor?.scaleReturn && (anchor?.sentenceOrigin || (Number.isInteger(anchor?.index) && anchor.index >= 0));
+  const sourceAnchor = !anchor?.scaleReturn && Number.isInteger(anchor?.index) && anchor.index >= 0;
   if (sourceAnchor) {
     retireScaleReturn();
     S.scaleVisit = null;
@@ -6862,8 +6862,6 @@ function openPassage(id, anchor = null) {
     S.glossed = new Set();
   }
   readingVisits += 1;
-  const openedVisit = readingVisits;
-  targetedReadingVisit = sourceAnchor ? readingVisits : -1;
   S.passageId = id;
   S.view = 'reader';
   // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
@@ -6872,18 +6870,10 @@ function openPassage(id, anchor = null) {
   S.readerScroll = scaleReturn ? scaleReturn.scroll : S.readerPos[id] || 0;
   S.stack = [];
   S.loadError = false;
-  render();
-  window.scrollTo(0, S.readerScroll);
   const restoreAnchor = () => {
     if (scaleReturn) return; // G6 placement belongs to the exact rendered occurrence, never centering.
-    if (S.view !== 'reader' || S.passageId !== id || openedVisit !== readingVisits) return;
-    // On a cold return the article may arrive after the sentence page closes.
-    // Match the saved wording against the loaded source before trusting its position.
-    const origin = anchor?.sentenceOrigin;
-    const from = origin && sentenceSource(origin.tokens, id, origin.start);
-    const index = origin ? (from && from.index + origin.offset) : anchor?.index;
-    if (!Number.isInteger(index)) return;
-    const token = readerTokenAtIndex(index);
+    if (S.view !== 'reader' || S.passageId !== id || !Number.isInteger(anchor?.index)) return;
+    const token = readerTokenAtIndex(anchor.index);
     if (!token) return;
     token.scrollIntoView({ block: 'center' });
     if (token.matches('button, .tok[data-para]')) focusProseWord(token, { preventScroll: true });
@@ -6893,15 +6883,17 @@ function openPassage(id, anchor = null) {
       token.addEventListener('blur', () => token.classList.remove('reading-place-focus'), { once: true });
     }
     const joined = token.dataset?.indexEnd != null;
-    const selected = joined ? joinedReaderTake(id, index, token) : passage()?.tokens?.[index];
-    if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, index, id);
+    const selected = joined ? joinedReaderTake(id, anchor.index, token) : passage()?.tokens?.[anchor.index];
+    if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, anchor.index, id);
     else if (joined && anchor.selectTarget !== false && S.readerTake?.p === id) {
       S.readerTake = null;
       syncReaderTakeSeal();
     }
     S.readerScroll = window.scrollY;
   };
-  requestAnimationFrame(restoreAnchor);
+  targetedReadingVisit = sourceAnchor ? { visit: readingVisits, epoch: recordEpoch, restoreAnchor } : null;
+  render();
+  window.scrollTo(0, S.readerScroll);
   const p = passage();
   if (p && !p.tokens) {
     ensureArticle(p)
@@ -6910,7 +6902,6 @@ function openPassage(id, anchor = null) {
           render();
           // the text just grew under us — restore the bookmark now it can hold
           window.scrollTo(0, S.readerScroll);
-          requestAnimationFrame(restoreAnchor);
         }
       })
       .catch((err) => {
@@ -10309,7 +10300,7 @@ function demonstrateWordLadder(reader, holder) {
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
   const readingVisit = readingVisits;
-  const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit !== readingVisits &&
+  const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit?.visit !== readingVisits &&
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
   if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
@@ -13787,40 +13778,6 @@ function mustShowHeight(card) {
   }
   return foot ? Math.ceil(foot) + 1 : box.height;
 }
-/** Ladder · D7 · how far the text must rise (+) or fall (−) so a seat beside the word holds a card of each height in turn
- * (the whole card, then what it must show): the least move over the two sides, within what its scroller can scroll, with the
- * word and its reading staying on the glass between the frame and the floor. When no height can be had, the move that gives
- * the most room, if it gives more; else 0. */
-function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop, belowOnly = false) {
-  const win = scroller === 'window';
-  const max = win ? document.documentElement.scrollHeight - window.innerHeight : scroller.scrollHeight - scroller.clientHeight;
-  for (const h of heights) {
-    let best = null;
-    // above the word: its card stays under the frame and the word over the floor; below it: the card ends over the floor and
-    // the word stays under the frame
-    const seats = [[r.bottom + 10 + h - floor, r.top - ceiling]];
-    if (!belowOnly) seats.unshift([r.bottom - floor, r.top - 10 - h - ceiling]);
-    for (const [low, high] of seats) {
-      const lo = Math.max(low, -at), hi = Math.min(high, max - at);
-      if (lo > hi) continue;
-      const s = Math.min(Math.max(0, lo), hi);
-      // Ladder R2 · D7 · in whole px and never short of the room it is for: away from 0 while that stays inside [lo, hi]
-      // (rounding to the nearest px gave back up to half a px: at 320×568 a box missed its fade by 0.2 px)
-      const whole = s < 0 ? Math.floor(s) : Math.ceil(s);
-      const move = whole >= lo && whole <= hi ? whole : Math.round(s);
-      if (best == null || Math.abs(move) < Math.abs(best)) best = move;
-    }
-    if (best != null && Math.abs(best) >= 1) return best;
-  }
-  // no height can be had beside the word wherever the text stands (a glass shorter than the card's must-show and its word:
-  // 390×520): the move that gives the card the most room, its word still on the glass, when that is more than it has.
-  // Standing still there cut it to what the word's middle left (131 px of 339: not one kanji row)
-  const sinks = Math.max(r.bottom - floor, -at), rises = Math.min(r.top - ceiling, max - at);
-  const roomAbove = (s) => belowOnly ? -Infinity : r.top - s - 10 - ceiling, roomBelow = (s) => floor - (r.bottom - s) - 10;
-  const now = Math.max(roomAbove(0), roomBelow(0));
-  const [move, room] = roomAbove(sinks) >= roomBelow(rises) ? [sinks, roomAbove(sinks)] : [rises, roomBelow(rises)];
-  return room > now + 1 && Math.abs(move) >= 1 ? Math.round(move) : 0;
-}
 /** Ladder · where a word's card travels: 'window' for a word that scrolls with the page, the element that scrolls it inside
  * a scrolling surface (a page), or null: a word that does not scroll (a fixed surface), a word inside a card, or no word set
  * in text (the sky, the Words room and the deck keep their cards where they are). */
@@ -16043,7 +16000,18 @@ let voiceLayer = null;
 let artEntries = null; // the words with an art entry (modules/art-entry.mjs); null until it has arrived: pages are then as they were
 // a private, monotonic reading visit: every committed opening of a passage is its own visit, even the same passage
 let readingVisits = 0;
-let targetedReadingVisit = -1;
+let targetedReadingVisit = null;
+// An article may already be cached while its name readings still hold back the prose.
+// Only the mounted text of this visit can consume a request to return to a word.
+function restoreReaderTarget(reader) {
+  const target = targetedReadingVisit;
+  if (!target?.restoreAnchor) return;
+  requestAnimationFrame(() => {
+    if (!reader.isConnected || target !== targetedReadingVisit || target.epoch !== recordEpoch || S.stack.length) return;
+    target.restoreAnchor?.();
+    target.restoreAnchor = null;
+  });
+}
 let cardFaceKey = '', cardFaceReview = null, cardFaceItem = null;
 /** The open article is being read (or its read gives way to a word for a moment): only pause stops it (M7). */
 function articleReadOn() {
@@ -16946,6 +16914,7 @@ function renderReader(main) {
   const originals = new Set(drawn.filter(({ token, index }) =>
     token === p.tokens[index] && token.readerSourceEnd === undefined).map(({ index }) => index));
   const calendar = calendarView(calendarSlots(calendarPlan(p), p.tokens, {
+    nativeClock: S.dials.furigana === 2 && S.dials.kanji === 0,
     allKana: S.dials.kanji === 2,
     author: p.rubySource === 'markup', breaks: paraBreaks, annotations: readingAnnotations,
     reserved: (t, i) => !originals.has(i) || crossRefs?.skip.has(i) || crossRefs?.doors.has(i) ||
@@ -17107,6 +17076,7 @@ function renderReader(main) {
   // Finish the paragraph/word accessibility tree before it joins the live reader.
   installReaderRoving(latinSpaces(reader, p));
   main.append(readerHelp(), reader);
+  restoreReaderTarget(reader);
   refreshRecordedReader(listenRow, reader);
   paintReaderEnglish(p);
   demonstrateWordLadder(reader, head);
@@ -28193,15 +28163,16 @@ function wwWatchPassages(section, tries) {
     const now = wwTrail().at(-1);
     if (!section.isConnected || section.classList.contains('ww-leaving')) return;
     const focused = section.contains(document.activeElement);
-    const centreFocused = focused && document.activeElement.matches('.ww-centre');
+    const focusTarget = focused && ['.ww-centre', '.ww-c-glyph'].find((selector) => document.activeElement.matches(selector));
     if (!now || section.dataset.wwCentre !== `${now.type}:${now.key}`) return;
     // Hfix-2e · a held word's strip (or a word's slip) standing on this plate keeps it: drawing the plate again would take
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
     // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
-    if ((focused && !centreFocused) || section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
+    if ((focused && !focusTarget) || section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
         (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor)) ||
         S.stack.some((page) => section.contains(ladderPages.get(page)?.anchor ?? null))) { // Back puts its slip on this plate
-      wwWatchPassages(section, tries + 1);
+      // A learner reading a slip or choosing where to save is not a failed lookup.
+      setTimeout(refresh, 1800);
       return;
     }
     const found = now.type === 'word' ? wwPassages(now.key, 1).length > 0 : !!wwKanjiPassage(now.key);
@@ -28212,7 +28183,7 @@ function wwWatchPassages(section, tries) {
     const next = renderWordWeb({ quiet: true });
     if (!next) return;
     replaceWordWeb(section, next);
-    if (centreFocused) next.querySelector('.ww-centre')?.focus({ preventScroll: true });
+    if (focusTarget) next.querySelector(focusTarget)?.focus({ preventScroll: true });
   };
   if (loading) loading.then(refresh, refresh);
   else setTimeout(refresh, 1800);

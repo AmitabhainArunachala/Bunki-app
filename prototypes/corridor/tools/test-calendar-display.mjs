@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarSlots, calendarView, calendarPress } from '../modules/calendar-display.mjs';
+import { calendarSlots, calendarView, calendarPress, calendarMember } from '../modules/calendar-display.mjs';
 import { resolveCalendarReadings } from '../modules/calendar-readings.mjs';
 const tokens = ['2009', '年', '12', '月', '付'].map(s => ({ s, b: s, f: [{t:s}], c: true }));
 const raw = JSON.stringify(tokens);
@@ -131,4 +131,43 @@ test('bank, review fragments and shelf scopes cannot borrow one another’s read
   assert.equal(bankAllowsWord(tokens,3),false);assert.equal(bankAllowsWord(tokens,7),true);
   for (const bad of [{sid:-1},{targetOffset:8},{passage:'news'},{start:2},{bank:false},{sid:undefined}])
     assert.equal(calendarExcerpt({...ex,...bad},null),null);
+});
+
+const clockTokens = () => [['六','ろく'],['時','じ'],['半','はん']].map(([s,r],i) =>
+  ({ s, b:s, r, c:i!==0, p:'名詞', f:[{ t:s, r }] }));
+test('Always may keep the original ruby on a proved clock without giving any piece study credit', () => {
+  const tokens = clockTokens(), saved = structuredClone(tokens);
+  const plan = calendarPlan({ id:'diary', text:'六時半', tokens });
+  assert.equal(plan.byIndex[1].reading,'ろくじはん');
+  const slots = calendarSlots(plan,tokens,{nativeClock:true});
+  const view = calendarView(slots,{make,reader:true,always:true});
+  for (const [index, token] of tokens.entries()) {
+    const node = make('span','tok',token.s);
+    assert.equal(slots.has(index),false);
+    assert.equal(view.put(index,node,node),node);
+    assert.equal(calendarPress(node),undefined);
+    assert.equal(calendarMember(node),true);
+    assert.equal(calendarAllowsWord(plan,index),false);
+  }
+  assert.deepEqual(tokens,saved);
+});
+test('a mismatched ruby, irregular hour, date, guard or other dial cannot use the native clock path', () => {
+  const tokens = clockTokens(), plan = resolveCalendarReadings(tokens);
+  assert.equal(calendarSlots(plan,tokens).get(1).span.reading,'ろくじはん');
+  const native = (ts,options={}) => calendarSlots(resolveCalendarReadings(ts),ts,{nativeClock:true,...options});
+  assert.equal(native(tokens,{allKana:true}).get(1).label,'じ');
+  for (const options of [{guard:true},{sealed:(_t,i)=>i===1},{annotations:new Set([3])}])
+    assert.equal(native(tokens,options).get(1).span,null);
+  for (const patch of [{r:'とき'},{f:[]},{f:[{t:'時',r:'とき'}]}]) {
+    const changed = clockTokens();
+    Object.assign(changed[1],patch);
+    assert.equal(native(changed).get(1).span.reading,'ろくじはん');
+  }
+  const mismatch = clockTokens();
+  mismatch[1].f = [{t:'字',r:'じ'}];
+  assert.equal(native(mismatch).get(1).span,null);
+  const four = [{s:'四',r:'よん',f:[{t:'四',r:'よん'}]},tokens[1]];
+  assert.equal(native(four).get(1).span.reading,'よじ');
+  const date = [['六','ろく'],['月','がつ'],['三','みっ'],['日','か']].map(([s,r])=>({s,r,f:[{t:s,r}]}));
+  assert.equal(native(date).get(1).span.reading,'ろくがつみっか');
 });

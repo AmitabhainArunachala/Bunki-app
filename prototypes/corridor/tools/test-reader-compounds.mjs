@@ -65,7 +65,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
       s==='#reader .tok[data-index="'+seen.span?.dataset.index+'"]'?seen.span:null},
   };
   const nav=fn(host,'openPassage');
-  const a=nav.indexOf('  const restoreAnchor = '),b=nav.indexOf('  requestAnimationFrame(restoreAnchor)',a);
+  const a=nav.indexOf('  const restoreAnchor = '),b=nav.indexOf('  targetedReadingVisit = sourceAnchor',a);
   assert.ok(a>=0&&b>a,'Locate the actual scheduled restore callback');
   const allNames=(s,names)=>names.split(' ').map(n=>fn(s,n));
   const source=[
@@ -299,4 +299,26 @@ test('ruby for a different spelling cannot rewrite even one kanji in any dial',(
     assert.equal(display(good).map(x=>x.t).join(''),kanji===2?'じてんしゃ':'自転車');
     assert.deepEqual(display({s:'車',r:'くるま'}),[{t:kanji===2?'くるま':'車'}]);
   }
+});
+
+
+test('Only mounted prose consumes a pending return once, including a delayed reading and a replaced visit',()=>{
+  const frames=[], calls=[], S={stack:[]};
+  const setup=new Function('requestAnimationFrame','S',
+    'let targetedReadingVisit, recordEpoch=4;\n'+fn(host,'restoreReaderTarget')+
+    '\nreturn {paint:restoreReaderTarget, visit:v=>targetedReadingVisit=v, changeRecord:()=>recordEpoch++}');
+  const reader=setup(cb=>frames.push(cb),S);
+  const place=id=>reader.visit({epoch:4,restoreAnchor:()=>calls.push(id)});
+  const paint=()=>{const body={isConnected:true};reader.paint(body);return body};
+  const flush=()=>{for(const cb of frames.splice(0))cb()};
+  assert.ok(fn(host,'renderReader').indexOf('restoreReaderTarget(reader)')>
+    fn(host,'renderReader').indexOf('if (waitForReaderNameReadings(main, reader, p)) return;'));
+  place(1);paint().isConnected=false;flush();
+  paint();place(2);flush();
+  S.stack.push({});paint();flush();S.stack.pop();
+  assert.deepEqual(calls,[]);
+  paint();paint();flush();paint();flush();
+  assert.deepEqual(calls,[2]);
+  place(3);paint();reader.changeRecord();flush();
+  assert.deepEqual(calls,[2]);
 });
