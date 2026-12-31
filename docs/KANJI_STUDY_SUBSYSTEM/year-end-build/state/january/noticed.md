@@ -66,8 +66,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
 
 ## In the tests of the complete run
 
-- **Two programs ask for the calendar day and are red between 00:00 and 04:00 UTC:** `prototypes/corridor/tools/verify-corridor.mjs` (line 3141, the rows "dojo · grading the taken card writes the deck" and "dojo · a drill grade writes evidence only") and `prototypes/corridor/tools/verify-source-kanji-practice.mjs` (line 522). The app files a day's
-  numbers under the study day, which begins at 04:00 of the learner's clock (`modules/study-day.mjs`). The tests should ask for `studyDayKey`. It is not about kanji, so whoever has the tests of the complete run in hand may take it.
+- **Two programs ask for the calendar day and are red between 00:00 and 04:00 UTC:** `prototypes/corridor/tools/verify-corridor.mjs` (the rows "dojo · grading the taken card writes the deck" and "dojo · a drill grade writes evidence only") and `prototypes/corridor/tools/verify-source-kanji-practice.mjs`. The app files a day's numbers under the study day, which begins at
+  04:00 of the learner's clock (`modules/study-day.mjs`). #421 of another session repairs both.
+- **One program will turn red with a newer Chromium:** `prototypes/corridor/tools/verify-prefetch-lifecycle.mjs`, case `real-pagehide-close`, puts an `unload` listener into the page to watch it close. Chromium 159 answers that with an error in the console, and the case allows no error. With the version GitHub uses today (153) it is green. The app itself has no such listener.
 
 ## Elsewhere in the app, seen in passing
 
