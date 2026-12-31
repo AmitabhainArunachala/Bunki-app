@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { fakeDocument } from '../../tools/support/fake-dom.mjs';
 
 function extract(name, start, end) {
   const s = readFileSync('prototypes/corridor/modules/' + name + '.mjs', 'utf8');
@@ -157,6 +158,8 @@ test('resume follows an existing band once after playback, never after a superse
   for (const mode of [
     'follow',
     'cover',
+    'reading',
+    'gloss',
     'hidden',
     'detach',
     'paused',
@@ -186,7 +189,9 @@ test('resume follows an existing band once after playback, never after a superse
         lit: 0,
         sentences: [{ els: [first] }],
       },
-      doc = { hidden: false };
+      { doc, html } = fakeDocument(),
+      token = html('span', { class: 'tok' });
+    doc.body.append(html('main', { id: 'reader' }, token));
     let current = 'a';
     const show = runInNewContext(
       extract('voice-layer', '  function followSentence(first)', "  /** The article's sentences") +
@@ -223,8 +228,17 @@ test('resume follows an existing band once after playback, never after a superse
     if (mode === 'next') reader.session.index++;
     if (mode === 'replaced') reader.session = { ...reader.session };
     if (mode === 'other') current = 'b';
+    // A lookup can start between the resume press and the queued frame.
+    if (mode === 'reading' || mode === 'gloss') token.dataset.ladderRung = mode;
     callback();
     assert.equal(measures, mode === 'follow' ? 1 : 0, mode);
     assert.equal(scrolled, measures);
+    if (token.dataset.ladderRung) {
+      delete token.dataset.ladderRung;
+      show(0, true);
+      callback();
+      assert.equal(measures, 1, mode);
+      assert.equal(scrolled, 1, mode);
+    }
   }
 });
