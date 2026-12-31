@@ -601,6 +601,30 @@ function holdWordDoor(key) {
   return true;
 }
 
+// Capture before the example promise can replace the button. Touch may never
+// focus it. Keep its plate through the click that follows pointerup.
+const wordOpenPress = new WeakMap();
+export function guardWordOpen(down) {
+  const button = down.target;
+  if (down.button !== 0 || down.isPrimary === false || !button?.classList?.contains('ww-open')) return;
+  wordOpenPress.get(button)?.abort();
+  const press = new AbortController();
+  wordOpenPress.set(button, press);
+  button.dataset.wwHolding = '1';
+  const release = (up) => {
+    if (up.type === 'blur' && up.target !== window) return;
+    if (up.pointerId != null && up.pointerId !== down.pointerId) return;
+    press.abort();
+    requestAnimationFrame(() => {
+      if (wordOpenPress.get(button) !== press) return;
+      wordOpenPress.delete(button);
+      delete button.dataset.wwHolding;
+    });
+  };
+  for (const type of ['pointerup', 'pointercancel', 'blur', 'pagehide'])
+    window.addEventListener(type, release, { signal: press.signal, capture: true });
+}
+
 export function replaceWordWeb(section, next) {
   let anchor;
   if (window.scrollY > 0 && S.view === 'search' && !S.stack.length && !S.navOpen) {

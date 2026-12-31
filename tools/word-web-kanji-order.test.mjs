@@ -25,6 +25,126 @@ vm.runInContext(
 );
 const kanjiOf = (word) => [...vm.runInContext('wwKanjiOf', web)(word)];
 
+const openPlate = [
+  corridorDeclarations(
+    'modules/return.mjs',
+    ['replaceWordWeb', 'wordOpenPress', 'guardWordOpen'],
+    ['wordOpenPress', 'guardWordOpen'],
+  ),
+  corridorDeclarations('corridor.js', ['wwDetail', 'wwWatchPassages']),
+  readFileSync(new URL('corridor.js', CORRIDOR), 'utf8')
+    .split('\n')
+    .find((line) =>
+      line.startsWith("window.addEventListener('pointerdown', event => guardWordOpen(event),"),
+    ) || '',
+].join('\n');
+
+for (const action of [
+  'click',
+  'repress',
+  'prior-focus',
+  'second-touch',
+  'late-release',
+  'pointercancel',
+  'blur',
+  'pagehide',
+  'secondary',
+  'leave',
+  'idle',
+]) {
+  test('Open the full entry protects an unfocused press through a late example · ' + action, () => {
+    const view = new EventTarget(),
+      timers = [],
+      frames = [],
+      opened = [];
+    let open,
+      key = '或';
+    // A touch need not focus Open or match :active while it waits for the click.
+    const section = {
+      isConnected: true,
+      classList: { contains: () => false },
+      contains: () => false,
+      dataset: { wwCentre: 'word:或' },
+      querySelector: (selector) =>
+        selector === '[data-ww-holding]' && 'wwHolding' in open.dataset ? open : null,
+      replaceWith: () => {
+        section.isConnected = false;
+      },
+    };
+    const host = vm.createContext({
+      window: view,
+      AbortController: globalThis.AbortController,
+      document: { activeElement: null, getElementById: () => null },
+      el: (_tag, kind) => {
+        const node = Object.assign(new EventTarget(), { dataset: {}, append() {} });
+        if (kind?.includes('ww-open')) {
+          open = node;
+          open.classList = { contains: (name) => kind.split(' ').includes(name) };
+        }
+        return node;
+      },
+      tx: (_ja, en) => en,
+      go: (node) => opened.push(node.id),
+      requestAnimationFrame: (callback) => frames.push(callback),
+      setTimeout: (callback) => timers.push(callback),
+      wwTrail: () => [{ type: 'word', key }],
+      D: { exampleDesk: { ready: () => true } },
+      sealStrip: null,
+      sealPending: null,
+      S: { stack: [] },
+      wwPassages: () => [{}],
+      renderWordWeb: () => ({}),
+    });
+    vm.runInContext(openPlate, host);
+    host.wwDetail({ centre: { type: 'word', key }, marks: [], senses: [], examples: [] }, section);
+    host.wwWatchPassages(section, 0);
+    const pointer = (type, id = 41) => {
+      const event = Object.assign(new Event(type), {
+        pointerId: id,
+        pointerType: 'touch',
+        button: 0,
+        isPrimary: id === 41,
+      });
+      Object.defineProperty(event, 'target', { value: open });
+      view.dispatchEvent(event);
+      open.dispatchEvent(event);
+    };
+    const frame = () => frames.splice(0).forEach((callback) => callback());
+    if (action === 'secondary') pointer('pointerdown', 42);
+    else if (action !== 'idle') {
+      pointer('pointerdown');
+      if (action === 'repress') {
+        pointer('pointerup');
+        pointer('pointerdown'); // the browser can reuse this ID before the old frame
+      }
+      if (action === 'prior-focus') {
+        // Capture-phase blur from a previously focused child follows pointerdown.
+        const blur = new Event('blur');
+        Object.defineProperty(blur, 'target', { value: new EventTarget() });
+        view.dispatchEvent(blur);
+      }
+      if (action === 'second-touch') pointer('pointerdown', 42);
+      if (action === 'second-touch' || action === 'late-release') pointer('pointerup', 42);
+      frame();
+      timers.shift()();
+      expect(section.isConnected).toBe(true);
+      if (action === 'click' || action === 'repress') {
+        pointer('pointerup');
+        timers.shift()(); // touchend precedes the click
+        expect(section.isConnected).toBe(true);
+        open.dispatchEvent(new Event('click'));
+      } else if (action === 'pagehide' || action === 'blur') view.dispatchEvent(new Event(action));
+      else pointer('pointercancel');
+      if (action === 'leave') key = '代る';
+    }
+    frame();
+    timers.shift()();
+    expect(opened).toEqual(action === 'click' || action === 'repress' ? ['或'] : []);
+    expect(section.isConnected).toBe(action === 'leave');
+    expect(timers).toEqual([]);
+  });
+}
+
 test('a late example cannot replace a word under a finger before its hold commits', () => {
   const button = new EventTarget();
   button.dataset = {};
