@@ -87,7 +87,7 @@ export function createSpeakRoom(host) {
   const t = (ja, en) => (host.english() ? en : ja);
   const st = {
     scene: null, sceneAsked: null, session: null, phase: 'rest', mode: 'talk', layer: null, status: null,
-    lastTakeEnd: 0, lastGesture: 0, voiceRetired: false, unlocked: false, ctx: null, workletReady: null, take: null,
+    lastTakeEnd: 0, lastGesture: 0, voiceRetired: false, unlocked: false, ctx: null, workletReady: null, pendingStream: null, take: null,
     micDenied: false, offline: false, requests: new Set(), playToken: 0, playing: null, keep: null, pastOpen: null,
     shadow: null, savedLines: null, epoch: 0, wavInfo: null, lastHeard: null, gum: 0,
     // cancellation generations: a voice job or a pending microphone belongs to the generation that started it
@@ -405,7 +405,11 @@ export function createSpeakRoom(host) {
       st.gum += 1;
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
       if (!wanted()) { stream.getTracks().forEach((track) => track.stop()); return; }
-      await ensureWorklet(st.ctx);
+      // Even before the graph is ready, a granted stream must stop on cancellation.
+      st.pendingStream = stream;
+      try { await ensureWorklet(st.ctx); }
+      finally { if (st.pendingStream === stream) st.pendingStream = null; else stream = null; }
+      if (!stream) return;
       if (!wanted()) { stream.getTracks().forEach((track) => track.stop()); return; }
       const source = st.ctx.createMediaStreamSource(stream);
       const node = new AudioWorkletNode(st.ctx, 'speak-take');
@@ -428,9 +432,9 @@ export function createSpeakRoom(host) {
       levelLoop(take);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
+      if (!wanted()) return;
       // what refused, for the instruments (never audio, never a key): which step and how
       st.micError = `${stream ? 'graph' : 'getUserMedia'}: ${error?.name || 'Error'}: ${String(error?.message || '').slice(0, 120)}`;
-      if (epoch !== st.epoch) return;
       st.micDenied = !stream && (error?.name === 'NotAllowedError' || error?.name === 'SecurityError');
       st.typeOnly = !stream;
       setStatus(st.micDenied ? 'mic-denied' : 'mic-missing');
@@ -448,6 +452,10 @@ export function createSpeakRoom(host) {
   /** End the take: every track stopped, the graph undone. keep returns the audio as a 16 kHz mono WAV. */
   async function endTake(keep) {
     const take = st.take;
+    if (st.pendingStream) {
+      for (const track of st.pendingStream.getTracks()) track.stop();
+      st.pendingStream = null;
+    }
     if (!take) return null;
     st.take = null;
     st.lastTakeEnd = Date.now();
@@ -470,9 +478,9 @@ export function createSpeakRoom(host) {
   /** Something outside the room took the microphone or the page: the take is discarded and the ring rests. */
   function interrupt(kind) {
     st.captureGen += 1;
-    if (st.take) void endTake(false);
+    void endTake(false);
     if (st.phase === 'listening') setPhase('rest');
-    setStatus(kind);
+    if (kind) setStatus(kind);
   }
 
   /* ---------------------------------------------------------------- sessions and turns */
@@ -798,8 +806,8 @@ export function createSpeakRoom(host) {
     if (st.layer === 'shadow' && !line) { closeLayer(); return; }
     const target = line || [...(s?.lines || [])].reverse().find((l) => l.who !== 'me' && l.text);
     if (st.phase === 'speaking') stopVoice();
-    // a take in progress is not a shadowing take: it is dropped and the ring rests until he taps
-    if (st.take) { void endTake(false); setPhase('rest'); }
+    // A pending permission belongs to the prior take, even before it has a stream.
+    if (st.take || st.phase === 'listening') interrupt();
     st.shadow = { line: target || null, result: null, mine: null };
     st.mode = target ? 'shadow' : st.mode;
     openLayer('shadow');
@@ -856,7 +864,7 @@ export function createSpeakRoom(host) {
     const s = st.session;
     if (!s) return;
     if (st.phase === 'speaking') stopVoice();
-    if (st.take) await endTake(false);
+    if (st.take || st.phase === 'listening') interrupt();
     abortRequests();
     s.ended = true;
     st.waitingForOpening = false;
@@ -901,7 +909,10 @@ export function createSpeakRoom(host) {
     const was = st.layer;
     st.layer = was === 'past-session' ? 'past' : null;
     if (was === 'shadow' && st.phase === 'speaking') stopVoice();
-    if (was === 'shadow') { st.shadow = null; st.mode = 'talk'; if (st.take) void endTake(false).then(() => setPhase('rest')); }
+    if (was === 'shadow') {
+      st.shadow = null; st.mode = 'talk';
+      if (st.take || st.phase === 'listening') interrupt();
+    }
     if (was === 'past-session') st.pastOpen = null;
     paintAll();
     return true;
@@ -1936,7 +1947,7 @@ export function createSpeakRoom(host) {
     st.turnToken += 1;
     st.turnBusy = false;
     stopVoice();
-    if (st.take) void endTake(false);
+    void endTake(false);
     abortRequests();
     // Redraws of this talk share the draft. Another talk must get a fresh field.
     st.typedFormEl?.remove();

@@ -104,7 +104,7 @@ function room({
     ? ['voiceLine', 'whenShown', 'playLine', 'speakThenListen']
     : ['voiceLine', 'playLine', 'speakThenListen'];
   vm.runInContext(names.map(lift).join(';\n'), sandbox);
-  return { sandbox, events, painted, show };
+  return { sandbox, events, painted, show, lift };
 }
 
 describe('nothing is said on a page he is not looking at', () => {
@@ -285,5 +285,239 @@ describe('B4: the Speak room says her line before it listens', () => {
     );
     for (const cls of note.className.split(/\s+/u).filter((name) => name !== 'speak-note'))
       expect(hidden.filter((selector) => selector.includes(`.${cls}`))).toEqual([]);
+  });
+});
+
+describe('only the current listening request may keep a microphone', () => {
+  const micRoom = () => {
+    const { sandbox, lift } = room();
+    const { st } = sandbox;
+    const requests = [];
+    st.epoch = st.captureGen = 0;
+    st.mode = 'talk';
+    st.session.lines = [{ index: 1, who: 'tutor', text: 'こんにちは' }];
+    st.session.firstTapDone = true;
+    st.ctx = {
+      state: 'running',
+      sampleRate: 48000,
+      createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    };
+    Object.assign(sandbox, {
+      audio: null,
+      window: { scrollTo() {} },
+      navigator: {
+        mediaDevices: {
+          getUserMedia: () => new Promise((grant, deny) => requests.push({ grant, deny })),
+        },
+      },
+      ensureWorklet: async () => {},
+      AudioWorkletNode: class {
+        port = { postMessage() {} };
+        disconnect() {}
+      },
+      performance: { now: () => 0 },
+      setStatus: (kind) => {
+        st.status = kind;
+      },
+      paintAll() {},
+      primeInGesture() {},
+      canRequest: () => true,
+      levelLoop() {},
+      setTimeout,
+    });
+    const names = [
+      'startListening',
+      'endTake',
+      'finishTake',
+      'onRing',
+      'onShadow',
+      'openLayer',
+      'closeLayer',
+      'onVisibility',
+      'interrupt',
+      'onEnd',
+      'saveNotes',
+      'abortRequests',
+      'leaveSession',
+      'stopVoice',
+    ];
+    vm.runInContext(names.map(lift).join(';\n'), sandbox);
+    const grant = (index) => {
+      const track = {
+        readyState: 'live',
+        stop() {
+          this.readyState = 'ended';
+        },
+        addEventListener() {},
+      };
+      requests[index].grant({ getTracks: () => [track] });
+      return track;
+    };
+    return { app: sandbox, st, requests, grant };
+  };
+
+  for (const edge of ['enter', 'exit', 'hidden']) {
+    it(
+      edge + ' while permission is pending drops a late stream and permits a fresh take',
+      async () => {
+        const { app, st, grant } = micRoom();
+        if (edge === 'exit') app.onShadow();
+        const waiting = app.startListening();
+        if (edge === 'enter') app.onShadow();
+        if (edge === 'exit') app.closeLayer();
+        if (edge === 'hidden') {
+          app.document.hidden = true;
+          app.onVisibility();
+          app.document.hidden = false;
+        }
+        const late = grant(0);
+        await waiting;
+        expect([st.phase, !!st.take, late.readyState]).toEqual(['rest', false, 'ended']);
+        const retry = app.startListening();
+        const fresh = grant(1);
+        await retry;
+        expect([st.phase, !!st.take, fresh.readyState]).toEqual(['listening', true, 'live']);
+      },
+    );
+
+    it(edge + ' stops an active track', async () => {
+      const { app, st, grant } = micRoom();
+      if (edge === 'exit') app.onShadow();
+      const waiting = app.startListening();
+      const track = grant(0);
+      await waiting;
+      if (edge === 'enter') app.onShadow();
+      if (edge === 'exit') app.closeLayer();
+      if (edge === 'hidden') {
+        app.document.hidden = true;
+        app.onVisibility();
+      }
+      await Promise.resolve();
+      expect([!!st.take, st.phase, track.readyState]).toEqual([false, 'rest', 'ended']);
+    });
+  }
+
+  for (const edge of ['enter', 'exit', 'hidden', 'repeat', 'end', 'leave']) {
+    it(edge + ' stops a granted stream even while the audio graph is starting', async () => {
+      const { app, st, grant } = micRoom();
+      st.requests = new Set();
+      st.session.remember = [];
+      let resume;
+      let began;
+      const starting = new Promise((resolve) => {
+        began = resolve;
+      });
+      app.ensureWorklet = () =>
+        new Promise((resolve) => {
+          resume = resolve;
+          began();
+        });
+      if (edge === 'exit') app.onShadow();
+      const pending = app.startListening();
+      const stream = grant(0);
+      await starting;
+      if (edge === 'enter') app.onShadow();
+      if (edge === 'exit') app.closeLayer();
+      if (edge === 'hidden') {
+        app.document.hidden = true;
+        app.onVisibility();
+      }
+      if (edge === 'repeat') app.onRing();
+      if (edge === 'end') await app.onEnd();
+      if (edge === 'leave') app.leaveSession();
+      const before = stream.readyState;
+      resume();
+      await pending;
+      expect([before, stream.readyState, !!st.take]).toEqual(['ended', 'ended', false]);
+    });
+  }
+
+  for (const active of [true, false]) {
+    it(
+      'End withdraws ' + (active ? 'active' : 'pending') + ' capture before notes save',
+      async () => {
+        const { app, st, grant } = micRoom();
+        let acknowledge;
+        const writes = [];
+        st.requests = new Set();
+        st.voiceGen = 0;
+        st.session.remember = ['test'];
+        st.session.savedNotes = [];
+        app.host.commitTurn = (rows) =>
+          new Promise((resolve) => {
+            writes.push(rows);
+            acknowledge = () => resolve({ ok: true });
+          });
+        const pending = app.startListening();
+        let track;
+        if (active) {
+          track = grant(0);
+          await pending;
+        }
+        const ending = app.onEnd();
+        await Promise.resolve();
+        expect(writes).toHaveLength(1);
+        expect(writes[0][0].surface).toBe('speak-notes');
+        expect(st.session.ended).toBe(true);
+        expect(st.session.savedNotes).toHaveLength(0);
+        if (!active) {
+          track = grant(0);
+          await pending;
+        }
+        expect([!!st.take, track.readyState]).toEqual([false, 'ended']);
+        acknowledge();
+        await ending;
+        expect(st.session.savedNotes).toHaveLength(1);
+        expect([st.layer, st.phase]).toEqual(['lookback', 'rest']);
+      },
+    );
+  }
+
+  it('the current denial still offers typing', async () => {
+    const { app, st, requests } = micRoom();
+    const pending = app.startListening();
+    requests[0].deny({ name: 'NotAllowedError' });
+    await pending;
+    expect([st.status, st.phase, st.typeOnly, st.micDenied]).toEqual([
+      'mic-denied',
+      'rest',
+      true,
+      true,
+    ]);
+  });
+
+  for (const deny of [false, true]) {
+    it('a superseded ' + (deny ? 'denial' : 'grant') + ' cannot disturb a new take', async () => {
+      const { app, st, grant, requests } = micRoom();
+      const first = app.startListening();
+      app.document.hidden = true;
+      app.onVisibility();
+      app.document.hidden = false;
+      const second = app.startListening();
+      const current = grant(1);
+      await second;
+      const old = deny ? requests[0].deny({ name: 'NotAllowedError' }) : grant(0);
+      await first;
+      if (!deny) expect(old.readyState).toBe('ended');
+      expect([st.phase, !!st.take, current.readyState, !!st.typeOnly, !!st.micDenied]).toEqual([
+        'listening',
+        true,
+        'live',
+        false,
+        false,
+      ]);
+    });
+  }
+
+  it('a second tap withdraws permission and a third may ask again', async () => {
+    const { app, st, grant, requests } = micRoom();
+    const pending = app.startListening();
+    app.onRing();
+    await Promise.resolve();
+    const stale = grant(0);
+    await pending;
+    expect([st.phase, stale.readyState]).toEqual(['rest', 'ended']);
+    app.onRing();
+    expect(requests).toHaveLength(2);
   });
 });
