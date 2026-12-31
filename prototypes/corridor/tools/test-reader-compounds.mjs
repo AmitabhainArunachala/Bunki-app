@@ -45,9 +45,9 @@ const once=n=>n.events.click({stopPropagation(){}});
 // construction, sentence door, target rendering, article link, restore
 // callback and toolbar decision. No dictionary index, storage, layout,
 // network or asynchronous reading resolution are injected into the test.
-function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
+function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict,frame=cb=>cb()}={}){
   const D={passages:[p],dict:lexicon,exampleDesk:{}};
-  const S={view:'reader',passageId:p.id,dials:{kanji:0,furigana:0},readerTake:null};
+  const S={view:'reader',passageId:p.id,stack:[],readerPos:{},dials:{kanji:0,furigana:0},readerTake:null};
   const seen={};
   const hooks={D,S,el,calendarExcerpt,calendarView,calendarSlots,calendarMember,planSafeClozePrompt,
     READER_SENSE_OFFSETS:offsets,markTeFormAuxiliaries(){},learnerSourceLabel:q=>q.title,
@@ -57,30 +57,31 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
     tx:ja=>ja,withEn:n=>n,biLabel:el,exampleCredits:()=>[],creditSources(){},
     sentenceEnglish(_line,_p,ex){seen.english=ex},
     go:n=>seen.next=n,scaleNodeBelongs:()=>false,keepNavigationReturn(){},
-    openPassage:(id,anchor)=>{seen.home={id,anchor}},
-    passage:()=>p,window:{scrollY:730},syncReaderTakeSeal(){},articleEnglish:()=>'',completeExampleEnglish(_line,node){seen.english=node},renderSentenceWords(){},GODAN_ROW(){},renderSentenceEnding(){},
+    openPassage:(id,anchor)=>{seen.home={id,anchor};return real.restore(id,anchor)},
+    requestAnimationFrame:frame,roomTransitionUpdating:true,pageEpoch:3,
+    render(){},keepScroll(){},retireScaleReturn(){},stopReadAloud(){},
+    passage:()=>p,window:{scrollY:730,scrollTo(_x,y){this.scrollY=y}},syncReaderTakeSeal(){},articleEnglish:()=>'',completeExampleEnglish(_line,node){seen.english=node},renderSentenceWords(){},GODAN_ROW(){},renderSentenceEnding(){},
     focusProseWord:node=>seen.focus=node,
     readerTokenAtIndex:()=>seen.span,
     document:{createTextNode:t=>el('#text','',t),querySelector:s=>
       s==='#reader .tok[data-index="'+seen.span?.dataset.index+'"]'?seen.span:null},
   };
-  const nav=fn(host,'openPassage');
-  const a=nav.indexOf('  const restoreAnchor = '),b=nav.indexOf('  targetedReadingVisit = sourceAnchor',a);
-  assert.ok(a>=0&&b>a,'Locate the actual scheduled restore callback');
   const allNames=(s,names)=>names.split(' ').map(n=>fn(s,n));
   const source=[
     ...'KATA_TO_HIRA_OFFSET READER_KANA TOKEN_CONTEXT annotationKana ANNOTATION_DIGITS SENSE_MUST_END SENSE_MUST_NOT SENSE_NUMBER SENSE_NUMBER_WORD'.split(' ').map(n=>declaration(host,n)),
     declaration(dictionary,'READER_COMPOUND_POS'),
     declaration(dictionary,'CUT_WORDS'),
-    'let ladderVisit=null;',
+    'let ladderVisit=null,recordEpoch=4,readingVisits=0,targetedReadingVisit=-1,pendingReaderTarget=null,learningSourceVisit=null;',
     ...allNames(host,'kataToHira markSenseContext ownSentenceExample calendarPlanForSentence renderSentenceTokens setReaderTake chromeKeepTarget'),
     ...allNames(dictionary,'exampleReadingStem lemmaTakesForm readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord wordStandsAt displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),
     ...allNames(worlds,'sentenceSource sentenceDoor renderSentenceNode'),
     fn(capture,'readerTakeCurrent'),
     ...['joinedReaderTake'].filter(n=>host.includes('function '+n+'(')).map(n=>fn(host,n)),
     fn(dictionary,'sentenceReaderCut'),
-    'function restore(id,anchor){const scaleReturn=null;\n'+nav.slice(a,b)+'\nrestoreAnchor();}',
-    'return {restore,chromeKeepTarget,stage:v=>ladderVisit=v,markSenseContext,ownSentenceExample,renderSentenceTokens,renderSentenceNode,sentenceDoor,readerRenderedTokens,glossaryCrossRefPlan,group:(ex,source,target,annotations,plan)=>sentenceReaderCut(ex,source,target,annotations,plan,at=>at===ex.targetOffset).groups};',
+    // Keep the sentence door spy separate from the complete production opening.
+    'const restore=(()=>{\n'+fn(host,'openPassage')+'\nreturn openPassage;})();',
+    fn(host,'restoreReaderTarget'),
+    'return {restore,paint:restoreReaderTarget,changeRecord:()=>recordEpoch++,chromeKeepTarget,stage:v=>ladderVisit=v,markSenseContext,ownSentenceExample,renderSentenceTokens,renderSentenceNode,sentenceDoor,readerRenderedTokens,glossaryCrossRefPlan,group:(ex,source,target,annotations,plan)=>sentenceReaderCut(ex,source,target,annotations,plan,at=>at===ex.targetOffset).groups};',
   ].join('\n');
   const real=Function(...Object.keys(hooks),source)(...Object.values(hooks));
   real.markSenseContext(p.tokens,p.id);
@@ -303,22 +304,32 @@ test('ruby for a different spelling cannot rewrite even one kanji in any dial',(
 
 
 test('Only mounted prose consumes a pending return once, including a delayed reading and a replaced visit',()=>{
-  const frames=[], calls=[], S={stack:[]};
-  const setup=new Function('requestAnimationFrame','S',
-    'let targetedReadingVisit, recordEpoch=4;\n'+fn(host,'restoreReaderTarget')+
-    '\nreturn {paint:restoreReaderTarget, visit:v=>targetedReadingVisit=v, changeRecord:()=>recordEpoch++}');
-  const reader=setup(cb=>frames.push(cb),S);
-  const place=id=>reader.visit({epoch:4,restoreAnchor:()=>calls.push(id)});
-  const paint=()=>{const body={isConnected:true};reader.paint(body);return body};
+  const frames=[], calls=[], p=article('n4-bicycle');
+  const {S,real,show,seen}=boundary(p,{frame:cb=>frames.push(cb)});
+  const place=index=>{
+    seen.span=null;
+    real.restore(p.id,{index,selectTarget:false});
+  };
+  const paint=index=>{
+    const body={isConnected:true};
+    const span=show(index,null,p.tokens[index].s);
+    span.scrollIntoView=()=>calls.push(index);
+    real.paint(body);
+    return body;
+  };
   const flush=()=>{for(const cb of frames.splice(0))cb()};
-  assert.ok(fn(host,'renderReader').indexOf('restoreReaderTarget(reader)')>
-    fn(host,'renderReader').indexOf('if (waitForReaderNameReadings(main, reader, p)) return;'));
-  place(1);paint().isConnected=false;flush();
-  paint();place(2);flush();
-  S.stack.push({});paint();flush();S.stack.pop();
+  const render=fn(host,'renderReader');
+  const wait=render.indexOf('if (waitForReaderNameReadings(main, reader, p)) return;');
+  const attach=render.indexOf('main.append(readerHelp(), reader);');
+  assert.ok(wait>=0&&attach>wait&&render.indexOf('restoreReaderTarget(reader)')>attach);
+  place(1);flush();paint(1).isConnected=false;flush();
   assert.deepEqual(calls,[]);
-  paint();paint();flush();paint();flush();
+  paint(1);place(2);flush();
+  S.stack.push({});paint(2);flush();S.stack.pop();
+  assert.deepEqual(calls,[]);
+  paint(2);paint(2);flush();paint(2);flush();
   assert.deepEqual(calls,[2]);
-  place(3);paint();reader.changeRecord();flush();
+  place(3);paint(3);real.changeRecord();flush();
   assert.deepEqual(calls,[2]);
+  assert.equal(S.readerTake,null);
 });
