@@ -262,6 +262,9 @@ function roomCardJournal(journal,learner,cards) {
   const settle=async (entry,wordOf)=>{
     if(entry?.type==='card-request'){
       const word=typeof wordOf==='function'?await wordOf().catch(()=>null):null;
+      // Reading Encounters can offer Undo while the passage is still loading.
+      // Only an undo of this exact command cancels its keep, even after a new request.
+      if(journal.readEntries().some(row=>row?.type==='undo'&&row.data?.targetCmdId===entry.cmdId))return;
       const outcome=await cards.keep({surface:entry.data?.surface||'',lemma:word?.lemma||'',reading:word?.reading||entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
       if(!CARD_KEPT.has(outcome?.status))return;
       // An existing card is not ours to remove. Acknowledge the request's

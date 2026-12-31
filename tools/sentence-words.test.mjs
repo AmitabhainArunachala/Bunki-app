@@ -3710,13 +3710,17 @@ async function roomRequestFixture(keep, disk = new Map()) {
     storage,
   });
   const room = roomCardJournal(journal, learner, { keep });
-  const save = () =>
-    room.appendAsync('card-request', {
-      surface: '期待',
-      reading: 'きたい',
-      contextTaskKey: 'passage',
-      contextSentence: '期待した。',
-    });
+  const save = (wordOf) =>
+    room.appendAsync(
+      'card-request',
+      {
+        surface: '期待',
+        reading: 'きたい',
+        contextTaskKey: 'passage',
+        contextSentence: '期待した。',
+      },
+      wordOf,
+    );
   const undo = (targetCmdId) => room.appendAsync('undo', { targetCmdId });
   return { journal, save, undo };
 }
@@ -3899,6 +3903,50 @@ test('the Study undo checks its original card without writing before the journal
       }
       assert.equal(journal.readProjection().pendingCount, 0);
     } finally {
+      journal.dispose();
+    }
+  }
+});
+
+test('Undo while the passage loads cancels only that request, even after another save', async () => {
+  for (const replace of [false, true]) {
+    const calls = [];
+    const { journal, save, undo } = await roomRequestFixture(async ({ surface }) => {
+      calls.push(surface);
+      return { status: 'created', undo: async () => true };
+    });
+    let entered, release;
+    const started = new Promise((resolve) => {
+      entered = resolve;
+    });
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      const original = save(() => {
+        entered();
+        return held;
+      });
+      await started;
+      const [pending] = journal.readEntries();
+      assert.equal(pending.durability, 'pending');
+      await undo(pending.cmdId);
+      const request = () => Object.values(journal.readProjection().cardRequests)[0];
+      assert.equal(request().status, 'cancelled');
+      const replacement = replace ? await save() : null;
+      if (replacement) {
+        assert.equal(request().cmdId, replacement.cmdId);
+        assert.equal(request().durability, 'durable');
+        assert.deepEqual(calls, ['期待']);
+      }
+      release({ lemma: '期待', reading: 'きたい' });
+      await original;
+      assert.deepEqual(calls, replace ? ['期待'] : []);
+      assert.equal(request().cmdId, replacement?.cmdId ?? pending.cmdId);
+      assert.equal(request().status, replace ? 'requested' : 'cancelled');
+      assert.equal(journal.readEntries().length, replace ? 3 : 2);
+    } finally {
+      release();
       journal.dispose();
     }
   }
