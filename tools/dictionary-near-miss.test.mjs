@@ -485,6 +485,16 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
     expect(articleWordAt({ s: 'デ', p: '助詞' }, { at: () => null })).toBe(null);
   });
 
+  it('嗅がす opens its own entry, to let someone smell, and not 嗅ぐ, to smell', () => {
+    // aozora:053224-1: 土の香を嗅がして, he lets the cat smell the earth
+    const at = json(`data/articles/${files.get('aozora:053224-1')}`).tokens.findIndex(
+      ({ s }) => s === '嗅がし',
+    );
+    const [, form, reading, , seq] = press('aozora:053224-1', at);
+    const row = byForm.get(form).find((one) => !seq || one[0] === seq);
+    expect([form, reading, row[6]]).toEqual(['嗅がす', 'かがす', ['to let (someone) smell']]);
+  });
+
   it('the added entries are whole, numbered above JMdict’s, and repeat none of its words', () => {
     const wrong = [];
     let last = 90000000;
