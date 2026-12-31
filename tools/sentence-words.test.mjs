@@ -3823,3 +3823,83 @@ test('a reopened room may still cancel a waiting request', async () => {
     again.journal.dispose();
   }
 });
+
+test('a Study undo refused before append leaves its saving receipt intact', async () => {
+  for (const refusal of ['false', 'throws']) {
+    let calls = 0;
+    const { journal, save, undo } = await roomRequestFixture(async () => ({
+      status: 'created',
+      canUndo() {
+        if (refusal === 'throws') throw Error('no longer available');
+        return false;
+      },
+      undo: async () => {
+        calls++;
+        return true;
+      },
+    }));
+    try {
+      const first = await save();
+      const original = journal.readEntries();
+      await assert.rejects(undo(first.cmdId));
+      assert.deepEqual(journal.readEntries(), original);
+      assert.equal(journal.readProjection().pendingCount, 0);
+      assert.equal(calls, 0);
+    } finally {
+      journal.dispose();
+    }
+  }
+});
+
+test('the Study undo checks its original card without writing before the journal', async () => {
+  const source = corridorDeclarations('corridor.js', ['keepStudyRoomWord', 'undoAddedCapture']);
+  for (const state of ['fresh', 'busy', 'epoch', 'graded', 'replaced']) {
+    const item = { t: 'word', id: '期待', ts: 1 };
+    const key = 'word:期待';
+    const S = { taken: [item], srs: {}, suspended: {}, deepWords: {} };
+    let writes = 0;
+    const ctx = {
+      S,
+      recordEpoch: 1,
+      recordWritable: (epoch) => epoch === ctx.recordEpoch,
+      capturePending: new Set(),
+      dictionaryCardNode: () => item,
+      nodeTitle: () => item.id,
+      keepWord: async () => ({ status: 'created', key, addition: { item } }),
+      refreshWordSaveControls() {},
+      srsKey: () => key,
+      canonicalRecordJson: JSON.stringify,
+      commitStorePatch: async (produce) => {
+        writes++;
+        Object.assign(S, produce(S));
+        return true;
+      },
+    };
+    const keep = vm.runInNewContext(source + ';keepStudyRoomWord', ctx);
+    const { journal, save, undo } = await roomRequestFixture(keep);
+    try {
+      const { cmdId } = await save();
+      const saved = journal.readEntries();
+      if (state === 'busy') ctx.capturePending.add(key);
+      if (state === 'epoch') ctx.recordEpoch++;
+      if (state === 'graded') S.srs[key] = { reps: 1 };
+      if (state === 'replaced') S.taken = [{ ...item, ts: 2 }];
+      if (state === 'fresh') {
+        const [a, b] = await Promise.all([undo(cmdId), undo(cmdId)]);
+        assert.equal(a.cmdId, b.cmdId);
+        assert.equal(S.taken.length, 0);
+        assert.equal(writes, 1);
+      } else {
+        const before = JSON.stringify(S);
+        await assert.rejects(undo(cmdId));
+        assert.equal(JSON.stringify(S), before);
+        assert.equal(writes, 0);
+        assert.deepEqual(journal.readEntries(), saved);
+        assert.equal(Object.values(journal.readProjection().cardRequests)[0].status, 'requested');
+      }
+      assert.equal(journal.readProjection().pendingCount, 0);
+    } finally {
+      journal.dispose();
+    }
+  }
+});

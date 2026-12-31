@@ -266,11 +266,11 @@ function roomCardJournal(journal,learner,cards) {
       if(!CARD_KEPT.has(outcome?.status))return;
       // An existing card is not ours to remove. Acknowledge the request's
       // cancellation so a pending undo cannot override a later request.
-      if(outcome.status==='already-kept')undos.set(entry.cmdId,async()=>true);
-      else if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
+      if(outcome.status==='already-kept')undos.set(entry.cmdId,{undo:async()=>true});
+      else if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome);
       await accept(entry.cmdId);
     } else if(entry?.type==='undo'&&undos.has(entry.data?.targetCmdId)){
-      const undo=undos.get(entry.data.targetCmdId);undos.delete(entry.data.targetCmdId);
+      const {undo}=undos.get(entry.data.targetCmdId);undos.delete(entry.data.targetCmdId);
       if(await undo())await accept(entry.cmdId);
     }
   };
@@ -289,7 +289,9 @@ function roomCardJournal(journal,learner,cards) {
     if(prior?.type!=='card-request')return append(type,data,wordOf);
     // A reopened room no longer holds the exact inverse of a successful
     // keep. Leave its receipt intact. A waiting request may still be cancelled.
-    if(prior.durability==='durable'&&!undos.has(target))throw Error('bunki-card-undo-owner-unavailable');
+    const inverse=undos.get(target);
+    if(prior.durability==='durable'&&!inverse)throw Error('bunki-card-undo-owner-unavailable');
+    if(inverse?.canUndo&&inverse.canUndo()!==true)throw Error('bunki-card-undo-unavailable');
     // Share the write as well as the inverse. A failed write can be retried.
     const task=append(type,data,wordOf).finally(()=>undoing.delete(target));
     undoing.set(target,task);

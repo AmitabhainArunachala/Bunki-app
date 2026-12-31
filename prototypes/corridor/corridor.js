@@ -12030,12 +12030,20 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
  * `ask`: only whether it may go. */
 function undoAddedCapture({ item, paused, rested, answer, was, schedule }, ask = false) {
   const key = srsKey(item.t, item.id);
-  return commitStorePatch((latest) => {
+  const matchingRow = (latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
     if (canonicalRecordJson(row ?? null) !== canonicalRecordJson(item) ||
         canonicalRecordJson(latest.srs[key] ?? null) !== canonicalRecordJson(schedule ?? null) ||
         (paused && latest.suspended[key] !== item.ts) ||
-        (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) {
+        (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) return null;
+    return row;
+  };
+  // The Study journal needs a read-only refusal before its own append.
+  // The queued removal still compares the row against the latest record.
+  if (ask === 'current') return !!matchingRow(S);
+  return commitStorePatch((latest) => {
+    const row = matchingRow(latest);
+    if (!row) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
     if (ask) return {};
@@ -14401,7 +14409,9 @@ async function keepStudyRoomWord({ surface = '', lemma = '', reading = '', sente
     if (ok) refreshWordSaveControls(node, label, { refreshSheet: true });
     return !!ok;
   };
-  return { status: 'created', undo };
+  const canUndo = () => recordWritable(epoch) && !capturePending.has(outcome.key) &&
+    undoAddedCapture(outcome.addition, 'current');
+  return { status: 'created', undo, canUndo };
 }
 /** Remove: the one way a kept word goes out — the strip's Remove, a Save's toast Undo. Explicit only; its review history
  * stays whole (toggleTaken's removal), so keeping it again resumes the schedule. */
