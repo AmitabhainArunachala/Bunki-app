@@ -77,7 +77,8 @@ async function askDayHost() {
   try {
     const answer = await hostRoutes(globalThis, new URL('api/voice-route.json', document.baseURI).href);
     named = answer?.dayArticles === DAY_LIST ? DAY_LIST : '';
-  } catch { /* no connection: what was kept of the days, if anything */
+  } catch (error) { /* no connection: what was kept of the days, if anything */
+    if (error?.name === 'AbortError') return keptDayList();
     const cache = await dayCache();
     if (!(await cache?.match(new URL(DAY_LIST, document.baseURI).href).catch(() => null))) return null;
   }

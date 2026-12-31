@@ -224,6 +224,25 @@ describe('host discovery when the network indicator is off', () => {
   });
 });
 
+it('keeps the last shelf without starting another request when route discovery is retired', async () => {
+  const origin = 'https://example.org';
+  const day = { day: '2026-01-05', articles: [row('bridge')], words: [], ways: [] };
+  const list = JSON.stringify({ schemaVersion: 1, kind: DAY_KIND, days: [day] });
+  const page = openPage(origin, async (address) => {
+    if (new URL(address).pathname === '/api/voice-route.json') {
+      throw Object.assign(new Error('retired'), { name: 'AbortError' });
+    }
+    return Response.json({ schemaVersion: 1, kind: DAY_KIND, days: [] });
+  });
+  const saved = new Map([[origin + '/' + DAY_LIST, list]]);
+  page.stores.set('bunki-day-articles', saved);
+  const { dayArticles } = await visit();
+  const days = await dayArticles();
+  expect(page.asked).toEqual(['/api/voice-route.json']);
+  expect(saved.get(origin + '/' + DAY_LIST)).toBe(list);
+  expect(days).toEqual([day]);
+});
+
 describe('a host with no day folder', () => {
   it('leaves the shelf exactly as it was and is asked for nothing more', async () => {
     const host = await openHost();

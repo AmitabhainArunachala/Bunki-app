@@ -18,7 +18,7 @@ import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/v
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
 import { followUpdates } from './modules/app-update.mjs';
-import { owns, loadForPage, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
+import { owns, loadForPage, bindHostRoutes, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
@@ -3930,13 +3930,14 @@ addEventListener('focusout', (event) => {
   if (isDictionaryInput(event.target) && dictionaryComposing) finishDictionaryComposition();
 }, { capture: true });
 
-
 /** Hfix-1A (W-2, W-1) · WebKit can cut requests before pagehide. Retire the page's data loads and optional imports
  * at beforeunload too. Only a network error gets one retry, never an HTTP response or an abort. */
 let pageLoads = new AbortController();
+bindHostRoutes(document, () => pageLoads.signal);
 addEventListener('beforeunload', () => pageLoads.abort(), { capture: true });
 addEventListener('pagehide', () => pageLoads.abort());
-addEventListener('pageshow', () => { if (pageLoads.signal.aborted) pageLoads = new AbortController(); });
+const resumePageLoads = e => { if (pageLoads.signal.aborted && (e.type === 'pageshow' || e.isTrusted)) pageLoads = new AbortController(); };
+for (const type of ['pageshow', 'pointerdown', 'keydown', 'click']) addEventListener(type, resumePageLoads, true);
 const DATA_RETRY_MS = 400;
 async function fetchData(path) {
   for (let attempt = 0; ; attempt += 1) {

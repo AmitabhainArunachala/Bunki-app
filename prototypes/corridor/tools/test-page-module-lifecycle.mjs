@@ -28,6 +28,7 @@ function fixture() {
   const recordApp = { journeyAuthority() {} };
   const journey = { epoch: 7, lifecycle: { inspect: () => ({ root: {} }) } };
   const context = vm.createContext({
+    bindHostRoutes: host.bindHostRoutes, document: page,
     loadForPage: host.loadForPage, window: page, addEventListener: page.addEventListener.bind(page), AbortController,
     console: { warn: (...args) => warnings.push(args) },
     recordApp, recordEpoch: 7, kanjiJourney: journey, kanjiJourneyDevice: {}, kanjiQuestOwner: () => () => true,
@@ -150,5 +151,73 @@ for (const name of ['journey', 'quest']) {
     await call;
     assert.deepEqual(f.effects, []);
     assert.deepEqual(f.warnings, []);
+  });
+}
+
+for (const event of ['beforeunload', 'pagehide']) {
+  test('shared route discovery retires pending and late requests at ' + event + ' and resumes on return', async () => {
+    const { page } = fixture(), held = Promise.withResolvers(), calls = [];
+    const address = 'https://app.test/api/voice-route.json';
+    const env = {
+      document: page,
+      async fetch(url, options) {
+        calls.push({ url, ...options });
+        return calls.length === 1 ? held.promise : Response.json({ voice: true });
+      },
+    };
+    const first = host.hostRoutes(env, address);
+    assert.equal(host.hostRoutes(env, address), first);
+    assert.equal(calls.length, 1);
+    page.dispatchEvent(new Event(event));
+    assert.equal(calls[0].signal?.aborted, true);
+    for (const refresh of [false, true]) await assert.rejects(host.hostRoutes(env, address, refresh), { name: 'AbortError' });
+    page.dispatchEvent(new Event('click'));
+    await assert.rejects(host.hostRoutes(env, address), { name: 'AbortError' });
+    assert.equal(calls.length, 1);
+    page.dispatchEvent(new Event('pageshow'));
+    const resumed = host.hostRoutes(env, address);
+    assert.equal(calls[1].signal.aborted, false);
+    assert.deepEqual(await resumed, { voice: true });
+    held.resolve(Response.json({ voice: false }));
+    await assert.rejects(first, { name: 'AbortError' });
+    assert.equal(host.hostRoutes(env, address), resumed);
+    assert.equal(calls.length, 2);
+  });
+}
+
+test('the same active document still sees a real route failure and can retry and refresh', async () => {
+  const { page } = fixture(), failure = new TypeError('interrupted');
+  const address = 'https://app.test/api/voice-route.json';
+  let attempts = 0;
+  const env = { document: page, async fetch() {
+    if (++attempts === 1) throw failure;
+    return Response.json({ voice: attempts === 2 });
+  } };
+  await assert.rejects(host.hostRoutes(env, address), error => error === failure);
+  assert.deepEqual(await host.hostRoutes(env, address), { voice: true });
+  assert.deepEqual(await host.hostRoutes(env, address, true), { voice: false });
+  assert.deepEqual(await host.hostRoutes(env, address), { voice: false });
+  assert.equal(attempts, 3);
+});
+
+for (const type of ['pointerdown', 'keydown', 'click']) {
+  test('a fresh ' + type + ' can discover the host again after a cancelled navigation', async () => {
+    const { page } = fixture(), calls = [];
+    const address = 'https://app.test/api/voice-route.json';
+    const env = { document: page, async fetch(url, options) {
+      calls.push(options.signal);
+      return Response.json({ voice: true });
+    } };
+    page.dispatchEvent(new Event('beforeunload'));
+    page.dispatchEvent(new Event(type));
+    await assert.rejects(host.hostRoutes(env, address), { name: 'AbortError' });
+    const press = new Event(type);
+    Object.defineProperty(press, 'isTrusted', { value: true });
+    page.dispatchEvent(press);
+    assert.deepEqual(await host.hostRoutes(env, address), { voice: true });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].aborted, false);
+    page.dispatchEvent(new Event('pagehide'));
+    assert.equal(calls[0].aborted, true);
   });
 }

@@ -42,19 +42,27 @@ export function hostOffline(env) {
 // The day shelf and speech start independently. Share the parsed reply, including
 // an in-flight request, only for this document and this exact host address.
 const routeAnswers = new WeakMap();
+const routeSignals = new WeakMap();
+export function bindHostRoutes(page, currentSignal) {
+  routeSignals.set(page, currentSignal);
+}
 export function hostRoutes(env, address, refresh = false) {
   const page = env.document;
+  const signal = routeSignals.get(page)?.();
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const prior = routeAnswers.get(page);
-  if (!refresh && prior?.address === address) return prior.answer;
+  if (!refresh && prior?.address === address && prior.signal === signal) return prior.answer;
   const answer = (async () => {
     const response = await env.fetch(address, {
-      cache: 'no-store', mode: 'same-origin', credentials: 'same-origin',
+      signal, cache: 'no-store', mode: 'same-origin', credentials: 'same-origin',
       redirect: 'error', referrerPolicy: 'no-referrer',
     });
-    return response.ok ? response.json() : null;
+    const body = response.ok ? await response.json() : null;
+    if (signal?.aborted) throw signal.reason;
+    return body;
   })();
   if (page && typeof page === 'object') {
-    routeAnswers.set(page, { address, answer });
+    routeAnswers.set(page, { address, answer, signal });
     // A lost connection says nothing about what this host offers. Try again
     // on the next request, without discarding a newer answer.
     answer.catch(() => {
