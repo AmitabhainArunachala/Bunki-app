@@ -131,11 +131,6 @@ function storyPicture(p, { eager = false, cls = 'story-picture' } = {}) {
   const pic = storyPictureSource(p);
   if (!pic) return kanjiSheet() ? frame : null;
   const img = el('img', 'story-img');
-  img.src = `data/${pic.src}`;
-  if (pic.srcSmall && /^articles\/pictures\/[\w.-]+$/u.test(pic.srcSmall) && pic.wSmall && pic.w) {
-    img.srcset = `data/${pic.srcSmall} ${pic.wSmall}w, data/${pic.src} ${pic.w}w`;
-    img.sizes = '(max-width: 520px) 100vw, 50vw';
-  }
   // inside a card the headline already names the story, so the picture is quiet to a screen reader
   img.alt = '';
   if (pic.w && pic.h) { img.width = pic.w; img.height = pic.h; }
@@ -143,6 +138,11 @@ function storyPicture(p, { eager = false, cls = 'story-picture' } = {}) {
   img.decoding = 'async';
   // a picture that cannot load gives way to the key kanji, or takes its band with it
   img.addEventListener('error', () => { if (!kanjiSheet()) frame.remove(); }, { once: true });
+  if (pic.srcSmall && /^articles\/pictures\/[\w.-]+$/u.test(pic.srcSmall) && pic.wSmall && pic.w) {
+    img.sizes = '(max-width: 520px) 100vw, 50vw';
+    img.srcset = `data/${pic.srcSmall} ${pic.wSmall}w, data/${pic.src} ${pic.w}w`;
+  }
+  img.src = `data/${pic.src}`;
   frame.append(img);
   return frame;
 }

@@ -357,6 +357,51 @@ describe('a day that is unreadable or half finished', () => {
   });
 });
 
+it('sets loading and responsive sizes before the shelf can start a picture request', () => {
+  const render = new Function(
+    'window',
+    'el',
+    corridorDeclarations('modules/worlds.mjs', [
+      'storyPictureSource',
+      'storyHeroKanji',
+      'storyPicture',
+    ]) + '\nreturn storyPicture;',
+  );
+  for (const eager of [false, true]) {
+    for (const day of [false, true]) {
+      const src = day
+        ? '../api/day-articles/2026-01-05/pictures/bridge.webp'
+        : 'articles/pictures/bridge.webp';
+      const picture = { src, w: 800, h: 600 };
+      if (!day)
+        Object.assign(picture, { srcSmall: 'articles/pictures/bridge-small.webp', wSmall: 400 });
+      const requests = [];
+      const img = {
+        addEventListener(event) {
+          if (event === 'error') this.fallback = true;
+        },
+        set srcset(value) {
+          this.candidates = value;
+          requests.push(['srcset', this.loading, this.sizes, this.fallback]);
+        },
+        set src(value) {
+          requests.push(['src', this.loading, this.candidates, this.fallback, value]);
+        },
+      };
+      const storyPicture = render({}, (tag) => (tag === 'img' ? img : { append() {} }));
+      storyPicture({ picture }, { eager });
+      const loading = eager ? 'eager' : 'lazy';
+      const candidates = day
+        ? undefined
+        : 'data/articles/pictures/bridge-small.webp 400w, data/articles/pictures/bridge.webp 800w';
+      const expected = [['src', loading, candidates, true, 'data/' + src]];
+      if (!day) expected.unshift(['srcset', loading, '(max-width: 520px) 100vw, 50vw', true]);
+      expect(requests).toEqual(expected);
+      expect([img.alt, img.width, img.height, img.decoding]).toEqual(['', 800, 600, 'async']);
+    }
+  }
+});
+
 describe('a whole day', () => {
   it('stands on the shelf, opens through the reader’s own loader, and opens again without a connection', async () => {
     await layDay('2026-01-05', ['bridge', 'shelf-two']);
