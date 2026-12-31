@@ -785,6 +785,15 @@ describe('the word view: one view from every way in, the column view\u2019s type
       await openByDoor(page, '生活');
       await settle(page);
       const rest = await fans(page);
+      // The same sixteen words at rest, including on a fresh opening before zooming again.
+      const visibleIds = () =>
+        w(
+          page,
+          'return W.web.fanWords().filter(f => !f.out).map(f => f.id).sort((a, b) => a - b);',
+        );
+      const initial = await visibleIds();
+      expect(initial).toHaveLength(16);
+      expect(new Set(initial).size).toBe(initial.length);
       const hub = await w(
         page,
         "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, id: b.id } : null;",
@@ -878,6 +887,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
         await page.waitForTimeout(1200);
         await openByDoor(page, '生活');
         await settle(page);
+        expect(await visibleIds(), 'reopening the same word').toEqual(initial);
         await wheel(page, client, {
           x: Math.round(hub.x),
           y: Math.round(hub.y),
@@ -895,6 +905,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
       console.log('depth: after Escape', JSON.stringify(back), still.map);
       expect(back.k).toBeLessThan(1.01);
       expect(back.unfolded).toBe(rest.unfolded);
+      expect(await visibleIds(), 'after Escape').toEqual(initial);
       expect(still.map).toBe('w:' + (await w(page, "return W.byWord.get('生活');")));
       /* nearer by a pinch again, then out by a mouse wheel's notches */
       await wheel(page, client, {
@@ -927,6 +938,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
       expect(near2.unfolded).toBeGreaterThan(rest.unfolded);
       expect(out.k).toBeLessThan(1.05);
       expect(out.unfolded).toBe(rest.unfolded);
+      expect(await visibleIds(), 'after zooming out').toEqual(initial);
     } finally {
       await ctx.close();
     }

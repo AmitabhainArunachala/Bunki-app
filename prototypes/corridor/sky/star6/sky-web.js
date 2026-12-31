@@ -2060,14 +2060,16 @@
       const order = [...web.items.values()].filter((it) => it.born).sort((a, b) => b.zz - a.zz); for (const it of order) drawItem(it);
     };
     function dashed(x0, y0, x1, y1, col, a, prog) { const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / 11)); for (let q = 0; q < n; q += 2) { const t0 = q / n, t1 = Math.min(1, (q + 1) / n); if (t0 > prog) break; W.pushLine(lerp(x0, x1, t0), lerp(y0, y1, t0), lerp(x0, x1, t1), lerp(y0, y1, t1), 0, 1.0, col, a, 1); } }
+    const fitMoving = (it) => Math.abs(it.x.v) + Math.abs(it.y.v) + Math.abs(it.s.v) > 30;
     /* (fix 2, the design lead's re-review of 53f784db5, item 1) A WORD SHOWN STANDS WHOLE AND CLEAR. At rest, a word beside the open word whose writing (the word, its reading, its
      * meaning; for a word linked by meaning, its note too) would lie over any other writing of the view, over a bar the app keeps, under the tab bar or past the screen's edge, or
      * whose meaning would have to be cut short, folds into the nearer layer (it comes back nearer, and its kanji's "N more" counts it). Of two, the later in its fan folds. */
+    // A note measured in flight can briefly shorten a meaning. Wait for a settled sample before folding it for good.
     function fitCull() {
       if (!wordView() || deepOn() || fam.on || wz.k > 1.003 || Math.abs(wz.ox) + Math.abs(wz.oy) > 1 || wz.back) { web.fitAt = S.t; return; }   /* (only the word's own rest: at its whole size and in its own place; a view the hand has moved is not the layout) */
       if (S.t - Math.max(web.cur.t0 + 0.25, web.fitAt || 0) < 0.8 || S.frame % 5 !== 2) return;   /* (once the word has stood 0.8 s at its whole size: never while it comes back from nearer) */
       const its = [...web.items.values()].filter((it) => it.kind === 'w' && it.role !== 'centre' && !it.out);
-      if (!its.length || its.some((it) => !it.born || it.a.x < 0.9 || Math.abs(it.x.v) + Math.abs(it.y.v) + Math.abs(it.s.v) > 30)) return;   /* (and every word in its place: the sway alone moves them, slowly) */   /* (once every word has come; the sway is slow and a fold is for good, so a word that meets another at any moment of it folds) */
+      if (!its.length || capR.some((box) => box.moving) || its.some((it) => !it.born || it.a.x < 0.9 || fitMoving(it))) return;   /* (and every word in its place: the sway alone moves them, slowly) */   /* (once every word has come; the sway is slow and a fold is for good, so a word that meets another at any moment of it folds) */
       const wb = wrap.getBoundingClientRect(), rel = (q) => [q.left - wb.left, q.top - wb.top, q.right - wb.left, q.bottom - wb.top], H = S.H - (S.foot || 0);
       const fixed = [[-1e4, H, 1e4, 1e4], [-1e4, -1e4, 0, 1e4], [S.W, -1e4, 1e4, 1e4]];
       for (const q of S.clear || []) if (Array.isArray(q)) fixed.push([q[0], q[1], q[0] + q[2], q[1] + q[3]]);
@@ -2108,7 +2110,7 @@
       if (wordView() && S.frame % 12 === 5) { capR.length = 0; uiR.length = 0; const wb = wrap.getBoundingClientRect(), rel = (r) => ({ x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top });
         if (wz.k > 1.02) { for (const c of trailEl.children) { const r = c.getBoundingClientRect(); if (r.width > 0 && shown(trailEl)) uiR.push(rel(r)); } const tl = ui.querySelector('.tools'); if (shown(tl)) { const r = tl.getBoundingClientRect(); if (r.width > 0) uiR.push(rel(r)); } for (const c of S.clear || []) if (Array.isArray(c)) uiR.push({ x0: c[0], y0: c[1], x1: c[0] + c[2], y1: c[1] + c[3] }); }
         for (const cp of web.caps) if (cp.node.isConnected) { cp.w = cp.node.offsetWidth; cp.h = cp.node.offsetHeight; }   /* (each note's size, for where it passes under a control: see the notes below) */
-        for (const cp of web.caps) { if (!cp.node.isConnected || cp.hush || +cp.node.style.opacity < 0.3) continue; for (const c of (cp.part === 'body' ? cp.node.children : [cp.node])) { const r = c.getBoundingClientRect(); if (r.width > 0) capR.push({ x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top }); } } }   /* (20 Dec) where the notes stand, so a meaning under a word never runs into one */
+        for (const cp of web.caps) { if (!cp.node.isConnected || cp.hush || +cp.node.style.opacity < 0.3) continue; for (const c of (cp.part === 'body' ? cp.node.children : [cp.node])) { const r = c.getBoundingClientRect(); if (r.width > 0) capR.push({ ...rel(r), moving: fitMoving(cp.of) }); } } }   /* (20 Dec) where the notes stand, so a meaning under a word never runs into one */
       for (const cp of web.caps) { const it = cp.of, node = cp.node, a = it.born ? clamp((it.a.x - 0.35) / 0.65, 0, 1) * (cp.wait ? clamp((tOpen - cp.wait) / 0.24, 0, 1) : 1) : 0;
         cp.hush = !!(uiR.length && wz.k > 1.02 && wordView() && cp.lx != null && cp.w) && (() => { const x0 = cp.left ? cp.lx : cp.lx - cp.w / 2, y0 = cp.up ? cp.ly - cp.h : cp.ly; return uiR.some((q) => x0 + cp.w > q.x0 && x0 < q.x1 && y0 + cp.h > q.y0 && y0 < q.y1); })();   /* a note under a control that stays put steps back to a trace (where it stood last frame) */
         node.style.opacity = (cp.hush ? 0.1 * a : a).toFixed(3); if (a <= 0) continue;
