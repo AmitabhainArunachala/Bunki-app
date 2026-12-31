@@ -109,11 +109,19 @@ const press = async (door) => {
  * may wait in a fold (More examples, or the one for hard subjects), which a reader opens first. */
 const openArticleSentence = async (id) => {
   await completeEntry();
-  const door = page.locator(`.sheet .example[data-passage=${JSON.stringify(id)}] .sent-door`).first();
-  for (const fold of await page.locator('.sheet .more-examples:not([open]) > summary').all()) {
-    if (await door.isVisible()) break;
-    await fold.click();
+  // A dictionary answer can precede the examples. Wait for the live word's
+  // own examples before locating its door. Opening one fold changes the
+  // indices of every :not([open]) locator, so use the exact containing fold.
+  await page.locator('.sheet .headword[data-examples="ready"]').waitFor({ state: 'attached' });
+  const example = `.example[data-passage=${JSON.stringify(id)}] .sent-door`;
+  const door = page.locator(`.sheet ${example}`).first();
+  if (!await door.count()) {
+    // Sensitive sources are mounted only after the reader asks for them.
+    await page.locator('.sheet .more-examples[data-sensitive-examples]:not([open]) > summary').click();
+    await door.waitFor({ state: 'attached' });
   }
+  const fold = door.locator('xpath=ancestor::details[not(@open)][1]');
+  if (await fold.count()) await fold.locator(':scope > summary').click();
   await door.click();
 };
 const capture = async (name) => { await stable(); if (shots) await page.screenshot({ path: resolve(shots, `${name}.png`) }); };

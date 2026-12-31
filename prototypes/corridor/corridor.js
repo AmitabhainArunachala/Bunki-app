@@ -6824,7 +6824,7 @@ function openPassage(id, anchor = null) {
   if (id == null) throw new Error('source-unavailable');
   // An explicit source occurrence starts a new placement; it is not the
   // enclosing journey's bookmark, even when both belong to the same article.
-  const sourceAnchor = !anchor?.scaleReturn && Number.isInteger(anchor?.index) && anchor.index >= 0;
+  const sourceAnchor = !anchor?.scaleReturn && (anchor?.sentenceOrigin || (Number.isInteger(anchor?.index) && anchor.index >= 0));
   if (sourceAnchor) {
     retireScaleReturn();
     S.scaleVisit = null;
@@ -6862,6 +6862,7 @@ function openPassage(id, anchor = null) {
     S.glossed = new Set();
   }
   readingVisits += 1;
+  const openedVisit = readingVisits;
   targetedReadingVisit = sourceAnchor ? readingVisits : -1;
   S.passageId = id;
   S.view = 'reader';
@@ -6875,8 +6876,14 @@ function openPassage(id, anchor = null) {
   window.scrollTo(0, S.readerScroll);
   const restoreAnchor = () => {
     if (scaleReturn) return; // G6 placement belongs to the exact rendered occurrence, never centering.
-    if (S.view !== 'reader' || S.passageId !== id || !Number.isInteger(anchor?.index)) return;
-    const token = readerTokenAtIndex(anchor.index);
+    if (S.view !== 'reader' || S.passageId !== id || openedVisit !== readingVisits) return;
+    // On a cold return the article may arrive after the sentence page closes.
+    // Match the saved wording against the loaded source before trusting its position.
+    const origin = anchor?.sentenceOrigin;
+    const from = origin && sentenceSource(origin.tokens, id, origin.start);
+    const index = origin ? (from && from.index + origin.offset) : anchor?.index;
+    if (!Number.isInteger(index)) return;
+    const token = readerTokenAtIndex(index);
     if (!token) return;
     token.scrollIntoView({ block: 'center' });
     if (token.matches('button, .tok[data-para]')) focusProseWord(token, { preventScroll: true });
@@ -6886,8 +6893,8 @@ function openPassage(id, anchor = null) {
       token.addEventListener('blur', () => token.classList.remove('reading-place-focus'), { once: true });
     }
     const joined = token.dataset?.indexEnd != null;
-    const selected = joined ? joinedReaderTake(id, anchor.index, token) : passage()?.tokens?.[anchor.index];
-    if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, anchor.index, id);
+    const selected = joined ? joinedReaderTake(id, index, token) : passage()?.tokens?.[index];
+    if (anchor.selectTarget !== false && selected?.b && selected.c && token.classList.contains('content')) setReaderTake(selected.b, index, id);
     else if (joined && anchor.selectTarget !== false && S.readerTake?.p === id) {
       S.readerTake = null;
       syncReaderTakeSeal();
@@ -13582,7 +13589,14 @@ function placeFloating(card, r) {
     : Math.max(8, Math.min(width - m.width - 8, r.left + r.width / 2 - m.width / 2));
   const floor = Math.min(height, fixedEdge('.listen-row', 'top') ?? height, fixedEdge('#primary-tabs', 'top') ?? height,
     fixedEdge('.kp-grades', 'top') ?? height, layersMarkTop(cardLeft, m.width) ?? height) - 8;
-  const roomAbove = r.top - 10 - ceiling, roomBelow = floor - (r.bottom + 10);
+  // The reader controls move with the first line. Gliding both down can
+  // never create space between them. Leave the controls above the word
+  // and use the existing glide below it when the two would overlap.
+  const controls = !onPage && card._kept?.anchor?.matches?.('#reader .tok')
+    ? document.querySelector?.('.reader-head > #reader-english')?.getBoundingClientRect() : null;
+  const belowOnly = controls?.height > 0 && controls.bottom > ceiling && controls.top < r.top &&
+    r.top - 10 - controls.bottom < m.height;
+  const roomAbove = belowOnly ? -Infinity : r.top - 10 - ceiling, roomBelow = floor - (r.bottom + 10);
   const sentence = card.classList.contains('is-sentence');
   let seatHeight = m.height;
   // Reserve the real sentence view's space before the word popup appears. The inert
@@ -13698,7 +13712,7 @@ function placeFloating(card, r) {
     if (top == null && !sentence && scroller && card._mayGlide && (m.height - had <= 24 || had < mustShowHeight(card))) {
       const word = { top: r.top - shift, bottom: r.bottom - shift }, must = mustShowHeight(card);
       glided = roomForCard(word, ceiling, floor, scroller, [m.height, Math.min(m.height, must)],
-        (scroller === 'window' ? startScroll : scroller.scrollTop) + shift);
+        (scroller === 'window' ? startScroll : scroller.scrollTop) + shift, belowOnly);
       if (had >= must && (Math.abs((Number(card.dataset.glide) || 0) + glided) > 24 || seatWhole(shift + glided) == null)) glided = 0;
       if (glided) {
         // the page's text glides (at once under reduced motion); the card already stands where the text is going
@@ -13777,14 +13791,16 @@ function mustShowHeight(card) {
  * (the whole card, then what it must show): the least move over the two sides, within what its scroller can scroll, with the
  * word and its reading staying on the glass between the frame and the floor. When no height can be had, the move that gives
  * the most room, if it gives more; else 0. */
-function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop) {
+function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop, belowOnly = false) {
   const win = scroller === 'window';
   const max = win ? document.documentElement.scrollHeight - window.innerHeight : scroller.scrollHeight - scroller.clientHeight;
   for (const h of heights) {
     let best = null;
     // above the word: its card stays under the frame and the word over the floor; below it: the card ends over the floor and
     // the word stays under the frame
-    for (const [low, high] of [[r.bottom - floor, r.top - 10 - h - ceiling], [r.bottom + 10 + h - floor, r.top - ceiling]]) {
+    const seats = [[r.bottom + 10 + h - floor, r.top - ceiling]];
+    if (!belowOnly) seats.unshift([r.bottom - floor, r.top - 10 - h - ceiling]);
+    for (const [low, high] of seats) {
       const lo = Math.max(low, -at), hi = Math.min(high, max - at);
       if (lo > hi) continue;
       const s = Math.min(Math.max(0, lo), hi);
@@ -13800,7 +13816,7 @@ function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'wi
   // 390×520): the move that gives the card the most room, its word still on the glass, when that is more than it has.
   // Standing still there cut it to what the word's middle left (131 px of 339: not one kanji row)
   const sinks = Math.max(r.bottom - floor, -at), rises = Math.min(r.top - ceiling, max - at);
-  const roomAbove = (s) => r.top - s - 10 - ceiling, roomBelow = (s) => floor - (r.bottom - s) - 10;
+  const roomAbove = (s) => belowOnly ? -Infinity : r.top - s - 10 - ceiling, roomBelow = (s) => floor - (r.bottom - s) - 10;
   const now = Math.max(roomAbove(0), roomBelow(0));
   const [move, room] = roomAbove(sinks) >= roomBelow(rises) ? [sinks, roomAbove(sinks)] : [rises, roomBelow(rises)];
   return room > now + 1 && Math.abs(move) >= 1 ? Math.round(move) : 0;
@@ -28169,15 +28185,20 @@ function wireWordWebHold(button, nodeOf, activate = null) {
 function wwWatchPassages(section, tries) {
   const centre = wwTrail().at(-1);
   if (!centre || centre.type === 'part' || tries >= 5) return;
-  if (centre.type === 'word' && !(D.exampleDesk?.ready(centre.key) ?? D.exampleBank?.has(centre.key))) ensureBankExamples(centre.key).catch(() => {});
-  setTimeout(() => {
+  // A slow lookup can outlive every poll. Settle that lookup before spending
+  // another attempt, then check the actual plate, including a trip away and back.
+  const loading = centre.type === 'word' && !(D.exampleDesk?.ready(centre.key) ?? D.exampleBank?.has(centre.key))
+    ? ensureBankExamples(centre.key) : null;
+  const refresh = () => {
     const now = wwTrail().at(-1);
-    if (!section.isConnected || section.classList.contains('ww-leaving') || section.contains(document.activeElement)) return;
+    if (!section.isConnected || section.classList.contains('ww-leaving')) return;
+    const focused = section.contains(document.activeElement);
+    const centreFocused = focused && document.activeElement.matches('.ww-centre');
     if (!now || section.dataset.wwCentre !== `${now.type}:${now.key}`) return;
     // Hfix-2e · a held word's strip (or a word's slip) standing on this plate keeps it: drawing the plate again would take
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
     // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
-    if (section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
+    if ((focused && !centreFocused) || section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
         (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor)) ||
         S.stack.some((page) => section.contains(ladderPages.get(page)?.anchor ?? null))) { // Back puts its slip on this plate
       wwWatchPassages(section, tries + 1);
@@ -28189,8 +28210,12 @@ function wwWatchPassages(section, tries) {
       return;
     }
     const next = renderWordWeb({ quiet: true });
-    if (next) replaceWordWeb(section, next);
-  }, 1800);
+    if (!next) return;
+    replaceWordWeb(section, next);
+    if (centreFocused) next.querySelector('.ww-centre')?.focus({ preventScroll: true });
+  };
+  if (loading) loading.then(refresh, refresh);
+  else setTimeout(refresh, 1800);
 }
 
 /** The whole web: the walk, the plate, the detail plate. Null until data lands. */
@@ -32530,7 +32555,7 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
     if (prevRec !== undefined && !srsCore.servable(prevRec, now, { learnAhead: true })) throw new Error('Review card is not due');
     // the commit-time re-check, by the sitting's own rule (srsDueItems): a word answered on another surface today rests,
     // unless its card is in its learning steps
-    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered)) decline('answered-elsewhere');
+    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered, latest)) decline('answered-elsewhere');
     const card = prevRec
       ? { ...prevRec, due: new Date(prevRec.due), ...(prevRec.last_review ? { last_review: new Date(prevRec.last_review) } : {}) }
       : fsrsApi.createEmptyCard(now);
@@ -32547,7 +32572,7 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
     dayStats.n = (dayStats.n || 0) + 1;
     if (key === 'again') dayStats.again = (dayStats.again || 0) + 1;
     // today's answer is reserved before the grade is published (a word only; a home learning step already holds it)
-    if (reserve && !reserve(srsWordAnswerIdentity(item))) decline('mark-unavailable');
+    if (reserve && !reserve(srsWordAnswerIdentity(item, latest))) decline('mark-unavailable');
     return { srs, revlog, stats: { ...(latest.stats || {}), [day]: dayStats }, ...(sentenceRoot ? { sentencePractice: sentenceRoot } : {}),
       ...(questionRoot ? { assessmentQuestionPractice: questionRoot } : {}) };
   }, () => advanceReviewSession(rv, item, committedNext, entry), report);
@@ -32779,14 +32804,17 @@ function isLeech(item) {
 /** Burying across surfaces (lead's ruling 10-19, srs-core): a saved word: card whose word (lemma and reading) was
  * answered in a deck or the context deck today rests until tomorrow; kanji:, sentence and question cards are other
  * skills and never rest, and a card in its learning steps keeps them. answered: srsCore.answeredToday(...). */
-function srsWordRests(item, answered) {
-  if (item.t !== 'word' || !srsCore) return false;
-  return srsCore.buriedHere(answered, item.id, D.dict?.[item.id]?.r ?? null, 'corridor');
+function srsWordRests(item, answered, record = null) {
+  if (item.t !== 'word' || !srsCore || !Object.keys(answered).length) return false;
+  // Both queues already hold the first taken row for each spelling. Avoid searching the
+  // entire list again for every card. At grade time only the latest record can answer.
+  const answer = savedAnswerFor(item, record ?? { taken: [item], deepWords: S.deepWords });
+  return srsCore.buriedHere(answered, item.id, answer?.reading, 'corridor');
 }
-/** a saved word card's answered-today identity (its lemma and dictionary reading): what its grade reserves under the
- * shared answer admission before it is published (never practice); null for kanji, sentence and question cards */
-function srsWordAnswerIdentity(item) {
-  return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, D.dict?.[item.id]?.r) : null;
+/** Reserve the reading the learner actually saw, checked by assertWordAnswerPresented
+ * against this same record. Other skills have no word mark. */
+function srsWordAnswerIdentity(item, record) {
+  return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, savedAnswerFor(item, record)?.reading) : null;
 }
 /** The new cards a sitting may take, in its order, out of the saved rows that have no card yet (`cardless`, in the order
  * they were saved). No-debt migration (PR70-P1-1): a cardless row joins the queue only when the learner explicitly

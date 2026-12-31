@@ -2190,9 +2190,10 @@ function renderSentenceNode(sheet, node) {
     door.addEventListener('click', () => {
       if (scaleNodeBelongs(node) && scaleOut()) return;
       keepNavigationReturn('reader', door);
-      const from = sentenceSource(node.tokens, home, node.start);
       const targetIndex = Number.isInteger(node.targetOffset) ? node.targetOffset : node.tokens.findIndex((token) => token.b === node.target);
-      openPassage(home, from ? { index: from.index + Math.max(0, targetIndex) } : null);
+      const offset = Math.max(0, targetIndex);
+      const sentenceOrigin = offset < node.tokens.length ? { tokens: node.tokens, start: node.start, offset } : null;
+      openPassage(home, sentenceOrigin ? { sentenceOrigin } : null);
     });
     doorRow.append(door);
     sheet.append(doorRow);

@@ -831,7 +831,8 @@ async function verifyInstalledBootCore() {
     return { ready: false, missing: [IDENTITY_PATH, 'sw.js'] };
   }
   const present = new Set((await cache.keys()).map((request) => request.url));
-  const required = [...requiredBootUrls(release), IDENTITY_URL, WORKER_URL];
+  const bootUrls = requiredBootUrls(release);
+  const required = [...bootUrls, IDENTITY_URL, WORKER_URL];
   const missing = required
     .filter((url) => !present.has(url))
     .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
@@ -839,14 +840,24 @@ async function verifyInstalledBootCore() {
     installedRelease = undefined;
     return { ready: false, missing };
   }
-  const indexUrl = assetUrl('index.html');
-  try {
-    const indexHit = await cache.match(indexUrl);
-    if (!indexHit) throw new Error('index missing');
-    await verifiedResponse(indexHit, release.entries.get(indexUrl));
-  } catch {
+  // A cache key can survive replacement of its body. Check the same bytes
+  // as install before reporting readiness or handing off the old generation.
+  // Bound simultaneous reads, especially for large article and dictionary data.
+  const remaining = bootUrls.values();
+  const verifyNext = async () => {
+    for (const url of remaining) {
+      const entry = release.entries.get(url);
+      try {
+        await verifiedResponse(await cache.match(url), entry);
+      } catch {
+        missing.push(entry.path);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, verifyNext));
+  if (missing.length) {
     installedRelease = undefined;
-    return { ready: false, missing: ['index.html'] };
+    return { ready: false, missing: missing.sort() };
   }
   installedRelease = Promise.resolve(release);
   return { ready: true, missing: [], release };

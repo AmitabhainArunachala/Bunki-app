@@ -838,6 +838,25 @@ async function glueSuite(core, engines, corridorProgram, mods = R8_MODS) {
     assert.equal(await first, true);
     return 'the review grade under the admission (actual admitStandardGrade): graded, its mark reserved first; answered elsewhere leaves the sitting; an unwritable mark or no Web Locks keeps the card with a plain line; a double tap is refused at once';
   });
+  await check('C6-reading', 4, async () => {
+    const id = '上手', skey = 'word:上手';
+    for (const elsewhere of [null, 'じょうず', 'うわて']) {
+      const record = { ...corridorRecord(), taken: [{ t: 'word', id, started: 1, entrySeq: '1580400' }],
+        deepWords: { 上手: { seq: '1580400', r: 'うわて', m: ['upper part'] } }, srs: { [skey]: stored(CARD) } };
+      const box = corridorBox({ record, dict: { 上手: { r: 'じょうず', m: ['skillful'] } } });
+      const { rv, item } = reviewRun(box);
+      item.id = id;
+      if (elsewhere) assert.ok(core.noteAnswered(box.storage, core.wordIdentity(id, elsewhere), 'deck:n2', dueNow));
+      const graded = elsewhere !== 'うわて';
+      assert.equal(await box.lifted.admitStandardGrade({ rv, item, key: 'good', skey, rating: 3 }), graded);
+      assert.equal(box.box.record.revlog.length, Number(graded));
+      const words = core.answeredToday(box.storage, dueNow);
+      assert.equal((words['上手|うわて'] || []).includes('corridor'), graded);
+      assert.ok(!words['上手|じょうず']?.includes('corridor'));
+      if (graded) assert.ok(JSON.parse(box.box.markAtWrite).words['上手|うわて'].includes('corridor'));
+    }
+    return 'a saved reading rests only for that reading and reserves it before publication';
+  });
   await check('C7', 4, async () => {
     for (let i = 0; i < 4; i++) {
       const storage = new MemoryStorage();
@@ -1011,7 +1030,7 @@ const CORRIDOR_MUTANTS = {
   'corridor-false-ack': [["    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'published', acknowledged: false };", "    if (!recordWritable(epoch) || outcome.replayUiEffects !== true) return { outcome: 'not-published', acknowledged: false };"]],
   'corridor-durable-unknown': [["outcome.targetCommitDurable === true ? 'published' : 'uncertain'", "'uncertain'"]],
   'corridor-declined-alerts': [["    if (error?.code === 'producer-declined') return { outcome: 'not-published', acknowledged: false, reason: error.reason };\n", '']],
-  'review-no-recheck': [["    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered)) decline('answered-elsewhere');\n", '']],
+  'review-no-recheck': [["    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered, latest)) decline('answered-elsewhere');\n", '']],
   'review-unlocked': [["      locks: globalThis.navigator?.locks || null,\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      locks: { request: (name, run) => run() },\n      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
   'review-stale-clock': [["      clock: () => new Date(),\n      storage: globalThis.localStorage,\n      where: 'corridor',", "      clock: ((sampled) => () => sampled)(new Date()),\n      storage: globalThis.localStorage,\n      where: 'corridor',"]],
   'hook-owner-unpinned': [["      if (!recordWritable(epoch)) return { outcome: 'not-published' };\n", '']],

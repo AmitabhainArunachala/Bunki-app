@@ -2056,6 +2056,31 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect(await (await workerB.fetchPath('corridor.js')).text()).toBe('export const GEN = "B";');
   });
 
+  it('rejects a wrong generation of a cached boot module even when every URL is present', async () => {
+    const gen = buildCustomRelease([], { 'corridor.js': 'export const GEN = "B";' });
+    const tab = { id: 'tab', url: SCOPE, postMessage: () => {} };
+    const worker = loadHandoffWorker({
+      source: gen.source,
+      network: (path) => new Response(gen.bodies.get(path)),
+      getClients: () => [tab],
+    });
+    await worker.run('install');
+    const status = () => worker.send({ type: 'kairo-sw/update/v1', action: 'STATUS' }, tab);
+    expect((await status()).cacheReady).toBe(true);
+    const cache = worker.stores.get(gen.cacheName);
+    const url = `${SCOPE}corridor.js`;
+    cache.set(url, new Response('export const GEN = "A";'));
+    expect(await status()).toMatchObject({ cacheReady: false, missing: ['corridor.js'] });
+    const attempt = await worker.send(
+      { type: 'kairo-sw/update/v1', action: 'ACTIVATE_UPDATE', force: true },
+      tab,
+    );
+    expect(attempt).toMatchObject({ activated: false, reason: 'cache-incomplete' });
+    expect(worker.record.skipWaitingCalls).toBe(0);
+    cache.set(url, new Response(gen.bodies.get('corridor.js')));
+    expect((await status()).cacheReady).toBe(true);
+  });
+
   it('refuses returning-tab handoff when the waiting cache was evicted or tampered while idle in memory', async () => {
     const genB = buildCustomRelease([], {
       'index.html': '<!doctype html><meta name="gen" content="B">',

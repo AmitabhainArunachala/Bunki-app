@@ -1184,3 +1184,50 @@ test('older news: no level, or fewer than three articles within a step of it, an
     );
   }
 });
+
+test('the word web shows a slow example only on the plate still asking for it', async () => {
+  for (const away of [false, true]) {
+    let resolve;
+    const pending = new Promise((done) => {
+      resolve = done;
+    });
+    const timers = [];
+    let available = false;
+    const section = {
+      isConnected: true,
+      classList: { contains: () => false },
+      contains: () => false,
+      dataset: { wwCentre: 'word:元気' },
+      querySelector: () => null,
+      replaceWith: () => {
+        section.isConnected = false;
+      },
+    };
+    let key = '元気';
+    const host = vm.createContext({
+      window: new EventTarget(),
+      document: { activeElement: null, getElementById: () => null },
+      setTimeout: (callback) => timers.push(callback),
+      wwTrail: () => [{ type: 'word', key }],
+      D: { exampleDesk: { ready: () => available } },
+      ensureBankExamples: () => pending,
+      sealStrip: null,
+      sealPending: null,
+      S: { stack: [] },
+      wwPassages: () => (available ? [{ target: '元気' }] : []),
+      renderWordWeb: () => ({}),
+    });
+    vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+    vm.runInContext(corridorDeclarations('corridor.js', ['wwWatchPassages']), host);
+    host.wwWatchPassages(section, 0);
+    // All five opportunities can expire before the example desk settles.
+    for (let tick = 0; tick < 5; tick++) timers.shift()?.();
+    expect(section.isConnected).toBe(true);
+    if (away) key = '電話';
+    available = true;
+    resolve();
+    await pending;
+    await Promise.resolve();
+    expect(section.isConnected).toBe(away);
+  }
+});
