@@ -2206,6 +2206,37 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect((await status()).cacheReady).toBe(true);
   });
 
+  it('requires the installed narration index for status and handoff even with a warm worker', async () => {
+    const path = 'audio/article-narration.json';
+    const bytes = readFileSync(resolve(CORRIDOR, path));
+    const gen = buildCustomRelease([], { [path]: bytes });
+    const tab = { id: 'tab', url: SCOPE, postMessage() {} };
+    const worker = loadHandoffWorker({
+      source: gen.source,
+      network: (file) => new Response(gen.bodies.get(file)),
+      getClients: () => [tab],
+    });
+    const ask = (action) => worker.send({ type: 'kairo-sw/update/v1', action }, tab);
+    await worker.run('install');
+    const cache = worker.stores.get(gen.cacheName);
+    expect((await ask('STATUS')).cacheReady).toBe(true);
+    const wrong = Buffer.from(bytes);
+    wrong[0] ^= 1;
+    for (const body of [null, wrong]) {
+      if (body) cache.set(SCOPE + path, new Response(body));
+      else cache.delete(SCOPE + path);
+      expect(await ask('STATUS')).toMatchObject({ cacheReady: false, missing: [path] });
+      expect(await ask('ACTIVATE_UPDATE')).toMatchObject({
+        activated: false,
+        reason: 'cache-incomplete',
+        missing: [path],
+      });
+      expect(worker.record.skipWaitingCalls).toBe(0);
+      cache.set(SCOPE + path, new Response(bytes));
+      expect((await ask('STATUS')).cacheReady).toBe(true);
+    }
+  });
+
   it('refuses returning-tab handoff when the waiting cache was evicted or tampered while idle in memory', async () => {
     const genB = buildCustomRelease([], {
       'index.html': '<!doctype html><meta name="gen" content="B">',

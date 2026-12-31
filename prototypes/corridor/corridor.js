@@ -6862,6 +6862,7 @@ function openPassage(id, anchor = null) {
     S.glossed = new Set();
   }
   readingVisits += 1;
+  targetedReadingVisit = sourceAnchor ? readingVisits : -1;
   S.passageId = id;
   S.view = 'reader';
   // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
@@ -6870,11 +6871,13 @@ function openPassage(id, anchor = null) {
   S.readerScroll = scaleReturn ? scaleReturn.scroll : S.readerPos[id] || 0;
   S.stack = [];
   S.loadError = false;
+  const epoch = recordEpoch;
   const restoreAnchor = () => {
-    if (scaleReturn) return; // G6 placement belongs to the exact rendered occurrence, never centering.
-    if (S.view !== 'reader' || S.passageId !== id || !Number.isInteger(anchor?.index)) return;
+    if (pendingReaderTarget !== restoreAnchor || recordEpoch !== epoch || S.stack.length ||
+        S.view !== 'reader' || S.passageId !== id) return;
     const token = readerTokenAtIndex(anchor.index);
     if (!token) return;
+    pendingReaderTarget = null;
     token.scrollIntoView({ block: 'center' });
     if (token.matches('button, .tok[data-para]')) focusProseWord(token, { preventScroll: true });
     // Returning to a place points at a word without selecting it for study.
@@ -6891,9 +6894,10 @@ function openPassage(id, anchor = null) {
     }
     S.readerScroll = window.scrollY;
   };
-  targetedReadingVisit = sourceAnchor ? { visit: readingVisits, epoch: recordEpoch, restoreAnchor } : null;
+  pendingReaderTarget = null;
   render();
   window.scrollTo(0, S.readerScroll);
+  if (sourceAnchor) requestAnimationFrame(pendingReaderTarget = restoreAnchor);
   const p = passage();
   if (p && !p.tokens) {
     ensureArticle(p)
@@ -10300,7 +10304,7 @@ function demonstrateWordLadder(reader, holder) {
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
   const readingVisit = readingVisits;
-  const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit?.visit !== readingVisits &&
+  const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit !== readingVisits &&
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
   if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
@@ -16001,17 +16005,12 @@ let voiceLayer = null;
 let artEntries = null; // the words with an art entry (modules/art-entry.mjs); null until it has arrived: pages are then as they were
 // a private, monotonic reading visit: every committed opening of a passage is its own visit, even the same passage
 let readingVisits = 0;
-let targetedReadingVisit = null;
+let targetedReadingVisit = -1, pendingReaderTarget = null;
 // An article may already be cached while its name readings still hold back the prose.
 // Only the mounted text of this visit can consume a request to return to a word.
 function restoreReaderTarget(reader) {
-  const target = targetedReadingVisit;
-  if (!target?.restoreAnchor) return;
-  requestAnimationFrame(() => {
-    if (!reader.isConnected || target !== targetedReadingVisit || target.epoch !== recordEpoch || S.stack.length) return;
-    target.restoreAnchor?.();
-    target.restoreAnchor = null;
-  });
+  const restore = pendingReaderTarget;
+  if (restore) requestAnimationFrame(() => { if (reader.isConnected) restore(); });
 }
 let cardFaceKey = '', cardFaceReview = null, cardFaceItem = null;
 /** The open article is being read (or its read gives way to a word for a moment): only pause stops it (M7). */

@@ -831,8 +831,7 @@ async function verifyInstalledBootCore() {
     return { ready: false, missing: [IDENTITY_PATH, 'sw.js'] };
   }
   const present = new Set((await cache.keys()).map((request) => request.url));
-  const bootUrls = requiredBootUrls(release);
-  const required = [...bootUrls, IDENTITY_URL, WORKER_URL];
+  const required = [...requiredBootUrls(release), IDENTITY_URL, WORKER_URL];
   const missing = required
     .filter((url) => !present.has(url))
     .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
@@ -843,7 +842,8 @@ async function verifyInstalledBootCore() {
   // A cache key can survive replacement of its body. Check the same bytes
   // as install before reporting readiness or handing off the old generation.
   // Bound simultaneous reads, especially for large article and dictionary data.
-  const remaining = bootUrls.values();
+  // validateRelease already verified these two responses.
+  const remaining = required.filter((url) => url !== IDENTITY_URL && url !== WORKER_URL).values();
   const verifyNext = async () => {
     for (const url of remaining) {
       const entry = release.entries.get(url);
