@@ -9756,7 +9756,7 @@ async function readPublisherEntry(entry) {
           'The article could not be saved. Check free space and try again. Previously saved articles remain intact.');
       return;
     }
-    publisherNotice = tx('本文と出典を保存した。オフラインでも読み返せる。', 'Article and credits saved for offline reading.');
+    publisherNotice = tx('本文と出典をこの端末に保存した。', 'Article and credits saved on this device.');
     if (request === publisherOpenRequest && S.view === 'feed' && !S.stack.length) openPublisherReading(result.receiptSha256);
   } catch (error) {
     if (!recordWritable(epoch)) return;
@@ -9828,8 +9828,8 @@ function renderPublisherLibrary(body) {
   }
   const readings = [...publisherModule.parsePublisherLibrary(S.publisherLibrary).readings].reverse();
   body.append(el('p', 'feed-meta', tx(`保存した原文 ${readings.length} 件`, `${readings.length} saved article versions`)));
-  if (!readings.length) body.append(el('p', 'intro', tx('「Bunki で読む」から保存した原文がここに並ぶ。オフラインでも読み返せる。',
-    'Articles saved with “Read in Bunki” appear here and reopen offline.')));
+  if (!readings.length) body.append(el('p', 'intro', tx('「Bunki で読む」で保存した原文がここに並ぶ。Bunki のオフライン準備が終わると、通信なしで読める。',
+    'Articles saved with “Read in Bunki” appear here. You can reread them offline once Bunki is ready for offline use.')));
   const shown = S.feedShown || 40;
   for (const reading of readings.slice(0, shown)) {
     const article = reading.candidate.article;
@@ -10040,7 +10040,7 @@ function renderFeedEntry(entry, reference = null) {
       read.setAttribute('aria-label', `${tx('Bunki で読む', 'Read in Bunki')}: ${title}`);
       read.addEventListener('click', async () => { await readPublisherEntry(entry); });
       row.append(read);
-      row.append(el('p', 'feed-meta', tx('本文と出典を保存して、オフラインでも読む。', 'Saves the article and credits for offline reading.')));
+      row.append(el('p', 'feed-meta', tx('本文と出典をこの端末に保存する。', 'Saves the article and credits on this device.')));
     }
   }
   return row;
@@ -13580,9 +13580,7 @@ function placeFloating(card, r) {
     : Math.max(8, Math.min(width - m.width - 8, r.left + r.width / 2 - m.width / 2));
   const floor = Math.min(height, fixedEdge('.listen-row', 'top') ?? height, fixedEdge('#primary-tabs', 'top') ?? height,
     fixedEdge('.kp-grades', 'top') ?? height, layersMarkTop(cardLeft, m.width) ?? height) - 8;
-  // The reader controls move with the first line. Gliding both down can
-  // never create space between them. Leave the controls above the word
-  // and use the existing glide below it when the two would overlap.
+  // The controls move with the first line. A card that would cover them must go below the word.
   const controls = !onPage && card._kept?.anchor?.matches?.('#reader .tok')
     ? document.querySelector?.('.reader-head > #reader-english')?.getBoundingClientRect() : null;
   const belowOnly = controls?.height > 0 && controls.bottom > ceiling && controls.top < r.top &&
@@ -13702,8 +13700,11 @@ function placeFloating(card, r) {
     }
     if (top == null && !sentence && scroller && card._mayGlide && (m.height - had <= 24 || had < mustShowHeight(card))) {
       const word = { top: r.top - shift, bottom: r.bottom - shift }, must = mustShowHeight(card);
+      const dials = belowOnly && document.querySelector?.('.reader-head > #dials-toggle')?.getBoundingClientRect();
       glided = roomForCard(word, ceiling, floor, scroller, [m.height, Math.min(m.height, must)],
-        (scroller === 'window' ? startScroll : scroller.scrollTop) + shift, belowOnly);
+        (scroller === 'window' ? startScroll : scroller.scrollTop) + shift, belowOnly,
+        dials?.height && { top: Math.min(controls.top, dials.top) - shift, must,
+          fade: card.classList.contains('is-cut') ? MINI_FADE : 0, ink: () => cardInk(card) });
       if (had >= must && (Math.abs((Number(card.dataset.glide) || 0) + glided) > 24 || seatWhole(shift + glided) == null)) glided = 0;
       if (glided) {
         // the page's text glides (at once under reduced motion); the card already stands where the text is going

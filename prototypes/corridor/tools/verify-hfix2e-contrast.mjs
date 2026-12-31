@@ -67,7 +67,9 @@ replaceOnce('/* ----------------------------------------------------------------
 STEPS.words = async (page) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await page.evaluate(() => window.openWordWeb('橋', { type: 'word' })); await ready(page);
-  await webAtRest(page);
+  // The fixed 橋 fixture has an example. The empty room and the first, provisional
+  // web are both replaced before the passage and the final legend can be measured.
+  await page.locator('.ww[data-ww-centre="word:橋"] .ww-n-passage[data-ui-content-value="橋"]').first().waitFor({ timeout: 10000 });
   await page.locator('.thes-gloss').filter({ hasText: 'to walk' }).first().scrollIntoViewIfNeeded(); await settle(page, 600);
 };
 STEPS.learn = async (page) => {

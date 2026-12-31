@@ -1011,6 +1011,8 @@ async function ui() {
         await shelf(page);
         await readArticle(page);
         await backToSavedArticles(page);
+        // Saving the text does not certify that first install has finished.
+        assert.equal(await page.locator('#feed-notice').innerText(), 'Article and credits saved on this device.');
         const saved = (await record(page)).publisherLibrary;
         await page.locator('#feed-panel-latest').click();
         for (const kind of ['invalid', 'foreign', 'link']) {

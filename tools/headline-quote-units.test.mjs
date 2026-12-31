@@ -196,7 +196,7 @@ const seat =
 const ink = corridorDeclarations('modules/study-host.mjs', ['cardInk']);
 
 /** Seats the card over a word that leaves it `short` px less than its whole height, the page `scrolled` px down. */
-const seatCard = (short, scrolled = 600) => `(async () => {
+const seatCard = (short, scrolled = 600, gap = null) => `(async () => {
   document.documentElement.dataset.room = 'reader';
   document.body.dataset.view = 'reader';
   document.body.innerHTML = '<div id="app"></div><main id="reader" style="position:absolute;top:0;left:0;width:390px;height:4000px;max-width:none;overflow:visible"><span class="tok" style="position:absolute;left:150px;height:24px;width:48px">正月</span></main></div>'
@@ -209,7 +209,7 @@ const seatCard = (short, scrolled = 600) => `(async () => {
   Object.assign(document.body.style, { height: '4000px', overflow: 'visible' });
   await document.fonts.ready;
   const S = { view: 'reader', stack: [] }, ladderVisit = null, recordEpoch = 0;
-  const frameFoot = () => 0, layersMarkTop = () => null, markCardMore = () => {}, revealFloatingFocus = () => {};
+  const frameFoot = () => ${gap === null ? 0 : 89}, layersMarkTop = () => null, markCardMore = () => {}, revealFloatingFocus = () => {};
   const slipScroller = () => 'window', pageCutAllowed = () => false, checkReaderGlide = () => {};
   ${ink}
   ${seat}
@@ -221,10 +221,35 @@ const seatCard = (short, scrolled = 600) => `(async () => {
   word.style.top = (8 + whole - ${short} + 10 - document.getElementById('reader').getBoundingClientRect().top) + 'px';
   // the tabs stand 150 px under the word: less room below it than above it, and far too little for the card
   document.getElementById('primary-tabs').style.top = word.getBoundingClientRect().bottom + 150 + 'px';
+  if (${gap !== null}) {
+    // This first line starts under the English and Text buttons. Moving it more than 213 px
+    // would put their labels under the two fixed bars. Reserve the real card's measured ink.
+    const head = document.createElement('div');
+    head.className = 'reader-head';
+    head.style.cssText = 'position:absolute;top:' + (${scrolled} + 302.64) + 'px;left:0;display:flex';
+    head.innerHTML = '<button id="reader-english" style="height:52px">English</button><button id="dials-toggle" style="height:52px">Text</button>';
+    document.body.append(head);
+    word.style.top = (367.3 - document.getElementById('reader').getBoundingClientRect().top) + 'px';
+    card.classList.add('is-cut');
+    const room = mustShowHeight(card) - ${gap};
+    card.classList.remove('is-cut');
+    document.getElementById('primary-tabs').style.top = word.getBoundingClientRect().bottom + 10 + room - 213 + 8 + 'px';
+  }
   const before = word.getBoundingClientRect();
   card._kept = { anchor: word };
   placeFloating(card, before);
   const box = card.getBoundingClientRect(), after = word.getBoundingClientRect(), last = card.querySelector('.mini-sentence-open').getBoundingClientRect();
+  if (${gap !== null}) {
+    const rows = [...card.querySelectorAll('.mini-kanji-row')];
+    const controls = [...document.querySelectorAll('.reader-head > button')];
+    const fade = card.classList.contains('is-cut') ? MINI_FADE : 0;
+    return {
+      held: controls.length === 2 && controls.every(n => n.getBoundingClientRect().top >= frameFoot()),
+      readable: rows.length === 2 && rows.every(row => row.getBoundingClientRect().bottom <= box.bottom &&
+        row.querySelector('.mini-kanji-glyph').getBoundingClientRect().bottom <= box.bottom - 1 - fade),
+      separated: box.top >= after.bottom + 9.9 && box.bottom <= document.getElementById('primary-tabs').getBoundingClientRect().top - 7.9,
+    };
+  }
   return { room: Math.round((before.top - 18 - whole) * 10) / 10, moved: after.top - before.top, glide: card.dataset.glide ?? null,
     cut: card.classList.contains('is-cut'), rowShown: last.bottom <= box.bottom + 0.5 && last.height > 20, clear: box.bottom <= after.top || box.top >= after.bottom };
 })()`;
@@ -260,5 +285,19 @@ test('with room for the whole card, more than 24 px short, or no way to scroll, 
     cut: true,
     rowShown: false,
     clear: true,
+  });
+});
+
+test('a first-line popup preserves both header controls when all kanji clear the fade', async () => {
+  // Four pixels of the reserved fade can use blank row padding. Twenty would cover the last glyph.
+  expect(await host.page.evaluate(seatCard(0, 220, 4))).toEqual({
+    held: true,
+    readable: true,
+    separated: true,
+  });
+  expect(await host.page.evaluate(seatCard(0, 220, 20))).toEqual({
+    held: false,
+    readable: true,
+    separated: true,
   });
 });

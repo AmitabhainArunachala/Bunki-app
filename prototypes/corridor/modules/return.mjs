@@ -640,7 +640,18 @@ export function flushFit() {
  * (the whole card, then what it must show): the least move over the two sides, within what its scroller can scroll, with the
  * word and its reading staying on the glass between the frame and the floor. When no height can be had, the move that gives
  * the most room, if it gives more; else 0. */
-export function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop, belowOnly = false) {
+export function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'window' ? window.scrollY : scroller.scrollTop, belowOnly = false, controls = null) {
+  // The first line and its controls rise together. Keep both controls below the frame
+  // when the required rows still fit. As in fadeCut, the fade may sit on blank row padding.
+  if (belowOnly && controls && controls.top >= ceiling) {
+    const rise = Math.floor(controls.top - ceiling);
+    const room = Math.floor(floor - r.bottom - 10 + rise);
+    const { must, fade } = controls;
+    if (room >= Math.min(...heights) || (fade && room >= must - fade &&
+        controls.ink().every(([top, bottom]) => top >= must || bottom <= room - 1 - fade))) {
+      ceiling = Math.max(ceiling, r.top - rise);
+    }
+  }
   const win = scroller === 'window';
   const max = win ? document.documentElement.scrollHeight - window.innerHeight : scroller.scrollHeight - scroller.clientHeight;
   for (const h of heights) {

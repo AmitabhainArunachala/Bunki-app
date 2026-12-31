@@ -452,6 +452,13 @@ const popupState = (page) => page.evaluate(() => {
   return mini ? { word: mini.querySelector('.mini-word')?.textContent ?? null, reading: mini.querySelector('.mini-reading')?.textContent ?? null } : null;
 });
 
+// A named word can have a pending sense. Use the existing D2 budget for
+// the actual English rung, including that wait. A settled miss still fails
+// the English, reading, popup and stage checks below on its own merits.
+const namedEnglishRung = (page, index) => page.waitForFunction(i => {
+  const node = document.querySelector(`#reader .tok[data-index="${i}"]`);
+  return node?.dataset.ladderRung === 'gloss' && !node.querySelector(':scope > .tok-en.tok-en-wait');
+}, index, { timeout: 5000 });
 /** D2 at one furigana setting: the fixture door, tap/Enter/Space, against the literal reading. */
 async function d2Door(page, rec, furigana) {
   const key = `D2.f${furigana}`, label = `D2 f=${furigana}`;
@@ -473,8 +480,7 @@ async function d2Door(page, rec, furigana) {
     const first = await tokenState(page,DOOR.index);
     firsts.push({rung:first?.rung, gloss:first?.gloss ?? null, hasEn:!!first?.hasEn, popup:await popupState(page)});
     acts.push(await activate());
-    await page.waitForFunction((i) => document.querySelector(`#reader .tok[data-index="${i}"]`)?.dataset.ladderRung === 'gloss',
-      DOOR.index,{timeout:5000}).catch(()=>{});
+    await namedEnglishRung(page, DOOR.index);
     const english = await tokenState(page,DOOR.index);
     englishes.push({rung:english?.rung, gloss:english?.gloss ?? null, hasEn:!!english?.hasEn, visibleRuby:english?.visibleRuby ?? null, popup:await popupState(page)});
     acts.push(await activate());
@@ -499,7 +505,7 @@ async function d2Door(page, rec, furigana) {
     await activate();
     await page.waitForFunction(i => document.querySelector(`#reader .tok[data-index="${i}"]`)?.dataset.ladderRung === 'reading', DOOR.index, {timeout:5000});
     await activate();
-    await page.waitForFunction(i => document.querySelector(`#reader .tok[data-index="${i}"]`)?.dataset.ladderRung === 'gloss', DOOR.index, {timeout:5000});
+    await namedEnglishRung(page, DOOR.index);
     await activate();
     await page.waitForFunction(() => !!document.getElementById('mini'), null, {timeout:5000});
     await focusToken(page, DOOR.index);

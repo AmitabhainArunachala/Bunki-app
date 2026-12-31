@@ -1689,6 +1689,33 @@ function senseChoice(token, door) {
       return Number.isInteger(side.lead) ? { ...chosen, glosses: senseLed(chosen.glosses, side.lead), lead: side.lead } : chosen;
     }
   }
+  // A local construction may distinguish senses within an untagged
+  // article word. Keep the entry, reading and spelling the reader opened.
+  if (!side && near?.passage && !token.guideSense && !token.seq && !token.sense && !door.sense &&
+      !door.unfit && !door.several && form === token.s && form === token.b && reading === token.r) {
+    const { prev, next, next2, at } = near;
+    let use;
+    if (token.p === '名詞') {
+      if (form === '先生' && prev?.s === '「' && next?.s === '、') use = { seq: '1387990', k: 1 }; // address
+      if (form === '神宮' && prev?.s === '伊勢' && prev.r === 'いせ') use = { seq: '1364500', k: 1 };
+      if (form === '願い' && prev?.s === 'お' && prev.p === '接頭辞' && next?.s === 'が' && next2?.b === 'ある')
+        use = { seq: '1217900', k: 1 };
+      if (form === '以下' && near.index === 0 && next?.s === 'は' && next2?.s === '、') use = { seq: '1155060', k: 2 };
+    } else if (token.p === '副詞' && form === 'まだ') {
+      // Vていない and Vてもらっていない, with an optional object. No search across clauses.
+      const v = next?.p === '名詞' && next2?.s === 'を' ? 3 : 1;
+      const te = i => at(i)?.p === '助詞' && ['て', 'で'].includes(at(i).s);
+      const i = te(v + 1) && at(v + 2)?.b === 'もらう' && at(v + 2)?.p === '動詞' ? v + 3 : v + 1;
+      if (at(v)?.p === '動詞' && te(i) && at(i + 1)?.b === 'いる' && at(i + 1)?.s === 'い' &&
+          at(i + 2)?.s === 'ない' && at(i + 2).p === '助動詞') use = { seq: '1527110', k: 1 };
+    }
+    if (use && (!door.seq || String(door.seq) === use.seq)) {
+      const hit = pairs.find(pair => pair.seq === use.seq && pair.k === use.k);
+      const node = { id: form, seq: use.seq, sense: use };
+      const lead = hit && wordSenseLead(node, form, reading, [D.dictionaryDetails.get(use.seq)]);
+      if (lead && hit.row[6]?.includes(lead)) return result(hit, ['phrase']);
+    }
+  }
   // A usage example can name the sense its line was checked with, while the entry still says exactly that.
   const guide = token.guideSense;
   if (guide && !side && near && !near.passage && !token.seq && !token.sense && !door.unfit && !door.sense && form === token.b &&
@@ -2214,6 +2241,12 @@ function readerDoorLead(door, token = door) {
   if (kanji) return String(kanji.m || '').toLowerCase();
   const note = readerStudyNote(token, door);
   if (note) return note.lead;
+  // These first senses need the qualifier distinguishing a device screen,
+  // a written classic, cold water or a negative. Keep the dictionary's line.
+  const sense = door.sense;
+  if (sense?.glosses?.[0] && ((sense.seq === '1527110' && sense.k === 1) ||
+      (sense.k === 0 && ['1197610', '1265860', '1371260'].includes(sense.seq))) &&
+      TOKEN_CONTEXT.get(token)?.passage) return sense.glosses[0];
   // The parenthetical is essential in “to do for (the sake of someone else)”
   // and “I want (you, them, etc.) to (do)”. Keep the verified phrase intact.
   if ((door.te || door.b === 'ほしい') && door.sense?.why?.includes('phrase') && door.sense.glosses?.[0]) {

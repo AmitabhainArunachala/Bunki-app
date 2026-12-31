@@ -30,6 +30,7 @@
  *   node tools/verify-native-readings.mjs --shots DIR --report FILE
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -327,7 +328,7 @@ async function setReaderDial(page, key, index) {
   }
 }
 
-async function openQuickLook(page, articleId, body, expected, preferredIndex = 0) {
+async function openQuickLook(page, articleId, body, expected, preferredIndex, observations = readerEnglishRung.observations) {
   const tokens = page.locator('#reader .tok.content');
   const count = await tokens.count();
   const candidates = [preferredIndex, 0, 1, 2].filter(
@@ -347,7 +348,7 @@ async function openQuickLook(page, articleId, body, expected, preferredIndex = 0
           ['reading', 'gloss', 'stage'].includes(node.dataset.ladderRung) && node.dataset.ladderRung));
         if (rung === 'reading') await budget.call(() => touchAt(page, token, 0, budget));
       } });
-    readerEnglishRung.observations.push(observation);
+    observations.push(observation);
     await touchAt(page, token);
     if (await page.locator('#sheet').count()) {
       throw new Error(`a quick-lookup tap must not open a full entry: ${JSON.stringify(touchAttempts.at(-1))}`);
@@ -753,21 +754,48 @@ const articleSenses = JSON.parse(
 const dictionaryLayer = JSON.parse(
   readFileSync(resolve(CORRIDOR, 'data/share_alike/dict.json'), 'utf8'),
 ).words;
-const quickTokenIndex = new Map(
-  [...bodies].map(([id, body]) => {
-    let contentIndex = -1;
-    let preferred = 0;
-    for (const token of body.tokens) {
-      if (!token.c) continue;
-      contentIndex += 1;
-      if (dictionaryLayer[token.b]?.m?.length || wordLayer[token.b]?.g) {
-        preferred = contentIndex;
-        break;
-      }
-    }
-    return [id, preferred];
-  }),
-);
+function quickTokenIndex(body, words = wordLayer) {
+  let contentIndex = -1;
+  for (const token of body.tokens) {
+    if (!token.c) continue;
+    contentIndex += 1;
+    if (dictionaryLayer[token.b]?.m?.length || words[token.b]?.g) return contentIndex;
+  }
+  return 0;
+}
+
+// e72df974b added a gloss for 古事. In these three openings it wins the
+// live scan ahead of the original fixture. Require both, without retrying
+// a failed selection or changing any of the 30 original observations.
+const kojikiOpenings = [
+  'bunki-graded-n3-world-beginning', 'bunki-essay-n2-zoka-as-one', 'bunki-essay-n2-kojiki-myth-history',
+];
+const additionalObservations = [];
+function quickLookPlan(body, expected) {
+  const current = quickTokenIndex(body);
+  if (!kojikiOpenings.includes(body.id)) return { original: current };
+  const word = { s: '古事', b: '古事', p: '名詞', r: 'こじ', f: [{ t: '古事', r: 'こじ' }], c: true };
+  const particle = body.id === 'bunki-essay-n2-kojiki-myth-history' ? 'に' : 'の';
+  assert.deepEqual(body.tokens.slice(0, 5), [
+    { s: '『', b: '『', p: '補助記号', r: '', f: [{ t: '『' }], c: false },
+    word,
+    { s: '記', b: '記', p: '接尾辞', r: 'き', f: [{ t: '記', r: 'き' }], c: false },
+    { s: '』', b: '』', p: '補助記号', r: '', f: [{ t: '』' }], c: false },
+    { s: particle, b: particle, p: '助詞', r: particle, f: [{ t: particle }], c: false },
+  ]);
+  assert(!body.paras.some(index => index > 0 && index <= 5));
+  assert.equal(dictionaryLayer.古事, undefined);
+  const { w, r, g } = wordLayer.古事;
+  assert.deepEqual([w, r, g], ['古事', 'こじ', 'historical event, ancient event']);
+  const original = quickTokenIndex(body, { ...wordLayer, 古事: { g: '' } });
+  assert.deepEqual([current, original, expected.occurrenceIndex, expected.candidateOrder], [0, 1, 5, [1, 0, 2]]);
+  // The token is 古事, not the whole title. JMdict 1267170, first noun sense.
+  return { original, current, extra: {
+    id: body.id, occurrenceIndex: 1, contentIndex: 0, candidateOrder: [0, 1, 2],
+    surface: '古事', lemma: '古事', sourceReading: 'こじ', readingSegments: ['こじ'],
+    english: 'historical event', article: { pointer: '/tokens/1', token: word },
+  } };
+}
 
 // ---------------------------------------------------------------- R3-A
 // Furigana truth: the reading-override lexicon is DATA with provenance, the
@@ -1158,7 +1186,8 @@ try {
     }
 
     const expectedWord = englishExpectation(id, 'native');
-    const quick = await openQuickLook(page, id, body, expectedWord, quickTokenIndex.get(id));
+    const plan = quickLookPlan(body, expectedWord);
+    const quick = await openQuickLook(page, id, body, expectedWord, plan.original);
     let fullEntry = null, ladderReturn = null;
     if (quick) {
       const quickOrigin = await page.locator('#reader .tok[data-ladder-rung="stage"]').elementHandle();
@@ -1206,6 +1235,19 @@ try {
       }
       ladderReturn = { before, returned, folded };
       await quickOrigin.dispose();
+    }
+
+    if (plan.extra) {
+      await openQuickLook(page, id, body, plan.extra, plan.current, additionalObservations);
+      const origin = await page.locator('#reader .tok[data-ladder-rung="stage"]').elementHandle();
+      const stage = await quickStageState(page, origin);
+      assert(stage.mini && stage.inlineGloss && stage.passage === id && nativeStageMatches(stage, plan.extra));
+      await page.keyboard.press('Escape');
+      const folded = await quickStageState(page, origin);
+      assert(folded.connected && folded.sameOccurrence && folded.focused && folded.always &&
+        folded.activeRungs === 0 && !folded.mini && !folded.sheet && !folded.inlineGloss &&
+        folded.passage === id && nativeStageMatches(folded, plan.extra));
+      await origin.dispose();
     }
 
     // Completion and exact per-article bookmark are both persisted. Back must
@@ -1309,6 +1351,7 @@ try {
     await touchAt(page, page.locator('#back'));
     await page.waitForSelector(storyCard(id));
   }
+  assert.deepEqual(additionalObservations.map(row => row.articleId).sort(), [...kojikiOpenings].sort());
   activeArticleId = null;
 
   check(
@@ -1459,6 +1502,7 @@ writeFileSync(
       completed: journeyCompleted,
       failureEvidence,
       readerEnglishRung,
+      additionalObservations,
       touchAttempts,
       pass: journeyCompleted && failures.length === 0,
       completedAt: new Date().toISOString(),

@@ -339,7 +339,7 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
   const source = [
     corridorDeclarations(
       'corridor.js',
-      words(`kataToHira KATA_TO_HIRA_OFFSET READER_KANA GODAN_ROW LEMMA_ONBIN LEMMA_NIDAN readerReadingFits
+      words(`boxLeadGloss kataToHira KATA_TO_HIRA_OFFSET READER_KANA GODAN_ROW LEMMA_ONBIN LEMMA_NIDAN readerReadingFits
         WRITTEN_GLOSS_INDEX writtenGlosses dictionaryReadingSummaries dictionaryRowBySeq TE_FORM_AUXILIARY TE_FORM_NOTE
         SOUND_PLAIN SOUND_VOICED markSenseContext markTeFormAuxiliaries senseLed senseGlosses senseWeekdayBracket
         SENSE_CLASS LOOKUP_HELPER_POS SENSE_LATE SENSE_WEEKDAY SENSE_NUMBER SENSE_NUMBER_WORD SENSE_MUST_NOT
@@ -355,7 +355,8 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
         senseRecord sidecarSense senseNegation senseChoice senseDoor senseIsQuick CUT_WORDS senseExpression senseMustRun
         senseSpelledReading dictionaryShardId dictionaryShardNumber`),
     ),
-    `return { markSenseContext, readerRenderedTokens, glossaryCrossRefPlan, readingTokenEntry, senseDoor, senseRecord,
+    corridorDeclarations('modules/capture.mjs', words('readerQuickRecord readerQuickRecordAsRead')),
+    `return { markSenseContext, readerRenderedTokens, glossaryCrossRefPlan, readingTokenEntry, senseDoor, senseRecord, readerDoorLead,
       lookup, OTHER_SPELLINGS, CUT_WORDS, otherLemmas };`,
   ].join('\n');
   const reader = new Function(...Object.keys(env), source)(...Object.values(env));
@@ -382,6 +383,78 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
       door.seq,
     ];
   };
+
+  it('article phrases keep the attested sense from the inline gloss through the saved reference', () => {
+    const fixtures = json('tools/reader-english-rung-expectations.json').entries;
+    const words = ['先生', 'まだ', '神宮', '願い', '以下', '画面', '古典', '水'];
+    const rows = fixtures.filter((row) => row.usage === 'native' && words.includes(row.surface));
+    expect(rows.map((row) => row.surface).sort()).toEqual(words.sort());
+    for (const row of rows) {
+      const { id, occurrenceIndex, surface, sourceReading, english, dictionary } = row;
+      const { tokens } = json(`data/articles/${files.get(id)}`);
+      reader.markSenseContext(tokens, id);
+      const token = tokens[occurrenceIndex];
+      const door = reader.senseDoor(token, reader.readingTokenEntry(token));
+      expect(reader.readerDoorLead(door, token), surface).toBe(english);
+      const ref = wordGuide.wordSenseRef(door.sense);
+      expect(ref).toEqual({ seq: dictionary.seq, k: dictionary.senseIndex });
+      const node = { id: surface, sense: ref };
+      expect(wordGuide.wordSenseLead(node, surface, sourceReading, [details.get(ref.seq)])).toBe(
+        english,
+      );
+      expect(press(id, occurrenceIndex)).toEqual([surface, surface, sourceReading, english]);
+    }
+  });
+
+  it('article hints leave generic senses, explicit annotations and other readings intact', () => {
+    const resolve = (id, at, mutate, side) => {
+      const { tokens } = json(`data/articles/${files.get(id)}`);
+      mutate(tokens, at);
+      const passage = 'phrase-control';
+      if (side) env.D.senseSidecar[passage] = { [at]: side };
+      try {
+        reader.markSenseContext(tokens, passage);
+        const token = tokens[at];
+        return reader.senseDoor(token, reader.readingTokenEntry(token)).sense;
+      } finally {
+        delete env.D.senseSidecar[passage];
+      }
+    };
+    const teacher = 'bunki-graded-n3-hidden-deity';
+    expect(
+      resolve(teacher, 1, (t) => {
+        t[2].s = 'は';
+      }).k,
+    ).toBe(0);
+    expect(
+      resolve(teacher, 1, (t) => {
+        t[1].r = 'せんしょう';
+      }),
+    ).toBeUndefined();
+    expect(resolve(teacher, 1, () => {}, ['1387990', 0, 'explicit']).why).toEqual([
+      'sidecar:explicit',
+    ]);
+    expect(
+      resolve('bunki-graded-n3-thanks-before-help', 1, (t) => {
+        t[7].s = 'た';
+      }).k,
+    ).toBe(0);
+    expect(
+      resolve('bunki-essay-n2-feel-jingu-musubi', 1, (t) => {
+        t[0].s = '明治';
+      }).k,
+    ).toBe(0);
+    expect(
+      resolve('bunki-essay-n2-thanks-first', 1, (t) => {
+        t[0].s = '強い';
+      }).k,
+    ).toBe(0);
+    expect(
+      resolve('bunki-essay-n1-prayer-reality', 0, (t) => {
+        t[1].s = 'の';
+      }).k,
+    ).toBe(0);
+  });
 
   it('a potential form opens its verb, in the sense the sentence uses', () => {
     expect(press('bunki-essay-n2-handwriting', 144)).toEqual([
