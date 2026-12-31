@@ -64,6 +64,11 @@ data. The first group is worth a slice of its own, because a learner meets it on
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 
+## In the tests of the complete run
+
+- **Two programs ask for the calendar day and are red between 00:00 and 04:00 UTC:** `prototypes/corridor/tools/verify-corridor.mjs` (line 3141, the rows "dojo · grading the taken card writes the deck" and "dojo · a drill grade writes evidence only") and `prototypes/corridor/tools/verify-source-kanji-practice.mjs` (line 522). The app files a day's
+  numbers under the study day, which begins at 04:00 of the learner's clock (`modules/study-day.mjs`). The tests should ask for `studyDayKey`. It is not about kanji, so whoever has the tests of the complete run in hand may take it.
+
 ## Elsewhere in the app, seen in passing
 
 - **The Speak room can swallow what a learner types** (`speak.js`, `paintStatus`): when the tutor's turn ends while they type,
