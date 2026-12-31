@@ -1161,7 +1161,8 @@ export function installVoiceLayer(host) {
     return [...words, ...words.map((node) => node.closest('p') || node.parentElement), doc.getElementById('reader'), doc.body];
   });
   function followSentence(first) {
-    if (coverOpen()) return;
+    // An inline reading or meaning is still under the learner's finger before the card opens.
+    if (coverOpen() || doc.querySelector('#reader .tok[data-ladder-rung="reading"], #reader .tok[data-ladder-rung="gloss"]')) return;
     const box = first.getBoundingClientRect();
     if (box.top < 96 || box.bottom > view.innerHeight - 140)
       first.scrollIntoView({ block: 'center', behavior: view.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

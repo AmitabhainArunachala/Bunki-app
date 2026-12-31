@@ -203,6 +203,42 @@ describe('the silence that frees the audio element for a later clip', () => {
 });
 
 describe('only pause stops what a press started (M7)', () => {
+  it.each(['reading', 'gloss'])(
+    'keeps the inline %s in place while speech advances, then follows again',
+    async (rung) => {
+      const page = await voicePage();
+      page.view = 'reader';
+      page.window.innerHeight = 659;
+      const { html } = page;
+      const texts = ['機械です。', '雨が降った。', '晴れました。'];
+      const words = texts.map((text, i) =>
+        html('span', { class: 'tok', 'data-index': String(i) }, text),
+      );
+      const follows = [];
+      for (const [i, word] of words.entries()) {
+        word.getBoundingClientRect = () => ({ top: 600, bottom: 640 });
+        word.scrollIntoView = () => follows.push(i);
+      }
+      page.show(html('main', { id: 'reader' }, html('p', { class: 'reader-prose' }, ...words)));
+      page.api.reader.toggle({
+        id: 'a1',
+        title: '題',
+        tokens: texts.map((s) => ({ s })),
+        paras: [],
+      });
+      const { session } = page.now();
+      session.request.onSentence(0);
+      words[0].dataset.ladderRung = rung;
+      session.request.onSentence(1);
+      expect(words[1].hasAttribute('data-speaking')).toBe(true);
+      expect(follows).toEqual([0]);
+      delete words[0].dataset.ladderRung;
+      session.request.onSentence(2);
+      expect(follows).toEqual([0, 2]);
+      expect(page.now().session).toBe(session);
+    },
+  );
+
   const chat = (page) =>
     page.html(
       'div',
