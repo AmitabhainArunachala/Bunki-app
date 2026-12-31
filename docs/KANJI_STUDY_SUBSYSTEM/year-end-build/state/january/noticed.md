@@ -64,6 +64,11 @@ data. The first group is worth a slice of its own, because a learner meets it on
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 
+## In the kanji sitting of Learn
+
+- **A kanji at rest blocks it.** Learn, Timed practice, "Kanji only": the sitting takes every saved kanji, also one that the learner has put to rest. Its card comes up, "Good" stores nothing, the page says "Could not save. Nothing was lost.", and the same card goes on standing. Seen in the running app on `next` (c1992ee85) on 31 December. The repair is part of `claude/kanji-waiting` and has a
+  test there (`tools/kanji-review-door.test.mjs`, "one at rest never comes"). If that branch does not land as it is, this one line should go up by itself.
+
 ## In the tests of the complete run
 
 - **Two programs ask for the calendar day and are red between 00:00 and 04:00 UTC:** `prototypes/corridor/tools/verify-corridor.mjs` (the rows "dojo · grading the taken card writes the deck" and "dojo · a drill grade writes evidence only") and `prototypes/corridor/tools/verify-source-kanji-practice.mjs`. The app files a day's numbers under the study day, which begins at
