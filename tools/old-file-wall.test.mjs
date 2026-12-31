@@ -2,6 +2,7 @@
 // keeps (scripts/ci/learner-places.mjs) and the four walls (scripts/ci/four-walls.mjs), on planted changes.
 import { describe, expect, it } from 'vitest';
 import { APP, filesHere } from '../scripts/ci/app-source.mjs';
+import { PARTS, belongs, calledRight } from '../scripts/ci/app-parts.mjs';
 import * as four from '../scripts/ci/four-walls.mjs';
 import { disagreements, LEARNER_PLACES, OTHER_PLACES } from '../scripts/ci/learner-places.mjs';
 import { compare, measure, say } from '../scripts/ci/old-file-wall.mjs';
@@ -356,7 +357,7 @@ describe('the four walls', { timeout: 60_000 }, () => {
 
   it('2 falls at a new store, and when the copy leaves the record out', () => {
     const walls = change({ 'modules/new.mjs': "localStorage.setItem('my-notes', 1);" });
-    expect(fallen(walls)).toEqual(['copy']);
+    expect(fallen(walls)).toEqual(['copy', 'parts']);
     expect(four.say(walls[1])).toContain('modules/new.mjs:1  my-notes (on neither list yet)');
     const without = (text) =>
       text.replaceAll('this.#backup(state.record, state.archive', 'this.#backup(null, null');
@@ -405,6 +406,138 @@ describe('the four walls', { timeout: 60_000 }, () => {
       ':root::before',
     ])
       expect(fallen(plant(`${under} { --new: #abc; }`, 'corridor.css'))).toEqual(['colours']);
+  });
+
+  it('5 falls at a new page that draws its kanji itself, and holds when it calls the brush', () => {
+    const own = `export function mountModel(root, paths) { // the kanji, stroke by stroke
+      for (const d of paths) root.append(svg('path', { d, pathLength: 1 }));
+    }`;
+    const walls = plant(own);
+    expect(fallen(walls)).toContain('strokes');
+    expect(walls.map(four.say).join('\n')).toContain('mountStrokePlayer');
+    const byLength = own
+      .replace('{ d, pathLength: 1 }', '{ d }')
+      .replace('));', ').getTotalLength());');
+    expect(fallen(plant(byLength))).toContain('strokes');
+    const called = `import { mountStrokePlayer } from './stroke-player.mjs';
+    export const model = (root, char) => mountStrokePlayer(root, { char, tier: 'auto' }); // the kanji`;
+    expect(fallen(plant(called))).not.toContain('strokes');
+    const markup =
+      'export const draw = (box, d) => { box.innerHTML = `<path pathLength="1" d="${d}">`; }; // 書き順';
+    expect(fallen(plant(markup))).toContain('strokes');
+  });
+
+  it('5 and 6 leave the owners of the brush and the voices free to grow', () => {
+    const more = (text) =>
+      `${text}\nfunction finer(path) { return path.getTotalLength(); } // kanji\nconst clip = () => new Audio();`;
+    const walls = change({ 'modules/stroke-player.mjs': more, 'modules/voice-client.mjs': more });
+    expect(fallen(walls)).toEqual(['strokes', 'sound']);
+    expect(four.say(walls[4])).not.toContain('stroke-player.mjs:');
+    expect(four.say(walls[5])).not.toContain('voice-client.mjs:');
+  });
+
+  it('6 falls at a new place that makes sound', () => {
+    for (const code of [
+      'export const say = (src) => new Audio(src).play();',
+      'export function open() { return new (window.AudioContext || window.webkitAudioContext)(); }',
+      'export function speak(text) { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }',
+      "export const say = () => document.createElement('audio').play();",
+      'export const say = (box) => { box.innerHTML = `<audio autoplay src="a.mp3">`; };',
+    ])
+      expect(fallen(plant(code)), code).toContain('sound');
+    for (const code of [
+      'export const say = (seam, id) => seam.play(id);',
+      "export const heard = (rows) => rows.filter((row) => row.kind === 'audio').length;",
+    ])
+      expect(fallen(plant(code)), code).not.toContain('sound');
+  });
+
+  it('6 falls at a player in the markup of a page, not at one in a remark, and counts one in a script once', () => {
+    const page = APP_NOW.get(`${APP}index.html`);
+    const more = (text) => change({ 'index.html': page.replace('</body>', `${text}</body>`) });
+    expect(fallen(more('<audio controls src="a.mp3"></audio>'))).toEqual(['sound']);
+    expect(fallen(more('<!-- <audio src="a.mp3"></audio> -->'))).toEqual([]);
+    const said = more('<script>document.body.innerHTML = `<audio src="a.mp3">`;</script>');
+    expect(said.find(({ name }) => name === 'sound').added).toHaveLength(1);
+  });
+
+  it("5 and 6 fall in a new file even when it stands on the owner's line", () => {
+    const at = 'modules/second-brush.mjs';
+    const drawn = `// helps stroke-player.mjs with a kanji
+      export const draw = (path) => { path.style.strokeDasharray = path.getTotalLength(); };`;
+    expect(fallen(change({ [at]: drawn }))).toContain('strokes');
+    expect(
+      fallen(change({ [at]: 'export const say = (src) => new Audio(src).play();' })),
+    ).toContain('sound');
+  });
+
+  it('7 falls at a new file that is on no line of the parts list', () => {
+    const walls = change({ 'modules/second-word-page.mjs': 'export const page = 1;' });
+    expect(fallen(walls)).toEqual(['parts']);
+    expect(walls.map(four.say).join('\n')).toContain('modules/second-word-page.mjs');
+    expect(fallen(change({ 'rooms/another.css': '.x { gap: 1px; }' }))).toEqual(['parts']);
+  });
+
+  it('7 lets a helper in that is joined to its owner, and a new job that says why', () => {
+    const why =
+      'Looked at the word page and the quick look: neither can show two words side by side.';
+    const parts = [{ job: 'a', main: 'a.mjs', use: 'a', files: ['b.mjs'] }];
+    const joined = new Map([
+      ['a.mjs', "import './b.mjs';"],
+      ['b.mjs', ''],
+    ]);
+    expect(belongs('b.mjs', joined, parts)).toBe(true);
+    expect(
+      belongs(
+        'b.mjs',
+        new Map([
+          ['a.mjs', ''],
+          ['b.mjs', ''],
+        ]),
+        parts,
+      ),
+    ).toBe(false);
+    expect(belongs('c.mjs', joined, parts)).toBe(false);
+    // two helpers that only name each other, a name in a remark, and a helper of a helper
+    const three = [{ ...parts[0], files: ['b.mjs', 'c.mjs'] }];
+    const pair = ['b.mjs', 'c.mjs'];
+    const held = (owner) => {
+      const files = new Map([
+        ['a.mjs', owner],
+        ['b.mjs', "import './c.mjs';"],
+        ['c.mjs', ''],
+      ]);
+      return pair.map((file) => belongs(file, files, three));
+    };
+    expect(held('')).toEqual([false, false]);
+    expect(held('// like b.mjs\n/* and c.mjs */')).toEqual([false, false]);
+    expect(held("import './b.mjs';")).toEqual([true, true]);
+    const opened = (more) => [{ job: 'n', main: 'n/app.mjs', use: 'n', files: ['n/'], ...more }];
+    expect(belongs('n/app.mjs', new Map(), opened({}))).toBe(false);
+    expect(belongs('n/app.mjs', new Map(), opened({ why: 'new' }))).toBe(false);
+    expect(belongs('n/app.mjs', new Map(), opened({ why }))).toBe(true);
+    expect(belongs('n/pad.mjs', new Map(), opened({ why }))).toBe(true);
+  });
+
+  it('the parts list tells the truth: each owner is there, and the app makes each call as the list says', () => {
+    const app = new Map([...APP_NOW].map(([path, text]) => [path.slice(APP.length), text]));
+    expect(new Set(PARTS.map(({ job }) => job)).size).toBe(PARTS.length);
+    expect(new Set(PARTS.map(({ id }) => id)).size).toBe(PARTS.length);
+    for (const { id } of PARTS) expect(id).toMatch(/^[a-z][a-z-]+$/u);
+    for (const part of PARTS) {
+      expect(app.has(part.main), part.job).toBe(true);
+      expect(calledRight(part, app), part.job).toEqual([]);
+    }
+  });
+
+  it('a call that has gone, or lost an option that matters, is noticed', () => {
+    const brush = { call: "mountStrokePlayer(el, { char, tier: 'auto' })", like: 'a.mjs' };
+    const said = (text) => calledRight(brush, new Map([['a.mjs', text]]));
+    expect(said("mountStrokePlayer(box, { char, tier: 'auto' });")).toEqual([]);
+    expect(said('mountStrokePlayer(box, { char });')).toEqual(["tier: 'auto'"]);
+    expect(
+      said("export function mountStrokePlayer(el, opts) {}\nconst x = { tier: 'auto' };"),
+    ).toEqual(['mountStrokePlayer(']);
   });
 
   it('hold when places go', () => {

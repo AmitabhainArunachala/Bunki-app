@@ -31,6 +31,10 @@ branches are implementation history, not separate production authorities.
 and how each step is proven. Read part 1, then the step you were given and its ticket. Work starts from `next` and goes back into
 `next`; `main` is the owner's alone. Where a line below still says `main`, it is older; ticket 0.3-10 puts it right.
 
+- **Before you write anything the learner sees or hears, read [`scripts/ci/app-parts.mjs`](scripts/ci/app-parts.mjs).** It names the one owner
+  of every job, the exact way to call it, and a file where the app does it right. Call the owner. If it falls short, make the owner better,
+  so that every screen gets better. The required check catches a new file on no line of that list, and most own strokes, sounds and colours.
+  A second one of any other job only the reader of your change can catch, so readers look at that first.
 - Start from current `next` on a task branch, and open your change against `next`. Preserve unrelated worktrees and edits.
 - Read `docs/operator/VERSIONING_AND_RELEASES.md` before changing release behavior.
   `release.json` owns the product version; `Me → Settings` must identify the
