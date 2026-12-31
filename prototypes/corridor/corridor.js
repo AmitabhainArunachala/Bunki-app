@@ -45839,8 +45839,8 @@ export function attachMeSource(section, context) {
 
 function meSealsPart(days, first) {
   // the seals are filed by the study day, which turns at 04:00: at half past midnight today is still the day before
-  const now = studyClock(new Date());
-  const maxBack = first ? (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() : 0;
+  const now = studyClock(new Date()), start = first && studyClock(first);
+  const maxBack = start ? (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth() : 0;
   meMonthBack = Math.min(Math.max(0, meMonthBack), Math.max(0, maxBack));
   const month = new Date(now.getFullYear(), now.getMonth() - meMonthBack, 1);
   const y = month.getFullYear();

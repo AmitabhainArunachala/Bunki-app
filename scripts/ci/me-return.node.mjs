@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import test from 'node:test';
-import { studyClock } from '../../prototypes/corridor/modules/study-day.mjs';
+import { studyClock, studyDayKey } from '../../prototypes/corridor/modules/study-day.mjs';
 
 const file = (name) =>
   readFileSync(new URL('../../prototypes/corridor/' + name, import.meta.url), 'utf8');
@@ -75,8 +75,7 @@ function scene() {
     finiteNumber: Number.isFinite,
     recordEpoch: 6,
     recordReady: (t) => t === d.recordEpoch,
-    dayKey: (t) => t.toDateString(),
-    studyDayKey: (t) => t.toDateString(),
+    studyDayKey,
     meRevoked: () => new Set(),
     preserveVisibleDrafts: () => true,
     teacherSourceError: () => 'Try again',
@@ -104,7 +103,7 @@ function scene() {
     [
       part(me, ['meDays', 'meCopiedLine', 'meSection', 'meLinePart']),
       part(main, ['attachMeSource', 'meSealsPart']),
-      part(drift, ['renderKagami']),
+      part(drift, ['dayKey', 'renderKagami']),
     ].join('\n'),
     d,
   );
@@ -167,17 +166,27 @@ test('A late, stale or changed article cannot reopen from a different room or re
   assert.equal(d.calls.length, 0);
   assert.equal(b.disabled, false);
 });
+const at = (instant) =>
+  class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [instant]));
+    }
+  };
 test('Writing is a practised day, never a card grade. Real grades keep their seal.', () => {
   const d = scene(),
-    S = d.S;
+    S = d.S,
+    instant = new Date(2027, 0, 1, 0, 40);
+  d.Date = at(instant);
   S.sentencePractice.responses.push({
     entryId: 'p1',
-    at: new Date().toISOString(),
+    at: instant.toISOString(),
     mode: 'production',
     text: '春。',
   });
   const seals = () => {
     const { days, first } = d.meDays([]);
+    assert.deepEqual([...days.keys()], ['2026-12-31']);
+    assert.equal(first.getTime(), instant.getTime());
     return d
       .meSealsPart(days, first)
       .nodes()
@@ -185,14 +194,50 @@ test('Writing is a practised day, never a card grade. Real grades keep their sea
       .map((e) => e.textContent);
   };
   assert.deepEqual(seals(), ['書']);
-  S.revlog = [[Date.now(), 't', 2]];
+  S.revlog = [[instant.getTime(), 't', 2]];
   assert.deepEqual(seals(), ['習']);
   S.revlog = [];
   S.sentencePractice.responses[0].mode = 'listening';
   assert.deepEqual(seals(), ['練']);
   S.sentencePractice.responses = [];
-  S.readDone = { article: Date.now() };
+  S.readDone = { article: instant.getTime() };
   assert.deepEqual(seals(), ['読']);
+});
+test('The first seal remains reachable when the study month turns at 04:00', () => {
+  for (const [time, key] of [
+    ['2026-12-31T23:59:59', '2026-12-31'],
+    ['2027-01-01T00:00:00', '2026-12-31'],
+    ['2027-01-01T03:59:59', '2026-12-31'],
+    ['2027-01-01T04:00:00', '2027-01-01'],
+  ]) {
+    const d = scene();
+    d.S.sentencePractice.responses.push({ at: new Date(time).toISOString(), mode: 'production' });
+    d.Date = at('2027-01-01T04:00:00');
+    const { days, first } = d.meDays([]);
+    assert.deepEqual([...days.keys()], [key], time);
+    assert.equal(first.getTime(), Date.parse(time));
+    let month = d.meSealsPart(days, first);
+    const back = () => month.nodes().find((node) => node.cls === 'me-turn me-turn-back');
+    const marked = () =>
+      month
+        .nodes()
+        .filter((cell) =>
+          cell.children.some((node) => node.cls === 'me-seal' && node.textContent === '書'),
+        )
+        .map((cell) => cell.children[0].textContent);
+    const earlier = key === '2026-12-31';
+    assert.equal(back().disabled, !earlier, time);
+    assert.deepEqual(marked(), earlier ? [] : ['1'], time);
+    if (earlier) {
+      month.replaceWith = (next) => {
+        month = next;
+        month.querySelector = () => null;
+      };
+      back().click();
+      assert.deepEqual(marked(), ['31'], time);
+      assert.equal(back().disabled, true);
+    }
+  }
 });
 test('Reading is present in Progress before the first judged answer, with a real return path', () => {
   const d = scene(),
