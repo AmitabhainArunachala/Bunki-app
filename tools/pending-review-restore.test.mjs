@@ -361,3 +361,158 @@ test('A second Reader → Review must attach the return door when resuming an un
   assert.ok(f.ticket()?.rv === next, 'Reader ticket not bound to resumed review');
   assert.ok(f.door(), 'Reader return button absent');
 }, 30_000);
+
+// The actual answer buttons and commitReviewAction. Only the source read and
+// the response store are controlled, so a late write can be distinguished.
+async function readingCheck() {
+  const { fakeDocument } = await import('./support/fake-dom.mjs');
+  const { el } = fakeDocument();
+  const { S, api, begin } = session([item('sentence'), { ...item('sentence'), id: 'second' }]);
+  const rv = begin();
+  const writes = [];
+  let read;
+  const controls = new Script(
+    declaration(corridor, 'renderSentenceRecallControls') + '\nrenderSentenceRecallControls',
+  ).runInNewContext({
+    S,
+    el,
+    render: noop,
+    focusKanjiReadingReview: noop,
+    tx: (_, en) => en,
+    biLabel: (tag, cls, _, en) => el(tag, cls, en),
+    performance: { now: () => 1 },
+    crypto: { randomUUID: api.mintReviewAttemptId },
+    commitReviewAction: api.commitReviewAction,
+    resolveTeacherSource: () => read.promise,
+    assertKanjiPracticeSource: noop,
+    sentencePracticeError: (e) => e.message,
+    sentencePracticeModule: {
+      selectSentencePractice: () => ({ plan: { kind: 'kanji-reading' } }),
+      checkSentenceRecall: () => ({ mustRepeat: false }),
+      sentenceRecallMode: () => 'kanji-reading',
+      appendSentenceResponse: (_, response) => writes.push(response.text),
+    },
+  });
+  function ask(value) {
+    const main = el('main');
+    controls(main, rv, rv.queue[rv.ix]);
+    const field = main.querySelector('#sentence-recall-answer');
+    field.value = value;
+    field.dispatch('input');
+    const button = main.querySelector('#sentence-recall-check');
+    assert.equal(button.disabled, false);
+    read = Promise.withResolvers();
+    return { ...read, done: button.listeners.click[0]() };
+  }
+  const move = (ix) =>
+    api.commitReviewAction(
+      rv,
+      rv.queue[rv.ix],
+      () => ({}),
+      () => {
+        rv.ix = ix;
+      },
+    );
+  return { ask, move, writes, rv };
+}
+
+test('a failed reading check stays on its own card only', async () => {
+  const { ask, move, rv, writes } = await readingCheck();
+  const current = ask('original');
+  current.reject(new Error('changed reading'));
+  await current.done;
+  assert.equal(rv.sentenceSourceError, 'changed reading');
+  assert.equal(rv.revealed, false);
+  assert.deepEqual(writes, []);
+  await move(1);
+  assert.equal(rv.sentenceSourceError, '');
+});
+
+test('a late confirmation cannot reveal a card returned to by undo', async () => {
+  const { ask, move, rv, writes } = await readingCheck();
+  const old = ask('old');
+  await move(1);
+  await move(0);
+  old.resolve();
+  await old.done;
+  assert.deepEqual(writes, []);
+  assert.equal(rv.revealed, false);
+});
+
+for (const success of [true, false]) {
+  test(
+    'a previous source check cannot write or release the new attempt, success=' + success,
+    async () => {
+      const { ask, move, rv, writes } = await readingCheck();
+      const old = ask('old');
+      const card = rv.queue[0];
+      const id = rv.attemptId;
+      await move(1);
+      await move(0);
+      assert.equal(rv.queue[rv.ix], card);
+      assert.notEqual(rv.attemptId, id);
+      const fresh = ask('new');
+      if (success) old.resolve();
+      else old.reject(new Error('old failure'));
+      await old.done;
+      assert.equal(rv.sentenceSourceChecking, true);
+      assert.equal(rv.sentenceSourceError, '');
+      assert.equal(rv.revealed, false);
+      assert.deepEqual(writes, []);
+      fresh.resolve();
+      await fresh.done;
+      assert.equal(rv.sentenceSourceChecking, false);
+      assert.equal(rv.revealed, true);
+      assert.deepEqual(writes, ['new']);
+    },
+  );
+}
+
+test('a step falling due cannot take an active sentence response on redraw', async () => {
+  const srsCore =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs');
+  const active = item('sentence');
+  const next = { ...active, id: 'learning' };
+  const step = { ...schedule, state: 1, due: new Date(clock).toISOString() };
+  const S = { srs: { [key(active)]: schedule, [key(next)]: step } };
+  const drawn = new Error('card selected');
+  const render = new Script(
+    declaration(corridor, 'reviewNextStep') +
+      '\n' +
+      declaration(corridor, 'renderReview') +
+      '\nrenderReview',
+  ).runInNewContext({
+    S,
+    srsCore,
+    srsKey,
+    Date: FixedDate,
+    SRS_LEARN_AHEAD_MS: srsCore.LEARN_AHEAD_MS,
+    renderReaderTicket: noop,
+    sharedStudyActive: () => false,
+    scheduler: {},
+    fsrsApi: {},
+    srsPauseEvery: () => {
+      throw drawn;
+    },
+  });
+  function redraw() {
+    assert.throws(
+      () => render({ classList: { remove: noop } }),
+      (err) => err === drawn,
+    );
+    return S.review.queue[S.review.ix];
+  }
+  for (const progress of [
+    { sentenceInput: 'とうろく' },
+    { sentenceSourceChecking: true },
+    { sentenceSourceError: 'unverified' },
+  ]) {
+    S.review = { queue: [active, next], ix: 0, ...progress };
+    assert.equal(redraw(), active);
+    assert.equal(S.review.queue[1], next);
+    S.review.ix++;
+    assert.equal(redraw(), next);
+  }
+  S.review = { queue: [active, next], ix: 0 };
+  assert.equal(redraw(), next, 'without an active response the due learning step wins');
+});

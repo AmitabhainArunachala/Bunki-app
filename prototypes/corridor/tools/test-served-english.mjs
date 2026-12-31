@@ -86,7 +86,10 @@ test('the normal host registers each catalogue at its point of entry without pre
     const publish=host.indexOf('D.passages.push(...D.'+key+')');
     assert.ok(registration>0&&registration<publish&&registration>host.lastIndexOf('D.'+key+' = ',publish));
   }
-  const hydrate=host.slice(host.indexOf('async function ensureArticle(p)'),host.indexOf('async function ensureArticle(p)')+1460);
+  const start=host.indexOf('async function ensureArticle(p)'),end=host.indexOf('\n}',start);
+  assert.ok(start>=0&&end>start);
+  const hydrate=host.slice(start,end+2);
+  assert.ok(hydrate.includes('} else bindArticleBody(p, body);'));
   assert.ok(hydrate.includes('bindArticleBody(p, body)'));
   assert.ok(!hydrate.includes('Object.assign(p, body)'));
   const sw=read('sw.js'),build=read('../../scripts/build-corridor-site.mjs');

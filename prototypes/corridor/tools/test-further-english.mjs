@@ -91,7 +91,20 @@ test('both translation batches use exact local tokens, position and attribution'
   const pack=data('proprietary_safe/examples/s-17.json');
   const src=data('proprietary_safe/examples/manifest.json').sources[2];
   const a=35019,b=35016;
-  const line=sid=>pack[sid%2000];
+  const issued=data('proprietary_safe/examples/manifest.json').sources[3];
+  assert.equal(issued.name,'ja.wikinews+bunki-en');
+  const original=new Map();
+  for(const [sid,text] of [[a,"I've never been tossed into the air like that before."],[b,"Source for the knockout tournament"]]){
+    const row=pack[sid%2000];
+    assert.equal(row[1],text);
+    assert.equal(row[2],3);
+    assert.equal(await exampleEnglish(sid,row,issued),'');
+    // The issued pack carries its translation. Exercise the original untranslated
+    // address too, bound to the same tokens by the hash-checked English shard.
+    original.set(sid,[row[0],'',2]);
+  }
+  assert.equal(calls.filter(p=>p.includes('/examples')).length,0);
+  const line=sid=>original.get(sid);
   const [enA,enB]=await Promise.all([a,b].map(sid=>exampleEnglish(sid,line(sid),src)));
   assert.ok(enA.trim()&&enB.trim()&&enA!==enB);
   assert.equal(enA,"I've never been tossed into the air like that before.");

@@ -19,11 +19,18 @@ test('Back restores the open line before positioning, only on this page and exac
   const old=globalThis.fetch; t.after(()=>globalThis.fetch=old);
   globalThis.fetch=async path=>{assert.equal(path,'data/catalog-english.json');return new Response(load('catalog-english.json'));};
   const p=orig(), other=orig(); registerEnglishEditions([p,other]);const lines=await loadEnglish(p);assert.ok(lines?.length>2);
-  const owner={t:'sent'}, tx=(ja,en)=>en;
+  const title=p.title, owner={t:'sent'}, tx=(ja,en)=>en;
   function render(view=owner,i=0,edition=p,after,modify){
     const {start,end}=lines[i],part={passage:edition.id,start,tokens:edition.tokens.slice(start,end)};
     modify?.(part);const root=el('section');const ctrl=sentenceEnglish(root,edition,part,{owner:view,el,tx,after});
-    return {ctrl,opened:()=>ctrl.getAttribute('aria-pressed')==='true',rows:()=>root.children[0].children.filter(n=>n.isConnected&&n.tag==='p').map(n=>n.text)};
+    if (edition.title === title) {
+      assert.ok(ctrl);
+      assert.equal(root.children.length, 1);
+    } else {
+      assert.equal(ctrl, undefined);
+      assert.deepEqual(root.children, []);
+    }
+    return {ctrl,opened:()=>ctrl.getAttribute('aria-pressed')==='true',rows:()=>root.children.flatMap(w=>w.children).filter(n=>n.isConnected&&n.tag==='p').map(n=>n.text)};
   }
   const show=i=>new Promise(resolve=>render(owner,i,p,resolve).ctrl.click());
   assert.equal(render().opened(),false);
@@ -36,6 +43,6 @@ test('Back restores the open line before positioning, only on this page and exac
   assert.deepEqual(previous.rows(),[]);assert.deepEqual(render().rows(),[]);
   assert.deepEqual(render(owner,1).rows(),[lines[1].text]);
   assert.deepEqual(render(owner,1,other).rows(),[]);
-  await show(2);p.title+='x';assert.deepEqual(render(owner,2).rows(),[]);
+  await show(2);assert.deepEqual(render(owner,2).rows(),[lines[2].text]);p.title+='x';assert.deepEqual(render(owner,2).rows(),[]);
   assert.deepEqual(Object.keys(owner),['t']);
 });

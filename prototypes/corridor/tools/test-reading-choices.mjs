@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import { corridorDeclarations } from '../../../tools/corridor-declarations.mjs';
+const glossSource = corridorDeclarations('corridor.js', ['WRITTEN_GLOSS_INDEX', 'writtenGlosses']);
 const s=readFileSync(new URL('../modules/dictionary.mjs',import.meta.url),'utf8');
 function extract(name) {
   const i=s.indexOf('function '+name+'(');
@@ -17,7 +19,7 @@ function render(form,pairs,seq,reading,head=false){
     dictionaryReadingSummaries:r=>r.slice(1).map(([r,g])=>[r,form,g]),dictionaryReadingSupportsForm:()=>true,
     el, withEn:a=>a, tx:(_,s)=>s, lookup:()=>({r:reading}), kataToHira:s=>s,S:{stack:[node]},
     document:{createTextNode:t=>el('text','',t)},go:(n,c)=>calls.push({n,c})};
-  const fn=Function(...Object.keys(env),['dictionaryHomographChoices','homographLines','renderDictionaryHomographs'].map(extract).join('\n')+'\nreturn renderDictionaryHomographs;')(...Object.values(env));
+  const fn=Function(...Object.keys(env),glossSource+'\n'+['dictionaryHomographChoices','homographLines','renderDictionaryHomographs'].map(extract).join('\n')+'\nreturn renderDictionaryHomographs;')(...Object.values(env));
   fn(container,node,{head});
   const rows=container.children[0]?.children.filter(n=>n.tag==='button')||[];
   return {rows,calls,lines:rows.map(row=>all(row).filter(el=>el.cls==='row-gloss').map(el=>el.text))};

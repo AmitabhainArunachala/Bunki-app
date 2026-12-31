@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { calendarMember, calendarPress } from '../modules/calendar-display.mjs';
 import { fileURLToPath } from 'node:url';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
@@ -17,6 +18,16 @@ const names = ['QUICK_ENGLISH', 'learnerGlosses', 'slipWordDisplay', 'wordSenseR
   'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary',
   'dictionaryReadingSupportsForm', 'dictionarySummaryFor', 'dictionaryRowsForForm', 'dictionaryRowBySeq',
   'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD',
+  'ensureJapaneseLookupRows', 'japaneseLookupSpellingRecord', 'japaneseLookupFormsRecord',
+  'japaneseLookupInflections', 'japaneseLookupAfter', 'JAPANESE_LOOKUP_ENDINGS',
+  'JAPANESE_LOOKUP_HELPERS', 'JAPANESE_LOOKUP_CHAINS', 'JAPANESE_LOOKUP_PARTICLES',
+  'JAPANESE_LOOKUP_COPULA', 'JAPANESE_LOOKUP_SURU_STEMS', 'JAPANESE_LOOKUP_INFLECTING',
+  'JAPANESE_LOOKUP_CUT', 'japaneseLookupWhole', 'japaneseLookupCutPiece',
+  'japaneseLookupCutRecord', 'japaneseLookupEndings', 'japaneseLookupHelperVerbs',
+  'japaneseLookupChains', 'japaneseLookupParticles', 'japaneseLookupKanaRecord',
+  'PARTICLES', 'PARTICLE_BY_SURFACE', 'JLPT_RANK',
+  'jlptRank', 'GODAN_ROW', 'LEMMA_ONBIN',
+  'INFLECTION_ROWS', 'INFLECTION_RULES', 'dictionaryInflectionCandidates',
   'LOOKUP_HELPER_POS', 'japaneseLookupRecord', 'openJapaneseLookup', 'appendJapaneseLookup',
   'enhanceJapaneseProse', 'showMini', 'wordSaveFacts', 'paintWordSave', 'paintMiniPath', 'placeFloating', 'revealFloatingFocus', 'keepFloatingBeside', 'miniAnchor', 'SAVE_PRESS_MS', 'lookupBlockWords', 'setLookupStop', 'japaneseLookupHelpId', 'lookupOccurrence',
   'lookupItemBlocks', 'findLookupOccurrence', 'japaneseLookupMini', 'lookupWordKey',
@@ -147,7 +158,7 @@ function app({ withIndex = true, withKanji = false } = {}) {
   // G3 · the reading dial shows readings. Ladder · a word set in text still climbs its rungs where they have something to
   // show: a reading not yet up, then its English, then the stage (open() below climbs only rungs it has seen);
   // verify-word-grammar pins every rung in both engines
-  const context = vm.createContext({ D, S: { view: 'shelf', taken: [], deepWords: {}, dials: { kanji: 0, furigana: 2 } },
+  const context = vm.createContext({ calendarMember, calendarPress, D, S: { view: 'shelf', taken: [], deepWords: {}, dials: { kanji: 0, furigana: 2 } },
     document, NodeFilter: { SHOW_TEXT: 4 }, Intl, window: { innerWidth: 400 }, queueMicrotask,
     // Ladder · a word's reading rung puts a ruby in its anchor, which the card's seat reads (anchorBox): the browser's
     // computed style and text boxes, stubbed at their boundary (no pseudo-element label, no text box: one ruby line)

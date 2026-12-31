@@ -31236,13 +31236,15 @@ function renderSentenceRecallControls(main, rv, item) {
     if (rv.pending || rv.sentenceSourceChecking || (!revealed && !field.value.trim())) return;
     const text = field.value, at = new Date().toISOString(), id = crypto.randomUUID();
     const latencyMs = Math.max(0, Math.round(performance.now() - rv.sentenceStarted));
+    const attempt = rv.attemptId;
+    const sameAttempt = () => rv.queue[rv.ix] === item && rv.attemptId === attempt;
     let checked;
     try {
       if (reading) {
         rv.sentenceSourceChecking = true; rv.sentenceSourceError = ''; render();
         try { await resolveTeacherSource(selected.context); }
         catch (error) { throw Object.assign(error, { code: 'kanji-reading-source-unverified' }); }
-        if (S.review !== rv || rv.queue[rv.ix] !== item) return;
+        if (S.review !== rv || !sameAttempt()) return;
         assertKanjiPracticeSource(S, selected);
       }
       await commitReviewAction(rv, item, (latest) => {
@@ -31252,9 +31254,9 @@ function renderSentenceRecallControls(main, rv, item) {
         return { sentencePractice: sentencePracticeModule.appendSentenceResponse(latest.sentencePractice,
           { entryId: item.id, mode: sentencePracticeModule.sentenceRecallMode(entry.plan), at, id, text, revealed, latencyMs }) };
       }, () => { rv.sentenceAttemptId = id; rv.declared = checked.mustRepeat ? 0 : 1; rv.revealed = true; });
-    } catch (error) { if (S.review === rv) rv.sentenceSourceError = sentencePracticeError(error); }
+    } catch (error) { if (S.review === rv && sameAttempt()) rv.sentenceSourceError = sentencePracticeError(error); }
     finally {
-      if (reading) {
+      if (reading && sameAttempt()) {
         rv.sentenceSourceChecking = false;
         if (S.review === rv && S.view === 'review') { render(); focusKanjiReadingReview(rv, item); }
       }
@@ -32386,6 +32388,8 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
       // (a question or sentence response checked before any grade) keeps this attempt, its
       // locked prompt and its verified response; only the ephemeral record is refreshed.
       if (rv.ix !== ix || rv.queue[rv.ix] !== item) {
+        rv.sentenceSourceError = '';
+        rv.sentenceSourceChecking = false;
         if (rv.ix < rv.queue.length) {
           rv.attemptId = mintReviewAttemptId();
           rv.promptItemKey = null;
@@ -33549,7 +33553,11 @@ function renderReview(main) {
   }
   // the next card by srs-core's rule (the dojo drills and skips it): a learning step only when it is due; with nothing
   // else left the close offers the steps still to come, early by the learner's choice, or they wait
-  const step = !S.focus && !rv.pending && !rv.revealed && rv.ix < rv.queue.length ? reviewNextStep(rv) : null;
+  // A redraw can coincide with another card falling due. Finish the current
+  // sentence interaction before asking for the next card.
+  const answeringSentence = rv.queue[rv.ix]?.t === 'sentence' &&
+    (rv.sentenceInput || rv.sentenceSourceChecking || rv.sentenceSourceError);
+  const step = !S.focus && !rv.pending && !rv.revealed && !answeringSentence && rv.ix < rv.queue.length ? reviewNextStep(rv) : null;
   const paused = step?.pause ? step : null;
   if (paused) { const door = main.querySelector?.('#review-reader-return'); if (door) door.dataset.readerReturnState = 'paused'; }
   if (rv.ix >= rv.queue.length || paused) {
