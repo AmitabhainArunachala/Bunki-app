@@ -636,6 +636,18 @@ export function flushFit() {
   if (nodes) fitWith(nodes);
 }
 
+/** Ladder · D7 · how much of a card must show: down to the foot of its last band before the sentence's (its meaning, Save and
+ * its menu, every kanji row), measured with the card whole; a card with nothing but that shows whole. */
+export function mustShowHeight(card) {
+  const box = card.getBoundingClientRect();
+  let foot = 0;
+  for (const band of card.children) {
+    if (band.classList.contains('mini-sentence-wrap') || !band.getClientRects().length) continue;
+    foot = Math.max(foot, band.getBoundingClientRect().bottom - box.top + card.scrollTop);
+  }
+  return foot ? Math.ceil(foot) + 1 : box.height;
+}
+
 /** Ladder · D7 · how far the text must rise (+) or fall (−) so a seat beside the word holds a card of each height in turn
  * (the whole card, then what it must show): the least move over the two sides, within what its scroller can scroll, with the
  * word and its reading staying on the glass between the frame and the floor. When no height can be had, the move that gives

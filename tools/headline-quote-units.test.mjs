@@ -191,8 +191,7 @@ const seat =
     'MINI_INK',
     'fadeCut',
     'placeFloating',
-    'mustShowHeight',
-  ]) + corridorDeclarations('modules/return.mjs', ['roomForCard']);
+  ]) + corridorDeclarations('modules/return.mjs', ['mustShowHeight', 'roomForCard']);
 const ink = corridorDeclarations('modules/study-host.mjs', ['cardInk']);
 
 /** Seats the card over a word that leaves it `short` px less than its whole height, the page `scrolled` px down. */
