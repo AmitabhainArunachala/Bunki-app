@@ -96,6 +96,23 @@ async function keptDayList() {
   return kept ? kept.json() : null;
 }
 
+// The local preview index is about 700 KiB. Its early request, headers and body share
+// one budget. Only the caller may install a result, and only before this wait ends.
+export async function libraryCandidateIndex(ask, path) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const limit = new Promise((done) => {
+      timer = setTimeout(() => { done(null); controller.abort(); }, 4000);
+    });
+    const read = async () => {
+      const response = await ask(path, controller.signal);
+      return response?.ok && !controller.signal.aborted ? response.json() : null;
+    };
+    return await Promise.race([read(), limit]);
+  } finally { clearTimeout(timer); }
+}
+
 let daysAsked = null;
 /** The whole days of this host, asked for once a visit, together with the boot's own first requests, so that the shelf
  * does not wait for them; their words go to the dictionary's own list on the way. */

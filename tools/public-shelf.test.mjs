@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import { URL } from 'node:url';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import * as shelf from '../prototypes/corridor/modules/day-articles.mjs';
 import { latinGaps, latinSpaces } from '../prototypes/corridor/modules/article-source.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
@@ -18,6 +19,7 @@ async function shelfAt(hostname) {
     navigator: { onLine: true },
     D: { passages: [{ id: 'on-the-shelf' }], libraryDiscoverable: () => true },
     registerFurtherEditions: () => {},
+    libraryCandidateIndex: shelf.libraryCandidateIndex,
     firstAsked: async (path) => {
       asked.push(path);
       return { ok: true, json: async () => JSON.parse(set) };
@@ -45,6 +47,129 @@ test('the public app never shows them and never asks for them', async () => {
     waiting: 0,
     passages: 1,
   });
+});
+
+// Use both actual functions. The early lookup can outlive the visiting page, and
+// a response that has delivered its headers can still have a stalled JSON body.
+const bootCandidates = corridorDeclarations('corridor.js', [
+  'firstAsked',
+  'installLibraryCandidates',
+]);
+const candidateRows = JSON.parse(set).candidateRows;
+function preview({ early, request, offline = false, bundled = false, publicSite = false }) {
+  const previews = [];
+  const scene = vm.createContext({
+    window: { __bunkiEarly: early, __CORRIDOR_BUNDLE__: bundled },
+    location: { hostname: publicSite ? 'amitabhainarunachala.github.io' : 'localhost' },
+    navigator: { onLine: !offline, serviceWorker: { controller: {} } },
+    D: { passages: [{ id: 'on-the-shelf' }], libraryDiscoverable: () => true },
+    registerFurtherEditions: (rows, group) => previews.push([group, rows.length]),
+    fetch: request,
+    libraryCandidateIndex: shelf.libraryCandidateIndex,
+  });
+  const done = vi.fn();
+  const job = vm.runInContext(bootCandidates + ';installLibraryCandidates()', scene).then(done);
+  return { catalog: scene.D, previews, job, done };
+}
+
+function expectEdition({ catalog, previews }, present) {
+  const rows = present ? candidateRows : [];
+  expect(candidateRows.length).toBe(107);
+  expect(catalog.libraryCandidates.map((p) => p.id)).toEqual(rows.map((p) => p.id));
+  expect(catalog.passages.map((p) => p.id)).toEqual(['on-the-shelf', ...rows.map((p) => p.id)]);
+  expect(previews).toEqual(present ? [['preview', 107]] : []);
+  expect(catalog.libraryDiscoverable(catalog.passages[0])).toBe(true);
+  for (const p of catalog.libraryCandidates) expect(catalog.libraryDiscoverable(p)).toBe(false);
+}
+
+test('a preloaded preview still wins, and an early failure gets one ordinary request', async () => {
+  const response = { ok: true, json: async () => JSON.parse(set) };
+  const request = vi.fn(async () => response);
+  const early = vi.fn(async () => response);
+  const hit = preview({ early, request });
+  await hit.job;
+  expectEdition(hit, true);
+  expect(early).toHaveBeenCalledWith(INDEX);
+  expect(request).not.toHaveBeenCalled();
+  const fallback = preview({
+    early: async () => {
+      throw new Error('early');
+    },
+    request,
+  });
+  await fallback.job;
+  expectEdition(fallback, true);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0][0]).toBe(INDEX);
+  for (const policy of [{ offline: true }, { bundled: true }, { publicSite: true }]) {
+    const omitted = preview({ early, request, ...policy });
+    await omitted.job;
+    expectEdition(omitted, false);
+  }
+  expect(early).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+test.each(['early', 'early failure', 'headers', 'body', 'early body'])(
+  'a stalled preview never strands the shipped shelf or adds late rows (%s)',
+  async (stage) => {
+    vi.useFakeTimers();
+    try {
+      let release, reject, signal;
+      const held = new Promise((resolve, fail) => {
+        release = resolve;
+        reject = fail;
+      });
+      const json = vi.fn(() => (stage.endsWith('body') ? held : Promise.resolve(JSON.parse(set))));
+      const response = { ok: true, json };
+      const early =
+        stage === 'early body'
+          ? async () => response
+          : stage.startsWith('early')
+            ? () => held
+            : undefined;
+      const request = vi.fn((path, options) => {
+        signal = options?.signal;
+        return stage === 'headers' ? held : Promise.resolve(response);
+      });
+      const result = preview({ early, request });
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(result.done).not.toHaveBeenCalled();
+      if (stage.endsWith('body')) expect(json).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(result.done).toHaveBeenCalledTimes(1);
+      expectEdition(result, false);
+      if (!early) expect(signal.aborted).toBe(true);
+      if (stage === 'early failure') reject(new Error('late'));
+      else release(stage.endsWith('body') ? JSON.parse(set) : response);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(request).toHaveBeenCalledTimes(early ? 0 : 1);
+      expect(json).toHaveBeenCalledTimes(stage.endsWith('body') ? 1 : 0);
+      expectEdition(result, false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+test('one near-deadline body can still supply the whole local preview in order', async () => {
+  vi.useFakeTimers();
+  try {
+    let release;
+    const body = new Promise((resolve) => {
+      release = resolve;
+    });
+    const result = preview({ request: async () => ({ ok: true, json: () => body }) });
+    await vi.advanceTimersByTimeAsync(3999);
+    release(JSON.parse(set));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(result.done).toHaveBeenCalledTimes(1);
+    expectEdition(result, true);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // "Rapyuta Robotics" stood on the shelf as "RapyutaRobotics": the word cutter drops the space between two Latin words.

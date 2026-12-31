@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody, latinSpaces, learnerSourceLabel, shownAttribution } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
+import { bindArticleBody, latinSpaces, learnerSourceLabel, shownAttribution } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles, libraryCandidateIndex } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -4631,8 +4631,7 @@ async function installLibraryCandidates() {
   D.libraryCandidates = [];
   if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io' || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
   try {
-    const res = await firstAsked('data/articles/library-candidates/index.json');
-    const set = res.ok ? await res.json() : null;
+    const set = await libraryCandidateIndex(firstAsked, 'data/articles/library-candidates/index.json');
     if (set?.prototype !== 'library110-20261110' || set.kind !== 'bunki-unadmitted-library-candidate' || set.installable !== false) return;
     const known = new Set(D.passages.map((p) => p.id));
     D.libraryCandidates = set.candidateRows.filter((row) => row.libraryCandidate?.installable === false && !known.has(row.id))
@@ -4646,9 +4645,10 @@ async function installLibraryCandidates() {
 
 /** A file the page's first moment has already asked for (the whole build's opening on the sky asks for the boot's data
  * together with the modules), else a request of its own. Handed over once; a file that failed there is asked for here. */
-async function firstAsked(path) {
+async function firstAsked(path, signal) {
   const early = await window.__bunkiEarly?.(path)?.catch(() => null);
-  return early || fetch(path);
+  if (signal?.aborted) return null;
+  return early || (signal ? fetch(path, { signal }) : fetch(path));
 }
 async function boot() {
   void dayArticles(); configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
@@ -5023,7 +5023,7 @@ async function ensureArticle(p) {
         })
   )
     .then((body) => {
-      // the row knows the folder its file came from (library-candidates/, archive/); the body carries the bare name
+      // Keep the row’s original folder when the body gives only a file name.
       if (body.source === 'bunki-original-reading-catalog') {
         const display = catalogFilmDisplay(body);
         Object.assign(p, display, { file: p.file });
