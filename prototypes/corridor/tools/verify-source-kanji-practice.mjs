@@ -519,7 +519,8 @@ async function grade(fixture, entry, response, chosen, label) {
   assert.equal(card.reps, (prior?.reps || 0) + 1); assert.equal(card.last_review, event.occurredAt);
   assert.deepEqual(after.record.revlog, [...before.record.revlog, row]);
   assert.deepEqual(after.record.srs, { ...before.record.srs, [key]: card });
-  const day = await page.evaluate(at => { const date = new Date(at), pad = n => String(n).padStart(2, '0');
+  // the study day runs from 04:00 to 04:00 (modules/study-day.mjs): before four in the morning it is still yesterday's
+  const day = await page.evaluate(at => { const date = new Date(at), pad = n => String(n).padStart(2, '0'); date.setHours(date.getHours() - 4);
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }, row[0]);
   const daily = { ...(before.record.stats[day] || { n: 0, again: 0 }) };
   daily.n = (daily.n || 0) + 1; if (!prior) daily.nnew = (daily.nnew || 0) + 1;

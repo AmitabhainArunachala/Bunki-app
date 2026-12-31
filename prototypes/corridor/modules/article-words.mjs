@@ -275,6 +275,8 @@ const ARTICLE_WORDS = [
   ['90000259', '思いがける', 'おもいがける', 'v1 vt', '', 'to expect (mostly in the negative)', '', '思いがけない'],
   ['90000260', '至', 'いたり', 'n', '', 'utmost, height (of)', 'Today written 至り.', '至り'],
   ['90000261', 'ワジ・アル＝ヒタン', '', 'n', 'place', 'Wadi al-Hitan (“Valley of the Whales”, a desert valley in Egypt full of fossil whales)', '', '', ['ワジ|・|アル|＝|ヒタン']],
+  // added 31 December 2026, not yet checked by models of two other families
+  ['90000262', '嗅がす', 'かがす', 'v5s vt', '', 'to let (someone) smell', 'Also 嗅がせる, the form of 嗅ぐ that says one lets or makes someone do it.', '嗅ぐ'],
 ];
 
 // printed forms that belong to a word the dictionary has: the pieces (as above), the word, its reading and its number
