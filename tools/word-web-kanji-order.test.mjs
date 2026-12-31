@@ -76,6 +76,73 @@ test('a late example cannot replace a word under a finger before its hold commit
   expect(section.isConnected).toBe(false);
 });
 
+test('a delayed example leaves the tapped reading and meaning in place until dismissal', () => {
+  const timers = [];
+  const word = { dataset: {}, isConnected: true };
+  const section = {
+    isConnected: true,
+    classList: { contains: () => false },
+    contains: (target) => target === word,
+    dataset: { wwCentre: 'word:元気' },
+    querySelector: (selector) =>
+      selector === '[data-ladder-rung]' && word.dataset.ladderRung ? word : null,
+    replaceWith: () => {
+      section.isConnected = word.isConnected = false;
+    },
+  };
+  const host = vm.createContext({
+    window: new EventTarget(),
+    document: { activeElement: null, getElementById: () => null },
+    setTimeout: (callback) => timers.push(callback),
+    queueMicrotask: globalThis.queueMicrotask,
+    syncWalkSentinel() {},
+    syncChromeKeep() {},
+    refreshLadderRoom() {},
+    readingSlipSerial: 0,
+    ladderCleanupGeneration: 0,
+    ladderVisit: null,
+    calendarPress: () => false,
+    standingSlip: () => false,
+    slipAllowed: () => true,
+    kataToHira: (text) => text,
+    wwTrail: () => [{ type: 'word', key: '元気' }],
+    D: { exampleDesk: { ready: () => true } },
+    sealStrip: null,
+    sealPending: null,
+    S: { stack: [] },
+    wwPassages: () => [{ target: '元気' }],
+    renderWordWeb: () => ({}),
+  });
+  vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+  vm.runInContext(
+    corridorDeclarations('corridor.js', [
+      'activateWordLadder',
+      'ladderGlossRung',
+      'clearWordLadder',
+      'wwWatchPassages',
+    ]),
+    host,
+  );
+  host.wwWatchPassages(section, 0);
+  const options = {
+    surface: '健康',
+    reading: 'けんこう',
+    readingVisible: () => false,
+    reveal() {},
+    gloss() {},
+  };
+  for (const step of ['reading', 'gloss']) {
+    expect(host.activateWordLadder(word, options)).toBe(step);
+    timers.shift()();
+    expect(word.isConnected).toBe(true);
+    expect(word.dataset.ladderRung).toBe(step);
+  }
+  host.clearWordLadder();
+  timers.shift()();
+  expect(section.isConnected).toBe(false);
+  expect(timers).toHaveLength(0);
+});
+
 test('a late example waits while the page of a word on the plate stands over it, and comes after Back', () => {
   const anchor = {},
     page = { t: 'word', id: '元気' },

@@ -28166,8 +28166,9 @@ function wwWatchPassages(section, tries) {
     if (!now || section.dataset.wwCentre !== `${now.type}:${now.key}`) return;
     // Hfix-2e · a held word's strip (or a word's slip) standing on this plate keeps it: drawing the plate again would take
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
-    // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
-    if ((focused && !focusTarget) || section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
+    // Touch need not focus the button. Keep its anchor through a hold or an inline reading and meaning.
+    if ((focused && !focusTarget) || section.querySelector('[data-ww-holding]') || section.querySelector('[data-ladder-rung]') ||
+        (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
         (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor)) ||
         S.stack.some((page) => section.contains(ladderPages.get(page)?.anchor ?? null))) { // Back puts its slip on this plate
       // A learner reading a slip or choosing where to save is not a failed lookup.
