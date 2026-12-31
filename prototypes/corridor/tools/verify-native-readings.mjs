@@ -343,6 +343,10 @@ async function openQuickLook(page, articleId, body, expected, preferredIndex, ob
   try {
     const observation = await observeReaderEnglishRung({ origin: token, expected,
       trigger: async budget => {
+        // A visible layout box can sit behind the fixed navigation. Bring the
+        // pinned occurrence into the reading area before its first real tap.
+        await budget.call(() => token.evaluate(node =>
+          node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })));
         await budget.call(() => touchAt(page, token, 0, budget));
         const rung = await budget.waitUntil(() => token.evaluate(node =>
           ['reading', 'gloss', 'stage'].includes(node.dataset.ladderRung) && node.dataset.ladderRung));
