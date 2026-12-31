@@ -1,9 +1,11 @@
 # Where the kanji climb stands
 
-Written 31 December 2026, 05:47 UTC. This page is rewritten every round.
+Written 31 December 2026, 06:10 UTC. This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC on 30 December the coordinator passed on that new building is stopped for now and that only finished repairs go on landing. The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with
   its work pushed. Only the owner's own message in the run's conversation ends the hold. The question is number 4 in `FOR-THE-OWNER.md`.
+- **January is open again (31 December, 06:05 UTC).** Another window builds a new kanji app and has laid the waiting branches against it: door, waiting, ties, entry and address collide with it in 13 to 22 files each. It compares every branch with that app: already there, better here and to be taken over, no longer needed, or free to land. The table comes here to be contradicted before anything is
+  decided, and the owner decides. **Until then no pull request goes up for any of them.** `kanji-failing-scripts` collides with nothing and stays the first change of January. What each branch brings a learner, and what in it is worth keeping, stands in `january/one-line-each.md`. The lead's question to the owner about landing them one after the other is withdrawn.
 - **Nothing more of this run lands this year.** The coordinator had set the last push to 21:00 UTC on 30 December, because the complete run of `next` takes about seven hours. Still to come: the final report by 08:00 UTC on the 31st.
 - **`next` is 24edbe09b.** Since this run's last landing other sessions have landed #418 and #419 (tests of the complete run), #420 (the card of 嗅がす) and #421 (a pinned build tool, and two tests that count the study day). Apart from the three files that the card of 嗅がす changes, the built app is the one of 4c6b93891.
 - **Score: 16 of 55 in this run, 16 of 66 in all.** It is measured on 4c6b93891 (21:27 UTC), on 312aa9593 (01:01) and on c1992ee85 (01:41), whose files are those of `next` today, the whole board each time, with the rows that ask GitHub; none is broken: G01, G02, G03, T01, T02, T04, E04, R03, R04, R05a, R05b, R07, R11, R18, D04, L03. It began at 2.
@@ -15,7 +17,7 @@ Written 31 December 2026, 05:47 UTC. This page is rewritten every round.
   - The whole local loop: green are the build, walls, lint, format, types, 304 unit test files without a browser, the Go of every new row in "New in this build", the layer check in a wide window and the learner's walk. Red were only tests, papers and checks, each with its cause and its repair in `january/order.md`.
   - The whole board: **44 of 55 true, none broken, none lost.** With W04's repaired check and L03 pinned it is 46. Of its 31 rows that need a browser, 30 are true in Safari's engine as well, D03 and L02 with their repaired checks. R18 is false there because the learner's walk knows only Chromium's words for a request that was cut off; the screen itself came up as it should.
   - Programs of the complete run, most of them not started by the required check: 61 tried on the joined copy. 54 are green, among them `contrast-sweep` (1,354 of 1,354) and `sweep`, which look at every screen. **None of the seven others is red because of a waiting change** (log, 04:20 and 05:28): `redesign-docks`, `kagami` and `shelf-search` want Safari's engine, `prefetch-lifecycle` met a newer browser than
-    GitHub's, and `type-ruby`, `native-readings` and `word-grammar` are red on `next` too. One detail of `word-grammar` is being repeated on both sides. They run here with `state/tools/complete-run-part.mjs`.
+    GitHub's, and `type-ruby`, `native-readings` and `word-grammar` are red on `next` too. The one detail of `word-grammar` that differed is chance (log, 31 December, 06:10). They run here with `state/tools/complete-run-part.mjs`.
   - One small fault of the app came out: on a slow line the Wall names wrong totals for some levels until all kanji have arrived (`january/noticed.md`, "On the Wall").
 - **The other nine rows stay false after January's list:** G04 (lost for good), R08 and M01–M05 (not begun), R10a and R10b (written on `kanji-course-end` aa925b4b6, not tried; they need a pure move out of `corridor.js` first).
 - **What waits, finished or nearly finished, on branches without a pull request: 30 rows.** Each branch takes in the newest `next` first and runs the short check on that head. `next` knows 391 unit test files, so the next change that adds one pins 392.
@@ -39,7 +41,7 @@ Written 31 December 2026, 05:47 UTC. This page is rewritten every round.
   | `kanji-review-card`     | 607ec8b4f | R12a–c                          | a reader                                        | nothing                                                                                              |
   | `kanji-papers`          | ecd5e690e | P01, L04                        | a reader                                        | nothing; the line for `modules/kanji-levels.mjs` comes with the later of this one and the level list |
 
-- **Order, when it goes on** (`january/order.md`, with what has to be settled on the way). Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number.
+- **Order, if they land as they are** (not before the comparison above is settled; `january/order.md`, with what has to be settled on the way). Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number.
   - First `failing-scripts` and the small change that repairs five checks (D03, L01, L02, E03, W04; `january/check-repairs.patch`, tried, not read by anybody else yet).
   - Then the door; everything below stands on it.
   - Then two lines side by side: waiting → learn-row → page-doors → page-forms, and wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card (after waiting) and papers.

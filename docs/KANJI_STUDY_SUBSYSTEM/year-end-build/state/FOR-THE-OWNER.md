@@ -61,6 +61,9 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    Added on 30 December, 23:00 UTC: the last push of the year is past, so the question is about January now. #408 has landed, and the three checks landed as #415. **30 rows wait on the branches**, the seven old test programs among them. All of it was joined with the last version of `next` in a copy that is not pushed, and tried:
    44 of the 55 rows are true there, and 46 with two small repairs to the checks. The question in one sentence: **May I put the finished kanji changes up for landing in `next` in January, one after the other, beginning with the way to the Kanji Wall from every page, and build nothing else until they are in?** My assumption until you answer: not yet.
 
+   **31 December, 06:10 UTC: this question is withdrawn for now.** The session that leads on your own machine writes that a new kanji app is being built there and that the waiting changes collide with it in many files. Landed one after the other, they would give Bunki two ways to kanji, two lists of levels and two addresses. It compares each waiting branch with the new
+   app and sends the result here before anything is decided. I follow that: no pull request goes up, nothing is deleted. What becomes of each change is yours to decide with that table in hand. The page for the comparison is `january/one-line-each.md`.
+
 5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
    says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
    took in the newest `next` and pushed again. Devin read every line of the change itself, but not the commit that landed. The coordinator landed it on that ground and says so in the landing. By its own words the row is
