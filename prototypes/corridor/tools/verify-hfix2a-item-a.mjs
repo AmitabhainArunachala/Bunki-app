@@ -89,8 +89,11 @@ try{
     check(kind,dialogs===1&&JSON.stringify(await readAppRecordSnapshot(page))===JSON.stringify(before)&&JSON.stringify(await external(page))===JSON.stringify(stores)&&JSON.stringify(await page.evaluate(async()=>(await indexedDB.databases()).map(d=>d.name).sort()))===JSON.stringify(databases),{dialogs,stores});
     continue;
    }
+   const origin=await page.evaluate(()=>performance.timeOrigin);
    await selectBackupFile(page,file(backup));
-   await page.waitForFunction(old=>localStorage.getItem('kairo-local-record-binding-v1')!==old||!!document.querySelector('#record-portability-status')?.textContent,pointer);
+   await page.waitForFunction(([old,prior])=>localStorage.getItem('kairo-local-record-binding-v1')!==old
+     ? performance.timeOrigin!==prior&&document.body?.dataset.ready==='1'
+     : !!document.querySelector('#record-portability-status')?.textContent,[pointer,origin]);
    // Import completion is signalled by a refused status or the navigation to the new binding.
    await page.waitForLoadState('load');await ready(page);
    const after=await readAppRecordSnapshot(page),afterStores=await external(page),status=await page.evaluate(()=>document.querySelector('#record-portability-status')?.textContent||'');
