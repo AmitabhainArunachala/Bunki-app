@@ -482,6 +482,20 @@ function retryMockLoad(main, key, start) {
   main.append(again);
 }
 
+export function focusReviewResponse(rv) {
+  requestAnimationFrame(() => {
+    if (S.view !== 'review' || S.review !== rv || rv.pending || rv.sentenceSourceChecking) return;
+    const target = document.getElementById('kanji-reading-review-status')?.textContent
+      ? document.getElementById('kanji-reading-review-status')
+      : document.getElementById('sentence-recall-answer') || document.getElementById('kanji-reading-response-feedback') ||
+        document.getElementById('zen-wait-skip') || document.querySelector('.close-doors .take');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const rect = target.getBoundingClientRect();
+    if (rect.top < 60 || rect.bottom > window.innerHeight) target.scrollIntoView({ block: 'center' });
+  });
+}
+
 function keepSentencePracticeFocusVisible(target) {
   if (!target?.isConnected || S.view !== 'sentence-practice') return;
   const rect = target.getBoundingClientRect();
