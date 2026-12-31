@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 31 December 2026, 04:17 UTC. This page is rewritten every round.
+Written 31 December 2026, 05:47 UTC. This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC on 30 December the coordinator passed on that new building is stopped for now and that only finished repairs go on landing. The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with
   its work pushed. Only the owner's own message in the run's conversation ends the hold. The question is number 4 in `FOR-THE-OWNER.md`.
@@ -14,7 +14,8 @@ Written 31 December 2026, 04:17 UTC. This page is rewritten every round.
 - **The rehearsal for January is done.** Everything that waits was joined with 4c6b93891 in a copy that is not pushed.
   - The whole local loop: green are the build, walls, lint, format, types, 304 unit test files without a browser, the Go of every new row in "New in this build", the layer check in a wide window and the learner's walk. Red were only tests, papers and checks, each with its cause and its repair in `january/order.md`.
   - The whole board: **44 of 55 true, none broken, none lost.** With W04's repaired check and L03 pinned it is 46. Of its 31 rows that need a browser, 30 are true in Safari's engine as well, D03 and L02 with their repaired checks. R18 is false there because the learner's walk knows only Chromium's words for a request that was cut off; the screen itself came up as it should.
-  - Programs of the complete run, most of them not started by the required check: 59 tried on the joined copy by 04:17 UTC. 53 are green, and **none of the six others is red because of a waiting change** (log, 04:20). `word-grammar` is red here and on GitHub's `next`; the two lists are being compared. `contrast-sweep` is still to run. They run here with `state/tools/complete-run-part.mjs`.
+  - Programs of the complete run, most of them not started by the required check: 61 tried on the joined copy. 54 are green, among them `contrast-sweep` (1,354 of 1,354) and `sweep`, which look at every screen. **None of the seven others is red because of a waiting change** (log, 04:20 and 05:28): `redesign-docks`, `kagami` and `shelf-search` want Safari's engine, `prefetch-lifecycle` met a newer browser than
+    GitHub's, and `type-ruby`, `native-readings` and `word-grammar` are red on `next` too. One detail of `word-grammar` is being repeated on both sides. They run here with `state/tools/complete-run-part.mjs`.
   - One small fault of the app came out: on a slow line the Wall names wrong totals for some levels until all kanji have arrived (`january/noticed.md`, "On the Wall").
 - **The other nine rows stay false after January's list:** G04 (lost for good), R08 and M01–M05 (not begun), R10a and R10b (written on `kanji-course-end` aa925b4b6, not tried; they need a pure move out of `corridor.js` first).
 - **What waits, finished or nearly finished, on branches without a pull request: 30 rows.** Each branch takes in the newest `next` first and runs the short check on that head. `next` knows 391 unit test files, so the next change that adds one pins 392.
