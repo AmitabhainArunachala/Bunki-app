@@ -24,6 +24,8 @@ import { activeVoiceLayer } from './voice-layer.mjs';
 import { createVoiceLevel } from './voice-level.mjs';
 
 export const SPEAK_DEADLINE_MS = 20000;
+const LEVEL_WAIT_MS = 1500;
+const LEVEL_CACHE_MAX = 8;
 const STORE_WAIT_MS = 250;
 const LIST_WAIT_MS = 1500;
 const FILE_WAIT_MS = 4000;
@@ -212,6 +214,7 @@ export function createStudyVoiceBridge({
   onBeforeSpeak = null,
   onAuthEnded = null,
   storeWaitMs = STORE_WAIT_MS,
+  levelWaitMs = LEVEL_WAIT_MS,
   timeoutMs = SPEAK_DEADLINE_MS,
   now = () => Date.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms),
@@ -231,6 +234,8 @@ export function createStudyVoiceBridge({
   // warm in-page hit is still served, and the marker clears as soon as that read settles, not for the whole page.
   let stalledRead = null;
   const inflight = new Set();
+  const listeners = new Set();
+  const levelled = new Map();
   const saving = new Map();
   // One request per clip. Each joined call retains its own interest until departure.
   const flights = new Map();
@@ -273,18 +278,61 @@ export function createStudyVoiceBridge({
     );
   }
 
-  /** What is handed over to be heard: the voice at the common loudness (voice-level.mjs). The device keeps the server's
-   * own clip, and a prefetch, which never sounds, answers with that. */
-  async function loud(answer, signal = null) {
-    const reply = await answer;
-    if (reply?.ok !== true || !isBytes(reply.rawBytes)) return reply;
-    const clip = { bytes: reply.rawBytes, contentType: reply.contentType, voiceId: reply.voice };
-    const sound = await level.prepare(clip);
-    if (disposed || quiet || signal?.aborted) return failure('aborted');
-    if (sound === clip) return reply;
-    const out = { ...reply, contentType: sound.contentType };
-    if (typeof reply.bytes === 'string') out.bytes = base64Bytes(sound.bytes);
-    return withRawBytes(out, sound.bytes);
+  // voice-level caches by object identity. Reuse only the same key, voice, encoding and bytes.
+  function levelClip(key, reply) {
+    const old = key && levelled.get(key);
+    const same = old && old.voiceId === reply.voice && old.contentType === reply.contentType &&
+      sameBytes(old.bytes, reply.rawBytes);
+    const clip = same ? old : {
+      bytes: new Uint8Array(reply.rawBytes), contentType: reply.contentType, voiceId: reply.voice,
+    };
+    if (key) {
+      levelled.delete(key);
+      levelled.set(key, clip);
+      if (levelled.size > LEVEL_CACHE_MAX) levelled.delete(levelled.keys().next().value);
+    }
+    return clip;
+  }
+
+  // A foreground answer can still be waiting on storage or loudness when the room goes away.
+  // Retire just this listener. A shared request or silent prefetch keeps its own lifetime.
+  async function audible(answer, target, speechInput, signal) {
+    let retired = false;
+    let stop;
+    const cut = new Promise((resolve) => {
+      stop = () => { retired = true; resolve(NO_ANSWER); };
+    });
+    const stopped = () => retired || disposed || quiet || signal?.aborted;
+    if (stopped()) return failure('aborted');
+    listeners.add(stop);
+    signal?.addEventListener('abort', stop, { once: true });
+    let timer = null;
+    try {
+      const reply = await Promise.race([answer, cut]);
+      if (stopped()) return failure('aborted');
+      if (!level || reply?.ok !== true || !isBytes(reply.rawBytes)) return reply;
+      const key = clipKeyForSpeak(target, speechInput);
+      const clip = levelClip(key, reply);
+      const limit = new Promise((resolve) => { timer = setTimer(() => resolve(NO_ANSWER), levelWaitMs); });
+      let sound;
+      try {
+        sound = await Promise.race([level.prepare(clip), cut, limit]);
+      } catch {
+        sound = null;
+      }
+      if (stopped() || !sound || sound === NO_ANSWER) {
+        if (key && levelled.get(key) === clip) levelled.delete(key);
+        return stopped() ? failure('aborted') : reply;
+      }
+      if (sound === clip) return reply;
+      const out = { ...reply, contentType: sound.contentType };
+      if (typeof reply.bytes === 'string') out.bytes = base64Bytes(sound.bytes);
+      return withRawBytes(out, sound.bytes);
+    } finally {
+      if (timer !== null) clearTimer(timer);
+      listeners.delete(stop);
+      signal?.removeEventListener('abort', stop);
+    }
   }
 
   function keep(key, bytes, contentType, voiceId) {
@@ -343,7 +391,14 @@ export function createStudyVoiceBridge({
       if (key) missing.add(key);
       return failure('recording-missing');
     };
-    if (key && missing.has(key) && !makesNew()) return none();
+    if (!makesNew()) {
+      // The host can refresh its inventory while the same Study Room stays open.
+      const voiceKey = isVoiceKey(target) ? target : `card:${target}`;
+      const kept = speechInput?.segments?.length === 1
+        ? recordings?.kept?.(speechInput.segments[0].text, voiceKey)
+        : null;
+      if (kept === false || (kept !== true && key && missing.has(key))) return failure('recording-missing');
+    }
     let response;
     try {
       response = await request(`${origin}/v1/audio/speak`, {
@@ -683,6 +738,7 @@ export function createStudyVoiceBridge({
   }
 
   function cutInFlight() {
+    for (const stop of listeners) stop();
     flights.clear();
     for (const controller of [...inflight]) {
       try {
@@ -728,7 +784,7 @@ export function createStudyVoiceBridge({
     /** `reading`: how the word is read, where the screen prints it (only a recording is looked for by it). */
     speak(target, speechInput, { signal = null, reading = '' } = {}) {
       const answer = runSpeak(target, speechInput, { background: false, signal, reading });
-      return level ? loud(answer, signal) : answer;
+      return audible(answer, target, speechInput, signal);
     },
     /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
     prefetch(target, speechInput, { signal = null } = {}) {
@@ -747,8 +803,9 @@ export function createStudyVoiceBridge({
     },
     /** The saved device clip for this exact voice/text, and nothing else: no credential, no network, no playback
      * stop. A slow device read is bounded; a miss is a miss. */
-    local(target, speechInput) {
-      return level ? loud(savedClip(target, speechInput)) : savedClip(target, speechInput);
+    local(target, speechInput, { signal = null } = {}) {
+      if (signal?.aborted) return Promise.resolve(failure('aborted'));
+      return audible(savedClip(target, speechInput), target, speechInput, signal);
     },
     /** True only when a fresh bounded device read finds the saved row and its bytes. Never a warm-memory or
      * index-only answer, and never a request that could cost anything. */
@@ -784,6 +841,7 @@ export function createStudyVoiceBridge({
       if (!key) return;
       // A request still travelling for this clip belongs to nobody now: it leaves the shared map and is cut,
       // so its late answer cannot keep bytes behind the learner's back.
+      levelled.delete(key);
       const flight = flights.get(key);
       if (flight) {
         flights.delete(key);
@@ -816,11 +874,15 @@ export function createStudyVoiceBridge({
      * would make the Study engine's preloader ask again at once, without end. */
     setQuiet(on) {
       quiet = on === true;
+      if (quiet) {
+        for (const stop of listeners) stop();
+      }
     },
     /** The final end: every request is cut and every later one answers `aborted`. Only for a screen that is gone. */
     abortAll() {
       disposed = true;
       cutInFlight();
+      levelled.clear();
     },
   });
 }
