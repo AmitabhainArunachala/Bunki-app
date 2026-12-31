@@ -5,7 +5,7 @@ Written on 31 December 2026, 07:20 UTC, by the lead of the kanji run. Read from 
 **In short**
 
 - **One row is wrong:** `address` has no part that keeps the Wall through a reload without `?room=kanji`. It is that address that keeps it.
-- **Three rows do not work as written,** because they stand on a branch that is not decided: `one-entry`, `level-view`, and `level-list` without `finder-levels`.
+- **Three rows do not work as written,** because they need a branch that is undecided or not meant to land: `one-entry` needs `papers` and `wall-ties`, `level-view` needs `wall-phone` and `wall-japanese`, and `level-list` is only half of the owner's yes without `finder-levels`.
 - **Two rows leave out what I would fight for:** `waiting` and `wall-door`.
 - **Nothing can land twice.** The branches carry the same commits, not copies, and changes go into `next` as real merges. Once `wall-door` is in, `waiting` brings only its own five commits.
 - **New: the branch `claude/kanji-joined`** (f990c7347) holds all 16 at once, each thing one time, with every conflict against today's `next` settled. It is for reading and comparing, not for landing: nobody but me has read how the conflicts were settled.
