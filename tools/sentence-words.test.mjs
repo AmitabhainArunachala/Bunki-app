@@ -3684,7 +3684,7 @@ test('a dictionary that could not be reached leaves the Save held, and the next 
 
 // Use the real Study journal. Only Bunki's final keep is simulated, with a
 // distinct inverse for an addition and none for a word the learner already had.
-async function roomRequestFixture(keep) {
+async function roomRequestFixture(keep, disk = new Map()) {
   const { createStandaloneIntentJournal } =
     await import('../prototypes/corridor/study-engine-adapter.mjs');
   const { acceptIntentEntries } =
@@ -3699,7 +3699,6 @@ async function roomRequestFixture(keep) {
     },
   );
   const learner = 'room-request-test';
-  const disk = new Map();
   const storage = {
     getItem: (key) => disk.get(key) ?? null,
     setItem: (key, value) => disk.set(key, value),
@@ -3778,5 +3777,49 @@ test('two presses during one Study Room undo share one journal entry and one inv
     assert.equal(Object.values(projection.cardRequests)[0].status, 'cancelled');
   } finally {
     journal.dispose();
+  }
+});
+
+test('a reopened room cannot cancel a durable card without its inverse', async () => {
+  const disk = new Map();
+  let calls = 0;
+  const keep = async () => ({
+    status: 'created',
+    undo: async () => {
+      calls += 1;
+      return true;
+    },
+  });
+  const first = await roomRequestFixture(keep, disk);
+  const { cmdId } = await first.save();
+  const original = first.journal.readEntries();
+  assert.equal(original[0].durability, 'durable');
+  first.journal.dispose();
+  const again = await roomRequestFixture(keep, disk);
+  try {
+    await assert.rejects(again.undo(cmdId), /bunki-card-undo-owner-unavailable/);
+    assert.deepEqual(again.journal.readEntries(), original);
+    assert.equal(Object.values(again.journal.readProjection().cardRequests)[0].status, 'requested');
+    assert.equal(calls, 0);
+  } finally {
+    again.journal.dispose();
+  }
+});
+
+test('a reopened room may still cancel a waiting request', async () => {
+  const disk = new Map();
+  const keep = async () => ({ status: 'held' });
+  const first = await roomRequestFixture(keep, disk);
+  const { cmdId } = await first.save();
+  assert.equal(first.journal.readEntries()[0].durability, 'pending');
+  first.journal.dispose();
+  const again = await roomRequestFixture(keep, disk);
+  try {
+    await again.undo(cmdId);
+    const [request] = Object.values(again.journal.readProjection().cardRequests);
+    assert.equal(request.status, 'cancelled');
+    assert.equal(again.journal.readEntries().length, 2);
+  } finally {
+    again.journal.dispose();
   }
 });

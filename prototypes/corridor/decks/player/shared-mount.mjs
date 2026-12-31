@@ -285,7 +285,11 @@ function roomCardJournal(journal,learner,cards) {
     const target=type==='undo'&&data?.targetCmdId;
     if(!target)return append(type,data,wordOf);
     if(undoing.has(target))return undoing.get(target);
-    if(!journal.readEntries().some(row=>row.cmdId===target&&row.type==='card-request'))return append(type,data,wordOf);
+    const prior=journal.readEntries().find(row=>row?.cmdId===target);
+    if(prior?.type!=='card-request')return append(type,data,wordOf);
+    // A reopened room no longer holds the exact inverse of a successful
+    // keep. Leave its receipt intact. A waiting request may still be cancelled.
+    if(prior.durability==='durable'&&!undos.has(target))throw Error('bunki-card-undo-owner-unavailable');
     // Share the write as well as the inverse. A failed write can be retried.
     const task=append(type,data,wordOf).finally(()=>undoing.delete(target));
     undoing.set(target,task);
