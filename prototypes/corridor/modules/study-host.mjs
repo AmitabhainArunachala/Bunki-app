@@ -8,7 +8,7 @@ import { shapeLabelsFor } from './shape-labels.mjs';
 import { notYetMarks, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
-import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
+import { wordCaptureHeldText, wordCaptureState, wordPresentationKey, roomContextSpread } from './word-entry.mjs';
 import { lessonWord, sameSense } from './word-guide.mjs';
 import { GRAMMARS } from './worlds.mjs';
 import { lessonKanji } from '../data/share_alike/kanji-labels.mjs';
@@ -423,7 +423,7 @@ function learningItemNode(item) {
   const saved = S.taken.find((row) => row.t === item.t && row.id === item.id) || item;
   const sourceContextRef = learningContextRef(item);
   const context = S.teacherContexts?.entries.find((entry) => entry.id === sourceContextRef);
-  return { t: item.t, id: item.id, from: saved.from || null,
+  return { t: item.t, id: item.id, from: saved.from || null, ...roomContextSpread(saved),
     ...(saved.entrySeq ? { seq: saved.entrySeq } : {}),
     ...(saved.cueReading ? { reading: saved.cueReading } : {}),
     ...(context ? { sourceContext: context, sourceContextRef } : {}) };
