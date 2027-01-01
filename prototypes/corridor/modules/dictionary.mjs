@@ -1625,6 +1625,7 @@ function senseChoice(token, door) {
   if (!whole && (door.kanjiOnly || door.noFit)) return null;
   // the sidecar is asked for with its article; a word tapped before it came waits for it (ensureSense)
   if (near?.passage && D.senseSidecar === undefined) return { need: { forms: [], shards: [] } };
+  if (near?.passage && D.senseSidecar === null && door.unfit) return null;
   const side = sidecarSense(near);
   if (!whole && side?.reading) return asReading(`sidecar:${side.source}`);
   const expression = whole || senseExpression(token, near) || door.inSense;
@@ -1784,7 +1785,14 @@ function senseChoice(token, door) {
 
 function senseDoor(token, door) {
   const choice = senseChoice(token, door);
-  if (!choice || choice.need) return door;
+  if (!choice || choice.need) {
+    // A spelling match alone cannot decide an article verb (注意がいる). Keep the
+    // occurrence for the menu, slip and page until this sentence can answer.
+    if (door.unfit && !door.te && !door.noFit && (choice?.need || D.senseSidecar === null) && senseNeighbours(token)?.passage) {
+      return { ...door, seq: undefined, readerPending: { s: token.s, b: token.b, r: token.r || '' } };
+    }
+    return door;
+  }
   if (choice.door) return choice.door;
   if (door.several && choice.entries > 1) return door;
   // a door keeps its identity (the quick dictionary's word, or its named entry) unless a rule or the sidecar moved its
@@ -2232,6 +2240,7 @@ function dictionaryAnsweredForm(form = '') {
 }
 
 function readerDoorGloss(door, token = door) {
+  if (door.readerPending) return '';
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const record = readerQuickRecordAsRead(door);
@@ -2239,6 +2248,7 @@ function readerDoorGloss(door, token = door) {
 }
 
 function readerDoorLead(door, token = door) {
+  if (door.readerPending) return '';
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const note = readerStudyNote(token, door);

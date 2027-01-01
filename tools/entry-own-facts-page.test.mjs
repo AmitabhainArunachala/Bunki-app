@@ -347,7 +347,18 @@ describe.skipIf(!BROWSERS).each([
       await lookAt(
         NEEDED,
         async (page) => {
-          await says(page).toEqual(TO_BE.says);
+          expect(await page.evaluate(factsOnThePage)).toEqual({
+            kind: null,
+            level: null,
+            forms: [],
+          });
+          expect(await page.locator('#sheet .word-lead').count()).toBe(0);
+          expect(await page.locator('#sheet-take').isEnabled()).toBe(true);
+          // The bare word now fits on screen. Give the waiting box enough
+          // height to exercise a nonzero scroll offset during recovery.
+          await page.locator('#reader-choice').evaluate((el) => {
+            el.style.minHeight = '200vh';
+          });
           const sheet = await page.locator('#sheet').elementHandle();
           const before = await sheet.evaluate((el) => {
             el.scrollTop = 80;
@@ -363,7 +374,7 @@ describe.skipIf(!BROWSERS).each([
         (context) =>
           context.route('**/data/articles/senses.json', async (route) => {
             // fetchData retries a transport error once. Keep the file unavailable
-            // until the card has settled on the general reading.
+            // until the learner opens the waiting card.
             if (++calls === 1) return route.abort();
             if (!recover) return route.fulfill({ status: 503, body: '' });
             await promise;
@@ -371,7 +382,7 @@ describe.skipIf(!BROWSERS).each([
           }),
         async (page) => {
           await expect.poll(() => calls, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
-          await page.locator('#mini .mini-gloss:not(.mini-wait)').first().waitFor();
+          await page.locator('#mini .mini-gloss[data-sense-wait]').first().waitFor();
           recover = true;
         },
       );

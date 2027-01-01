@@ -423,7 +423,9 @@ function learningItemNode(item) {
   const saved = S.taken.find((row) => row.t === item.t && row.id === item.id) || item;
   const sourceContextRef = learningContextRef(item);
   const context = S.teacherContexts?.entries.find((entry) => entry.id === sourceContextRef);
+  const resolved = saved.readerPending && !saved.entrySeq ? savedAnswerFor(saved) : null;
   return { t: item.t, id: item.id, from: saved.from || null,
+    ...(resolved?.seq ? { seq: resolved.seq, reading: resolved.reading } : resolved ? { keptAnswer: resolved, readerPending: saved.readerPending } : {}),
     ...(saved.entrySeq ? { seq: saved.entrySeq } : {}),
     ...(saved.cueReading ? { reading: saved.cueReading } : {}),
     ...(context ? { sourceContext: context, sourceContextRef } : {}) };

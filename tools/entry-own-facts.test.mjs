@@ -5,6 +5,7 @@
 // level from the short list's row of the same spelling, and the short list's いる is 要る, "to be needed".
 // The real dictionary files are read here, and the app's own functions run on them.
 import { readFileSync } from 'node:fs';
+import { setTimeout, clearTimeout } from 'node:timers';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -260,10 +261,61 @@ describe('a word opened by its entry', () => {
       'ensureSenseSidecar',
       'SENSE_GAVE_UP',
       'wireTokenGestures',
+      'keepWord',
+      'reviewVoiceTarget',
+      'keepInFlight',
+      'writeListMembership',
+      'bundledReaderListWord',
+      'sameItem',
+      'setOwnRecordValue',
+      'commitCapture',
+      'captureStorePatch',
+      'wordCapturePlan',
+      'wordStudied',
+      'wordCardIdentity',
+      'wordNodeIdentity',
+      'sameWordIdentity',
+      'wordAnswerIdentity',
+      'savedAnswerFor',
+      'wordSelection',
+      'nonBlankMeanings',
+      'nonEmptyString',
+      'explicitWordSnapshot',
+      'dictionaryRowBySeq',
+      'readerReadingFits',
+      'entryKanaIndex',
+      'readerSummaryFor',
+      'KANA_VOWEL_ROWS',
+      'kanaReadingKey',
+      'kataToHira',
+      'KATA_TO_HIRA_OFFSET',
+      'dictionaryReadingSummaries',
+      'writtenGlosses',
+      'WRITTEN_GLOSS_INDEX',
     ]),
-    corridorDeclarations('modules/library.mjs', ['restoreReaderSense'], ['restoreReaderSense']),
-    corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense']),
-    '({ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
+    ...[
+      'readerSaveToken',
+      'readerSaveEntry',
+      'prepareReaderSave',
+      'settleReaderSave',
+      'warmReaderCards',
+    ].map((name) => corridorDeclarations('modules/library.mjs', [name], [name])),
+    corridorDeclarations('modules/library.mjs', ['restoreReaderSense']),
+    corridorDeclarations('modules/word-entry.mjs', [
+      'wordSaveFacts',
+      'wordCaptureState',
+      'entryCueReading',
+      'captureAddition',
+      'keptState',
+    ]),
+    corridorDeclarations('modules/capture.mjs', ['readerQuickRecord']),
+    corridorDeclarations('modules/study-host.mjs', [
+      'learningItemNode',
+      'reviewCardBack',
+      'reviewAnswerAvailable',
+    ]),
+    corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense', 'teFormRecord']),
+    '({keepWord, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
   ].join('\n');
   const retryReader = (fetchData, extra = {}) => {
     const id = 'bunki-graded-n3-feel-jingu-forest';
@@ -274,6 +326,8 @@ describe('a word opened by its entry', () => {
     const S = { view: 'reader', passageId: id, stack: [] };
     const paints = [];
     const none = () => {};
+    Object.assign(S, { taken: [], srs: {}, deepWords: {}, revlog: [] });
+    const writes = [];
     const events = { addEventListener: none, removeEventListener: none };
     const api = runInNewContext(retrySource, {
       ...reader,
@@ -282,7 +336,29 @@ describe('a word opened by its entry', () => {
       window: events,
       fetchData,
       refreshWordSheet: (node) => paints.push(node.seq),
-      srsKey: none,
+      srsKey: (t, id) => t + ':' + id,
+      recordEpoch: 1,
+      recordWritable: () => true,
+      personalHost: null,
+      capturePending: new Set(),
+      NODE_KIND: { word: ['語', 'word'] },
+      owns: Object.hasOwn,
+      recordFailure: (error) => {
+        throw new Error(error);
+      },
+      plainRecord: (value) => !!value && typeof value === 'object',
+      learningContextRef: none,
+      ensureArticle: async (p) => p,
+      saveMemoryWritable: () => false,
+      refreshWordSaveControls: none,
+      setTimeout,
+      clearTimeout,
+      commitStorePatch: async (change) => {
+        const patch = change(S);
+        writes.push(patch);
+        Object.assign(S, patch);
+        return true;
+      },
       wireReaderWordMenu: none,
       setReaderTake: none,
       glossReaderToken: none,
@@ -293,14 +369,247 @@ describe('a word opened by its entry', () => {
       senseChoice: () => null,
       ...extra,
     });
-    const touch = api.wireTokenGestures(events, token, at, passage).quickLook;
+    const { quickLook: touch, save: menu } = api.wireTokenGestures(events, token, at, passage);
     const open = () => {
       const node = places.opens(id, at);
       S.stack.push(node);
       return node;
     };
-    return { ...api, S, token, touch, open, paints, events };
+    return { ...api, S, token, touch, open, paints, events, menu, writes };
   };
+
+  it('the waiting reader slip keeps Save active without borrowing a meaning', () => {
+    const id = 'bunki-graded-n3-feel-jingu-forest';
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let button;
+    const at = openPage(
+      { t: 'word', id: 'いる', seq: '1546640', reading: 'いる' },
+      {
+        articleVocabulary: () => ({ allows: () => true }),
+        readerQuickRecord: () => ({ r: 'いる', m: ['to be'] }),
+        reserveSenseRoom: nothing,
+        saveOne: (options) => {
+          button = options;
+          return at.context.el('button', 'save-one');
+        },
+      },
+    );
+    try {
+      D.senseSidecar = undefined;
+      const door = places.door(id, 545);
+      at.context.showMini(
+        at.sheet().querySelector('.headword'),
+        { ...door, sensePending: true },
+        nothing,
+        {
+          reader: true,
+          from: { passage: id, index: 545 },
+          entryNode: places.opens(id, 545),
+        },
+      );
+      expect(at.text('.mini-gloss')).toBe('…');
+      expect(button.held).toBe(false);
+      expect(button.node.seq).toBeUndefined();
+      expect(button.node.from).toEqual({ passage: id, index: 545 });
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('menu Save follows the pressed sentence even after leaving for another いる', async () => {
+    const { D, net } = places;
+    const articles = D.senseSidecar;
+    const gate = Promise.withResolvers();
+    const app = retryReader(async () => {
+      await gate.promise;
+      return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+    });
+    try {
+      D.senseSidecar = undefined;
+      net.senses = app.ensureSenseSidecar;
+      const loading = app.ensureSenseSidecar();
+      const facts = app.menu();
+      expect(facts.held).toBe(false);
+      expect(facts.node.seq).toBeUndefined();
+      const pressed = app.keepWord(facts.node, 'いる');
+      const again = app.keepWord(facts.node, 'いる');
+      app.S.passageId = 'wikinews:1403';
+      app.S.stack = [places.opens(app.S.passageId, 350)];
+      gate.resolve();
+      await loading;
+      expect((await pressed).status).toBe('created');
+      expect((await again).status).toBe('already-kept');
+      expect(app.writes).toHaveLength(1);
+      expect(app.S.taken).toMatchObject([
+        {
+          id: 'いる',
+          entrySeq: '1546640',
+          ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
+        },
+      ]);
+      expect(app.savedAnswerFor(app.S.taken[0]).meanings[0]).toBe('to be needed');
+      expect(places.opens(app.S.passageId, 350).seq).toBe('1577980');
+      expect(app.open().seq).toBe('1546640');
+    } finally {
+      gate.resolve();
+      D.senseSidecar = articles;
+      delete net.senses;
+    }
+  });
+
+  it.each(['503', 'timeout'])(
+    'a page Save after %s keeps the sentence and resolves without a second write',
+    async (failure) => {
+      const { D, net } = places;
+      const articles = D.senseSidecar;
+      const gate = Promise.withResolvers();
+      let offline = true;
+      let deadline;
+      const app = retryReader(
+        async () => {
+          if (failure === 'timeout') await gate.promise;
+          if (offline) return { ok: false, status: 503 };
+          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+        },
+        {
+          setTimeout: (done, ms) => {
+            deadline = ms;
+            return setTimeout(done, 1);
+          },
+        },
+      );
+      try {
+        D.senseSidecar = undefined;
+        net.senses = app.ensureSenseSidecar;
+        const load = app.ensureSenseSidecar();
+        if (failure === '503') await load;
+        const node = app.open();
+        if (failure === '503') {
+          net.index = nothing;
+          const resolve = runInNewContext(resolution, {
+            ...places.reader,
+            D,
+            S: app.S,
+            refreshWordSheet: nothing,
+          });
+          resolve(node);
+          await setImmediate();
+          expect(node.readerChoice?.state).toBe('waiting');
+        }
+        expect(node.seq).toBeUndefined();
+        expect(app.wordCaptureState(node)).toBe('take');
+        const save = app.keepWord(node, 'いる');
+        if (failure === 'timeout') {
+          app.S.stack = [];
+          app.S.view = 'tray';
+        }
+        expect((await save).status).toBe('created');
+        const card = app.S.taken[0];
+        expect(card.from).toMatchObject({
+          passage: 'bunki-graded-n3-feel-jingu-forest',
+          index: 545,
+        });
+        expect(card.ctx).toMatchObject({ p: card.from.passage, i: 545, scope: 'sent' });
+        expect(card.entrySeq).toBeUndefined();
+        expect(app.savedAnswerFor(card).status).toBe('unavailable');
+        expect(app.reviewAnswerAvailable(card)).toBe(false);
+        expect(app.reviewCardBack(card)).toBeNull();
+        if (failure === 'timeout') {
+          expect(deadline).toBeGreaterThanOrEqual(1500);
+          expect(deadline).toBeLessThanOrEqual(2000);
+        }
+        const before = JSON.stringify(app.S.taken);
+        offline = false;
+        gate.resolve();
+        await load;
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(app.savedAnswerFor(card)).toMatchObject({ seq: '1546640', status: 'available' });
+        expect(app.learningItemNode(card).seq).toBe('1546640');
+        expect(app.reviewAnswerAvailable(card)).toBe(true);
+        const back = app.reviewCardBack(card);
+        expect(back.senses[0]).toBe('to be needed');
+        expect(app.reviewVoiceTarget(card, back).entrySeq).toBe('1546640');
+        if (failure === '503') expect(node.seq).toBe('1546640');
+        else expect(app.paints).toEqual([]);
+        expect(app.wordCaptureState(app.open())).toBe('taken');
+        const restored = { ...app.S, taken: JSON.parse(before) };
+        expect(app.savedAnswerFor(card, restored).seq).toBe('1546640');
+        restored.taken[0].readerPending.s = 'いた';
+        expect(app.savedAnswerFor(card, restored).status).toBe('unavailable');
+        expect(JSON.stringify(app.S.taken)).toBe(before);
+        expect(app.S.revlog).toEqual([]);
+        expect(app.S.srs).toEqual({});
+        expect(app.writes).toHaveLength(1);
+      } finally {
+        offline = false;
+        gate.resolve();
+        D.senseSidecar = articles;
+        delete net.index;
+        delete net.senses;
+      }
+    },
+  );
+
+  it('a list Save after a miss keeps one card and the list reads that same sentence', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    const app = retryReader(async () => {
+      throw new Error('offline');
+    });
+    try {
+      D.senseSidecar = null;
+      const { node } = app.menu();
+      expect(await app.writeListMembership(node, 'いる', 'Forest', true)).toBe('ok');
+      const member = app.S.lists.Forest[0];
+      expect(app.savedAnswerFor(member).status).toBe('unavailable');
+      D.senseSidecar = articles;
+      expect(app.savedAnswerFor(member).seq).toBe('1546640');
+      expect(app.S.taken).toHaveLength(1);
+      expect(app.writes).toHaveLength(1);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('three offline touches retry once each and leave an older numbered card alone', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let calls = 0;
+    const app = retryReader(async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    });
+    const row = {
+      t: 'word',
+      id: 'いる',
+      entrySeq: '1577980',
+      ts: 1,
+      started: 2,
+      from: { passage: 'bunki-graded-n3-feel-jingu-forest', index: 545 },
+    };
+    app.S.taken.push(row);
+    app.S.deepWords['いる'] = { seq: row.entrySeq, r: 'いる', m: ['to be'] };
+    app.S.srs['word:いる'] = { due: 7 };
+    const before = JSON.stringify(app.S);
+    try {
+      D.senseSidecar = null;
+      for (let i = 0; i < 3; i++) {
+        app.touch();
+        await setImmediate();
+      }
+      expect(calls).toBe(3);
+      expect(app.menu().node.seq).toBeUndefined();
+      D.senseSidecar = articles;
+      expect(app.savedAnswerFor(row).seq).toBe('1577980');
+      expect((await app.keepWord(app.menu().node, 'いる')).status).toBe('held');
+      expect(JSON.stringify(app.S)).toBe(before);
+      expect(app.writes).toEqual([]);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
 
   it.each(['503', 'rejection', 'invalid'])(
     'retries a missed article sense on touch after %s and corrects the open page in place',
@@ -328,7 +637,7 @@ describe('a word opened by its entry', () => {
         await setImmediate();
         const node = app.open();
         node.sheetScroll = 88;
-        expect(node.seq).toBe('1577980');
+        expect(node.seq).toBeUndefined();
         release();
         await setImmediate();
         expect(page(node.id, node.seq)).toMatchObject({
@@ -368,7 +677,7 @@ describe('a word opened by its entry', () => {
       await setImmediate();
       expect(calls).toBe(2);
       expect(D.senseSidecar).toBeFalsy();
-      expect(node.seq).toBe('1577980');
+      expect(node.seq).toBeUndefined();
       // An explicit homograph choice inherits the very same sentence address.
       const next = { t: 'word', id: 'いる', seq: '1577980', from: node.from };
       app.S.stack.push(next);
@@ -377,7 +686,7 @@ describe('a word opened by its entry', () => {
       expect(calls).toBe(3);
       expect(app.paints).toEqual([]);
       expect(next.seq).toBe('1577980');
-      expect(node.seq).toBe('1577980');
+      expect(node.seq).toBeUndefined();
     } finally {
       D.senseSidecar = articles;
     }

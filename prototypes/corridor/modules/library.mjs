@@ -2,7 +2,7 @@
 import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
@@ -889,10 +889,8 @@ function readerEntryNode(token, index, p) {
   if (p.tokens?.[index] === token && !D.senseSidecar)
     (D.waitingReaderSenses ||= new WeakMap()).set(node, token);
   const own = tokenReading(door);
-  // A verb narrowed by its spelling alone can still change entries (注意がいる: 居る → 要る).
-  // Until its sentence answers, keep the same pending choice as before the index arrived.
-  const pending = door.seq && door.unfit && !door.sense && senseChoice(token, door)?.need;
-  if (door.seq && !pending) return Object.assign(node, { seq: door.seq, reading: door.r || own });
+  if (door.readerPending) node.readerPending = door.readerPending;
+  if (door.seq) return Object.assign(node, { seq: door.seq, reading: door.r || own });
   // R2 · an unfit door (a verb read like the quick dictionary's noun) never opens that noun's page: it is matched like a
   // word the quick dictionary lacks (D11), by its reading
   if (D.dict[door.b] && readingAsksIndex(door.b, own) && !door.unfit) return Object.assign(node, { reading: own });
@@ -905,21 +903,74 @@ function readerEntryNode(token, index, p) {
 /** A late article answer can correct a general reading without opening a second page. */
 async function restoreReaderSense(node, refresh) {
   const token = D.waitingReaderSenses.get(node);
-  if (!token || node.readerChoice || node.t !== 'word') return;
+  if (!token || (node.readerChoice && (!node.readerPending || node.readerChoice.requested)) || node.t !== 'word') return;
   const { passage, index } = node.from;
   const p = D.passages.find((item) => item.id === passage);
   const current = () => S.stack.at(-1) === node && S.view === 'reader' && S.passageId === passage && p?.tokens?.[index] === token;
   const row = D.senseSidecar[passage]?.[index];
-  if (!current() || !Array.isArray(row)) return;
+  if (!current() || (!node.readerPending && !Array.isArray(row))) return;
   try { await ensureSense(token, readingTokenEntry(token)); } catch { return; }
   if (!current()) return;
   const named = readerEntryNode(token, index, p);
-  if (named.readerChoice || named.sense?.seq !== String(row[0]) || named.sense.k !== Number(row[1])) return;
+  if (named.readerChoice || !named.seq || (row && (named.sense?.seq !== String(row[0]) || named.sense.k !== Number(row[1])))) return;
+  delete node.readerPending;
+  delete node.readerChoice;
   delete node.seq;
   delete node.reading;
   delete node.dictionaryResolvedSeq;
   Object.assign(node, named);
   refresh(node);
+}
+
+/** Only a new unresolved capture has this mark. Recheck the original token,
+ * even after the reader has left the article or the shelf has been updated. */
+function readerSaveToken(item) {
+  const { passage, index } = item.from || {};
+  const token = D.passages?.find(p => p.id === passage)?.tokens?.[index];
+  const mark = item.readerPending;
+  return token && mark && token.b === item.id && token.b === mark.b && token.s === mark.s &&
+    (token.r || '') === mark.r ? token : null;
+}
+
+function readerSaveEntry(item) {
+  const token = readerSaveToken(item);
+  if (!token || !D.senseSidecar) return null;
+  const door = readingToken(token);
+  const row = D.senseSidecar[item.from.passage]?.[item.from.index];
+  if (door.b !== item.id || !door.seq || (Array.isArray(row) && String(row[0]) !== String(door.seq))) return null;
+  return { t: 'word', id: item.id, seq: String(door.seq), reading: door.r || tokenReading(door) };
+}
+
+async function prepareReaderSave(token) {
+  await readyTokenReading(token);
+  await ensureSense(token, readingTokenEntry(token));
+}
+
+/** A Save belongs to the press, not the mounted page. If the answer is too
+ * late, the same single write keeps its place and Review resolves it on read. */
+async function settleReaderSave(node) {
+  const token = readerSaveToken(node);
+  if (!token) return node;
+  let timer;
+  try {
+    await Promise.race([prepareReaderSave(token), new Promise(done => { timer = setTimeout(done, 1800); })]);
+  } catch { /* keep the place */ }
+  finally { clearTimeout(timer); }
+  const named = readerSaveEntry(node);
+  return named ? { ...named, from: node.from, ctxScope: node.ctxScope } : node;
+}
+
+/** A later visit may start in Review before the article has been prefetched. */
+function warmReaderCards() {
+  for (const row of S.taken || []) {
+    if (!row.readerPending || row.entrySeq) continue;
+    const p = D.passages?.find(item => item.id === row.from?.passage);
+    if (!p) continue;
+    ensureArticle(p).then(() => {
+      const token = readerSaveToken(row);
+      if (token) return prepareReaderSave(token);
+    }).catch(() => {});
+  }
 }
 
 const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
@@ -948,6 +999,12 @@ async function readerChoiceRows(choice) {
 function readerChoiceNamed(node) {
   const choice = node.readerChoice;
   const named = readerEntryNode(readerChoiceToken(choice), choice.index, readerChoicePassage(choice));
+  if (named.readerPending) {
+    node.readerPending = named.readerPending;
+    choice.state = 'waiting';
+    return true;
+  }
+  delete node.readerPending;
   if (named.t !== 'word' || !named.seq) return false;
   delete node.readerChoice;
   Object.assign(node, named);
@@ -976,6 +1033,8 @@ function renderReaderChoice(sheet, node) {
     // the existing opening line: the index opens off the main thread
     box.append(el('p', 'dictionary-opening', tx('語義と用法をひらいています…', 'Opening complete senses and usage…')));
     queueMicrotask(() => resolveReaderChoice(node));
+  } else if (choice.state === 'waiting') {
+    // Just the printed word and its reading until this sentence can be checked.
   } else if (choice.state === 'unavailable') {
     const warning = el('p', 'dictionary-warning', tx(
       '全辞書をひらけないため、この語に合う項目を選べない。読み物と簡易辞書はそのまま使える。',
@@ -1065,7 +1124,7 @@ function renderReaderChoice(sheet, node) {
       )));
     }
   }
-  box.append(readerCaptureReason(node));
+  if (!node.readerPending) box.append(readerCaptureReason(node));
   sheet.append(box);
 }
 
@@ -1174,4 +1233,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerSaveEntry, settleReaderSave, warmReaderCards, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };

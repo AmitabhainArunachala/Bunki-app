@@ -43,7 +43,7 @@ import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStruct
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, readerSaveEntry, settleReaderSave, warmReaderCards, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -12931,8 +12931,8 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   const pending = waiting && D.dictionaryState !== 'error';
   // R3 · a word whose sense is still to come shows no meaning until it is at hand: a reader word's door says so
   // (openReadingSlip), a lookup word's anchor waits in SENSE_LATER (wireLookupToken)
-  const senseWaiting = kind === 'word' && !look?.gloss && (!!token.sensePending || SENSE_LATER.has(span)) && !readsOtherwise && !!g?.m?.[0];
-  const passageLead = reader && !look?.gloss && !g?.m?.[0] && wordNote?.lead;
+  const senseWaiting = !!token.readerPending || kind === 'word' && !look?.gloss && (!!token.sensePending || SENSE_LATER.has(span)) && !readsOtherwise && !!g?.m?.[0];
+  const passageLead = !token.readerPending && reader && !look?.gloss && !g?.m?.[0] && wordNote?.lead;
   if (passageLead) {
     const gloss = el('span', 'mini-gloss', passageLead);
     gloss.lang = 'en';
@@ -12942,7 +12942,7 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
     if (look.glossLang) gloss.lang = look.glossLang;
     said.append(gloss);
     if (look.gloss2) { const second = el('span', 'mini-gloss mini-gloss-2', look.gloss2); second.lang = 'en'; said.append(second); }
-  } else if (reader && !g?.m?.[0]) said.append(el('span', 'mini-gloss mini-miss', token.noFit
+  } else if (reader && !token.readerPending && !g?.m?.[0]) said.append(el('span', 'mini-gloss mini-miss', token.noFit
     ? tx('この読みの辞書項目はありません。', 'No dictionary entry for this reading.') : readerGlossMissText(token.b, own || token.r, token.several)));
   else if (waiting || senseWaiting) {
     const wait = el('span', 'mini-gloss mini-wait', '…');
@@ -13124,7 +13124,7 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   const ceremony = ladderVisit?.anchor === span
     ? ladderVisit.ceremony?.(mini, { word, label, token, kind, nodeFor, reading, actions, arriving }) : null;
   if (!standing) document.body.append(mini);
-  if (senseWaiting) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); reserveSenseRoom(said, g); }
+  if (senseWaiting && g?.m?.[0]) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); reserveSenseRoom(said, g); }
   miniAnchor = span;
   miniEntry = entryAvailable ? onEntry : null;
   miniOnClose = onClose;
@@ -13661,7 +13661,7 @@ function readerKanjiDoors(context, node, token) {
 
 function readerChoiceContext(sheet, node) {
   const choice = node.readerChoice;
-  if (!['choose', 'none', 'unavailable'].includes(choice?.state) || node.from?.passage !== choice.passage ||
+  if (!['choose', 'none', 'unavailable', 'waiting'].includes(choice?.state) || node.from?.passage !== choice.passage ||
       node.from?.index !== choice.index || !readerChoiceTokenHolds(choice)) return;
   const sentence = teacherSentence(node);
   const box = sheet.querySelector('#reader-choice');
@@ -14211,6 +14211,11 @@ async function writeListMembership(node, label, listName, on) {
   const same = sameItem(node);
   const neutral = on && bundledReaderListWord(node);
   const firstSave = on && !S.taken.some(same);
+  if (firstSave && neutral && node.readerPending) {
+    const epoch = recordEpoch;
+    node = await settleReaderSave(node);
+    if (!recordWritable(epoch) || !allowed()) return 'not-writable';
+  }
   if (firstSave && !neutral) {
     const kept = await keepWord(node, label);
     if (!allowed()) return 'held';
@@ -14832,6 +14837,7 @@ function ensureSenseSidecar(retry = true) {
         return null;
       }
       D.senseSidecar = rows;
+      if (S.taken?.some(item => item.readerPending)) warmReaderCards();
       if (D.waitingReaderSenses) void restoreReaderSense(S.stack.at(-1), refreshWordSheet);
       return rows;
     });
@@ -15837,7 +15843,8 @@ function reviewVoiceTarget(item, back = null) {
     return { text: plan.origin.text, word: plan.origin.text };
   }
   if (item.t === 'kanji') return ((one) => one ? { text: one, word: item.label } : null)(reviewKanjiReadings(item).one);
-  return { text: back?.reading || item.label, word: item.label, entrySeq: item.entrySeq || null };
+  const entrySeq = item.entrySeq || (item.readerPending && readerSaveEntry(item)?.seq);
+  return { text: back?.reading || item.label, word: item.label, entrySeq: entrySeq || null };
 }
 
 /** The word or phrase the review card on screen hides in its sentence, for the voice alone: the front's speaker leaves it
@@ -26138,14 +26145,16 @@ function buildCorridorCatalog(adapter = null, intentJournal = null) {
     const taskKey = `word:${row.id}`;
     if (seen.has(taskKey)) continue;
     seen.add(taskKey);
-    const rec = lookup(row.id, row.entrySeq, row.cueReading);
+    const seq = row.readerPending ? readerSaveEntry(row)?.seq : row.entrySeq;
+    if (row.readerPending && !seq) continue;
+    const rec = lookup(row.id, seq, row.cueReading);
     entries.push({
       taskKey,
       contractId: 'vocabulary.read.v1',
       term: row.id,
       form: row.id,
       reading: row.cueReading || rec?.r || '',
-      entrySeq: row.entrySeq || rec?.seq || null,
+      entrySeq: seq || rec?.seq || null,
       ja: '',
       en: rec?.m?.[0] || '',
     });
@@ -26331,8 +26340,10 @@ function resolveTargetTaskKeyDetailedFor(adapter, intentJournal, surface, readin
   }
 
   for (const row of (S.taken || []).filter((r) => r.t === 'word' && r.id === normSurface)) {
-    const rowRec = lookup(row.id, row.entrySeq, row.cueReading);
-    const rowSeq = row.entrySeq ?? rowRec?.seq ?? null;
+    const seq = row.readerPending ? readerSaveEntry(row)?.seq : row.entrySeq;
+    if (row.readerPending && !seq) continue;
+    const rowRec = lookup(row.id, seq, row.cueReading);
+    const rowSeq = seq ?? rowRec?.seq ?? null;
     if (normSeq && rowSeq && String(rowSeq) !== normSeq) continue;
     const rowReading = normalizeMatchReading(row.cueReading || rowRec?.r || '');
     if (normReading && rowReading && rowReading !== normReading) continue;
@@ -29028,13 +29039,8 @@ const NODE_KIND = {
  * source file, never duplicated into the envelope). */
 
 /* ------------------------------------------------ D23 · the saved word answer
- * A learner's word card answers from its own record: the taken row's entrySeq
- * and cueReading, bound to the deepWords snapshot saved at capture. It never
- * answers from the mutable deep-dictionary cache, so the card reads the same
- * cold, warm, offline and after a restore. An explicit entry never falls through
- * to another entry or to the core. lookup() stays the dictionary's own answer
- * for browsing, the reader and the lessons; savedAnswerFor() serves learner
- * items only (the review card, its audio, both grade guards and the list note). */
+ * Explicit entries use their saved snapshots. Only a marked, still unnumbered
+ * reader save consults its original sentence. Resolution never writes the record. */
 const nonBlankMeanings = (meanings) =>
   Array.isArray(meanings) ? meanings.filter((meaning) => typeof meaning === 'string' && meaning.trim().length > 0) : [];
 
@@ -29055,28 +29061,9 @@ function wordSelection(snap) {
     : null;
 }
 
-/** The saved answer of a learner's word item: a taken row, or a list member, which
- * inherits the taken row of its spelling. Pure; it reads record.taken,
- * record.deepWords, D.dict and D.words, and nothing else. The first rule that
- * matches wins:
- *   1 the row names an entry and there is no snapshot      → unavailable · snapshot-missing
- *   2 the row names an entry the snapshot does not name    → mismatch · seq-conflict
- *     (snapshot seq absent or different)
- *   3 the row names an entry, or the snapshot names one    → a present cueReading unlike the
- *     and there is no row or the spelling is not core        snapshot's → mismatch · reading-conflict;
- *                                                            no non-blank meaning → unavailable ·
- *                                                            answer-empty; else the snapshot
- *   4 a core spelling (its row names no entry)             → the core record
- *   5 a snapshot without seq                               → saved-legacy, else unavailable · answer-empty
- *   6 the legacy word layer's gloss                        → words-layer
- *   7 nothing                                              → unavailable · no-record
- * A missing optional cueReading is not contrary evidence. A present one is compared as
- * it is: a snapshot without a reading does not match it (reading-conflict).
- * Under rule 5 a snapshot that keeps a reading and no meaning (a word no dictionary at
- * hand answers, kept by the reading its door gave: wordCapturePlan) is still no answer
- * to show or grade, but its answer carries that reading: it is how the card reads, for
- * its identity (wordAnswerIdentity) and for a hook's reading check. A row cue that
- * reads otherwise withholds it. */
+/** A numbered row requires a matching snapshot and cue. Pending reader cards
+ * cannot fall through to the core. Other unnumbered rows retain the legacy
+ * order of core, saved text, then word layer. Unavailable answers cannot be graded. */
 function savedAnswerFor(item, record = S) {
   if (item?.t !== 'word' || !nonEmptyString(item.id)) return null;
   const id = item.id;
@@ -29097,11 +29084,17 @@ function savedAnswerFor(item, record = S) {
   };
   if (rowSeq && !snap) return answer('unavailable', 'snapshot-missing', { seq: rowSeq });
   if (rowSeq && snapSeq !== rowSeq) return answer('mismatch', 'seq-conflict', { seq: rowSeq });
-  if (rowSeq || (snapSeq && (!row || !core))) {
+  if (rowSeq || (snapSeq && !row?.readerPending && (!row || !core))) {
     if (nonEmptyString(row?.cueReading) && snap.r !== row.cueReading) {
       return answer('mismatch', 'reading-conflict', { seq: rowSeq || snapSeq });
     }
     return saved(rowSeq || snapSeq);
+  }
+  if (row?.readerPending) {
+    const entry = readerSaveEntry(row);
+    const resolved = entry && explicitWordSnapshot(entry, record);
+    return resolved ? answer('available', null, { seq: resolved.seq, reading: resolved.r, meanings: resolved.m, source: 'sentence' })
+      : answer('unavailable', 'answer-empty');
   }
   if (core) {
     const meanings = nonBlankMeanings(core.m);
@@ -29121,14 +29114,8 @@ function savedAnswerFor(item, record = S) {
   return answer('unavailable', 'no-record');
 }
 
-/** The lexical identity an answer stands for. A core answer carries no entry
- * number, so it is the core record, never equated with an entry by its reading or
- * gloss: a matching cue does not recover missing provenance. Saved text without an
- * entry number is its exact reading and first meaning. An answer that is not
- * available has no identity to match, with one exception: saved text that keeps a
- * reading and no meaning (savedAnswerFor, rule 5) is that reading with no gloss, so a
- * word kept by the reading its door gave is a card that door stands for, and no door
- * that reads otherwise (wordNodeIdentity). */
+/** Core is distinct from every numbered entry. A reading saved alone is
+ * text with a null gloss, never a guess at the entry. */
 function wordAnswerIdentity(answer) {
   if (answer?.status === 'unavailable' && answer.reason === 'answer-empty' && !answer.seq && nonEmptyString(answer.reading)) {
     return { kind: 'text', reading: answer.reading, gloss: null };
@@ -29145,6 +29132,7 @@ function wordAnswerIdentity(answer) {
  * itself. Text matches by exact reading and first meaning. Unknown never matches. */
 function sameWordIdentity(a, b) {
   if (!a || !b || a.kind !== b.kind || a.kind === 'unknown') return false;
+  if (a.kind === 'sentence') return a.passage === b.passage && a.index === b.index;
   if (a.kind === 'core') return true;
   if (a.kind === 'seq') return a.seq === b.seq && (a.reading == null || b.reading == null || a.reading === b.reading);
   return a.reading === b.reading && a.gloss === b.gloss;
@@ -29184,6 +29172,7 @@ function wordCardIdentity(record, id) {
       : snap?.seq === row.entrySeq && nonEmptyString(snap.r) ? snap.r : null;
     return { kind: 'seq', seq: row.entrySeq, reading: known };
   }
+  if (row?.readerPending) return wordNodeIdentity(row, record);
   if (!row && nonEmptyString(snap?.seq)) return { kind: 'seq', seq: snap.seq, reading: nonEmptyString(snap.r) ? snap.r : null };
   if (D.dict?.[id]) return { kind: 'core' };
   return wordAnswerIdentity(savedAnswerFor({ t: 'word', id }, record));
@@ -29199,6 +29188,11 @@ function wordCardIdentity(record, id) {
  * read べつ); readings are compared with their script set aside (kanaReadingKey). */
 function wordNodeIdentity(node, record = S) {
   if (node?.t !== 'word') return null;
+  if (node.readerPending && !node.seq) {
+    const entry = readerSaveEntry(node);
+    if (!entry) return { kind: 'sentence', passage: node.from?.passage, index: node.from?.index };
+    node = entry;
+  }
   if (node.seq != null && node.seq !== '') {
     // the entry's own kana form when the door's reading names it only across scripts: one word, one card
     return { kind: 'seq', seq: String(node.seq), reading: nonEmptyString(node.reading) ? entryCueReading(node) : null };
@@ -29344,7 +29338,9 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
   let identity;
   let snapshot = null;
   let complete = false;
-  if (node.seq != null && node.seq !== '') {
+  if (node.readerPending && !node.seq) {
+    identity = wordNodeIdentity(node, latest);
+  } else if (node.seq != null && node.seq !== '') {
     snapshot = explicitWordSnapshot(node, latest);
     if (!snapshot) throw Object.assign(new Error('word-answer-unavailable'), { code: 'word-answer-unavailable' });
     identity = { kind: 'seq', seq: snapshot.seq, reading: snapshot.r };
@@ -29469,6 +29465,7 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
         deepWords: plan.deepWords };
     }
     if (replace && !plan.replaceRow) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+    if (node.readerPending && !plan.entrySeq) item.readerPending = node.readerPending;
     if (plan.entrySeq) item.entrySeq = plan.entrySeq;
     if (plan.cueReading) item.cueReading = plan.cueReading;
     if (plan.replaceRow) {
@@ -29496,6 +29493,7 @@ async function commitCapture(node, label, now = Date.now(), options = {}) {
   const epoch = recordEpoch;
   if (!recordWritable(epoch)) return false;
   try {
+    if (node.readerPending) node = await settleReaderSave(node);
     let context = null;
     if (node.sourceContext) {
       context = await contextFromTeacherNode(node);
@@ -42394,7 +42392,7 @@ function composePage(node, path, wordOwner = null) {
         }
       }
       const state = capNode.t === 'word' ? wordCaptureState(capNode) : null;
-      if (node.readerChoice) holdReaderCapture(capture);
+      if (node.readerChoice && !node.readerPending) holdReaderCapture(capture);
       else if (state === 'conflict' || state === 'unavailable') {
         capture.disabled = true;
         capture.classList.add('word-capture-held');

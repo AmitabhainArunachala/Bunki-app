@@ -351,6 +351,11 @@ function placeSaveMenu(pop, invoker, place = null) {
 }
 
 function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
+  if (token.readerPending && from) {
+    const node = { t: 'word', id: token.b, from, ctxScope: 'sent', readerPending: token.readerPending };
+    const state = wordCaptureState(node);
+    return { g: null, held: false, node, state, identityHeld: state === 'conflict' || state === 'unavailable' };
+  }
   // a caller that already chose the entry (the shared lookup door) hands it over as is
   // N2 · a te-form auxiliary's card leads with its senses for the te-form, however its entry is looked up (teFormRecord)
   const g = record !== undefined ? record : reader ? readerQuickRecord(token)
