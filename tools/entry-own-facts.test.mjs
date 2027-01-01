@@ -262,6 +262,8 @@ describe('a word opened by its entry', () => {
       'SENSE_GAVE_UP',
       'wireTokenGestures',
       'keepWord',
+      'saveWord',
+      'undoAddedCapture',
       'removeKept',
       'restoreKept',
       'refreshSavedCounts',
@@ -297,13 +299,9 @@ describe('a word opened by its entry', () => {
       'writtenGlosses',
       'WRITTEN_GLOSS_INDEX',
     ]),
-    ...[
-      'readerSaveToken',
-      'readerSaveEntry',
-      'prepareReaderSave',
-      'settleReaderSave',
-      'warmReaderCards',
-    ].map((name) => corridorDeclarations('modules/library.mjs', [name], [name])),
+    ...['readerSaveToken', 'readerSaveEntry', 'prepareReaderSave', 'warmReaderCards'].map((name) =>
+      corridorDeclarations('modules/library.mjs', [name], [name]),
+    ),
     corridorDeclarations('modules/library.mjs', ['restoreReaderSense']),
     corridorDeclarations('modules/word-entry.mjs', [
       'roomContextSpread',
@@ -322,7 +320,7 @@ describe('a word opened by its entry', () => {
       'reviewAnswerAvailable',
     ]),
     corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense', 'teFormRecord']),
-    '({keepWord, removeKept, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
+    '({keepWord, saveWord, removeKept, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
   ].join('\n');
   const retryReader = (fetchData, extra = {}) => {
     const id = 'bunki-graded-n3-feel-jingu-forest';
@@ -424,6 +422,156 @@ describe('a word opened by its entry', () => {
     }
   });
 
+  it.each(['menu', 'list'])(
+    'a %s press reaches storage before close with the file still outstanding',
+    async (via) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const gate = Promise.withResolvers();
+      let open = true;
+      const app = retryReader(
+        async () => {
+          await gate.promise;
+          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+        },
+        { recordWritable: () => open },
+      );
+      D.senseSidecar = undefined;
+      const load = app.ensureSenseSidecar();
+      try {
+        const { node } = app.menu();
+        const press =
+          via === 'list'
+            ? app.writeListMembership(node, 'いる', 'Forest', true)
+            : app.keepWord(node, 'いる');
+        // No timer or file completion between the press and handing it to the store.
+        const stored = JSON.parse(JSON.stringify(app.S.taken));
+        open = false;
+        gate.resolve();
+        await load;
+        await press;
+        expect(stored).toHaveLength(1);
+        expect(stored[0]).toMatchObject({
+          id: 'いる',
+          ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
+          readerPending: { b: 'いる' },
+        });
+        expect(stored[0].entrySeq).toBeUndefined();
+        if (via === 'list') expect(app.S.lists.Forest).toHaveLength(1);
+        expect(app.writes).toHaveLength(1);
+        expect(app.S.taken).toEqual(stored);
+        expect(app.savedAnswerFor(stored[0], { taken: stored }).seq).toBe('1546640');
+      } finally {
+        gate.resolve();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it.each(['before', 'after'])(
+    'Save says it once and Undo %s the answer leaves no card',
+    async (when) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const messages = [];
+      const gate = Promise.withResolvers();
+      const app = retryReader(
+        async () => {
+          await gate.promise;
+          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+        },
+        {
+          saveNewsQuiet: false,
+          recordReady: () => true,
+          tx: (_, en) => en,
+          saySaveNews: (message, action) => messages.push({ message, action }),
+        },
+      );
+      try {
+        D.senseSidecar = null;
+        const { node } = app.menu();
+        const save = app.saveWord(node, 'いる');
+        expect(app.writes).toHaveLength(1);
+        expect(await save).toBe(true);
+        expect(app.savedAnswerFor(app.S.taken[0]).status).toBe('unavailable');
+        if (when === 'after') {
+          gate.resolve();
+          await app.ensureSenseSidecar();
+          expect(app.savedAnswerFor(app.S.taken[0]).seq).toBe('1546640');
+        }
+        expect(messages.map((row) => row.message)).toEqual(['Saved in Review']);
+        expect(await messages[0].action[1]()).toBe(true);
+        gate.resolve();
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(app.S.taken).toEqual([]);
+        expect(app.S.deepWords).toEqual({});
+        expect(app.writes).toHaveLength(2);
+        expect(messages.map((row) => row.message)).toEqual(['Saved in Review', 'Undone']);
+      } finally {
+        gate.resolve();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it('a long press without a prior tap fetches missing details without delaying Save', async () => {
+    const { D } = places;
+    const all = D.dictionaryDetails;
+    const gate = Promise.withResolvers();
+    const requests = [];
+    const app = retryReader(undefined, {
+      senseChoice: () =>
+        D.dictionaryDetails.has('1546640') ? null : { need: { forms: [], shards: ['09'] } },
+      ensureDictionaryShard: async (shard) => {
+        requests.push(shard);
+        await gate.promise;
+        D.dictionaryDetails = all;
+      },
+    });
+    try {
+      D.dictionaryDetails = new Map(all);
+      D.dictionaryDetails.delete('1546640');
+      const press = app.keepWord(app.menu().node, 'いる');
+      expect(app.writes).toHaveLength(1);
+      expect((await press).status).toBe('created');
+      const card = app.S.taken[0];
+      expect(app.savedAnswerFor(card).status).toBe('unavailable');
+      expect(requests).toEqual(['09']);
+      gate.resolve();
+      await setImmediate();
+      expect(app.savedAnswerFor(card).seq).toBe('1546640');
+      expect(app.writes).toHaveLength(1);
+    } finally {
+      gate.resolve();
+      D.dictionaryDetails = all;
+    }
+  });
+
+  it('a menu opened while waiting saves the confirmed number if it arrived before the press', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    const app = retryReader(async () => ({
+      ok: true,
+      json: async () => ({ schemaVersion: 1, articles }),
+    }));
+    try {
+      D.senseSidecar = null;
+      const { node } = app.menu();
+      expect(node.readerPending).toBeDefined();
+      await setImmediate();
+      expect(D.senseSidecar).toBe(articles);
+      const press = app.keepWord(node, 'いる');
+      expect(app.S.taken[0]?.entrySeq).toBe('1546640');
+      expect((await press).status).toBe('created');
+      expect(app.S.taken[0].readerPending).toBeUndefined();
+      expect(app.S.deepWords['いる'].seq).toBe('1546640');
+      expect(app.writes).toHaveLength(1);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
   it('menu Save follows the pressed sentence even after leaving for another いる', async () => {
     const { D, net } = places;
     const articles = D.senseSidecar;
@@ -442,6 +590,7 @@ describe('a word opened by its entry', () => {
       facts.node.contextSentence = '注意がいる。';
       const pressed = app.keepWord(facts.node, 'いる');
       const again = app.keepWord(facts.node, 'いる');
+      expect(app.writes).toHaveLength(1);
       app.S.passageId = 'wikinews:1403';
       app.S.stack = [places.opens(app.S.passageId, 350)];
       gate.resolve();
@@ -452,11 +601,13 @@ describe('a word opened by its entry', () => {
       expect(app.S.taken).toMatchObject([
         {
           id: 'いる',
-          entrySeq: '1546640',
+          readerPending: { b: 'いる' },
           contextSentence: '注意がいる。',
           ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
         },
       ]);
+      expect(app.S.taken[0].entrySeq).toBeUndefined();
+      expect(app.savedAnswerFor(app.S.taken[0]).seq).toBe('1546640');
       expect(app.savedAnswerFor(app.S.taken[0]).meanings[0]).toBe('to be needed');
       expect(places.opens(app.S.passageId, 350).seq).toBe('1577980');
       expect(app.open().seq).toBe('1546640');
@@ -467,27 +618,18 @@ describe('a word opened by its entry', () => {
     }
   });
 
-  it.each(['503', 'timeout'])(
+  it.each(['503', 'delayed response'])(
     'a page Save after %s keeps the sentence and resolves without a second write',
     async (failure) => {
       const { D, net } = places;
       const articles = D.senseSidecar;
       const gate = Promise.withResolvers();
       let offline = true;
-      let deadline;
-      const app = retryReader(
-        async () => {
-          if (failure === 'timeout') await gate.promise;
-          if (offline) return { ok: false, status: 503 };
-          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
-        },
-        {
-          setTimeout: (done, ms) => {
-            deadline = ms;
-            return setTimeout(done, 1);
-          },
-        },
-      );
+      const app = retryReader(async () => {
+        if (failure === 'delayed response') await gate.promise;
+        if (offline) return { ok: false, status: 503 };
+        return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+      });
       try {
         D.senseSidecar = undefined;
         net.senses = app.ensureSenseSidecar;
@@ -510,7 +652,8 @@ describe('a word opened by its entry', () => {
         expect(app.wordCaptureState(node)).toBe('take');
         node.contextSentence = '注意がいる。';
         const save = app.keepWord(node, 'いる');
-        if (failure === 'timeout') {
+        expect(app.writes).toHaveLength(1);
+        if (failure === 'delayed response') {
           app.S.stack = [];
           app.S.view = 'tray';
         }
@@ -535,10 +678,6 @@ describe('a word opened by its entry', () => {
           expect(app.reviewVoiceTarget(card)).toBeNull();
         } finally {
           D.wordCaption = originalCaption;
-        }
-        if (failure === 'timeout') {
-          expect(deadline).toBeGreaterThanOrEqual(1500);
-          expect(deadline).toBeLessThanOrEqual(2000);
         }
         const before = JSON.stringify(app.S.taken);
         offline = false;
@@ -653,6 +792,8 @@ describe('a word opened by its entry', () => {
       }
       expect(calls).toBe(3);
       expect(app.menu().node.seq).toBeUndefined();
+      await setImmediate();
+      expect(calls).toBe(4);
       D.senseSidecar = articles;
       expect(app.savedAnswerFor(row).seq).toBe('1577980');
       expect((await app.keepWord(app.menu().node, 'いる')).status).toBe('held');

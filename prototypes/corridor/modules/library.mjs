@@ -5,7 +5,7 @@ import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
-import { markStripMore, roomContextSpread } from './word-entry.mjs';
+import { markStripMore } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
 /** One article of the older news, the same card wherever it stands. */
@@ -946,20 +946,6 @@ async function prepareReaderSave(token) {
   await ensureSense(token, readingTokenEntry(token));
 }
 
-/** A Save belongs to the press, not the mounted page. If the answer is too
- * late, the same single write keeps its place and Review resolves it on read. */
-async function settleReaderSave(node) {
-  const token = readerSaveToken(node);
-  if (!token) return node;
-  let timer;
-  try {
-    await Promise.race([prepareReaderSave(token), new Promise(done => { timer = setTimeout(done, 1800); })]);
-  } catch { /* keep the place */ }
-  finally { clearTimeout(timer); }
-  const named = readerSaveEntry(node);
-  return named ? { ...named, from: node.from, ctxScope: node.ctxScope, ...roomContextSpread(node) } : node;
-}
-
 /** A later visit may start in Review before the article has been prefetched. */
 function warmReaderCards() {
   for (const row of S.taken || []) {
@@ -1233,4 +1219,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerSaveEntry, settleReaderSave, warmReaderCards, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };

@@ -354,20 +354,22 @@ describe.skipIf(!BROWSERS).each([
           });
           expect(await page.locator('#sheet .word-lead').count()).toBe(0);
           expect(await page.locator('#sheet-take').isEnabled()).toBe(true);
-          // The bare word now fits on screen. Give the waiting box enough
-          // height to exercise a nonzero scroll offset during recovery.
-          await page.locator('#reader-choice').evaluate((el) => {
-            el.style.minHeight = '200vh';
+          expect(await page.locator('#sheet #reader-choice').count()).toBe(1);
+          // A redraw can replace the waiting box before the entry arrives.
+          // Keep the scroll range on the sheet through every intermediate paint.
+          await page.addStyleTag({
+            content: '#sheet::after { content: ""; display: block; min-height: 200vh; }',
           });
           const sheet = await page.locator('#sheet').elementHandle();
           const before = await sheet.evaluate((el) => {
             el.scrollTop = 80;
             return el.scrollTop;
           });
-          expect(before).toBeGreaterThan(0);
+          expect(before).toBe(80);
           release();
           await says(page).toEqual(NEEDED.says);
           expect(await sheet.evaluate((el) => el === document.getElementById('sheet'))).toBe(true);
+          expect(await page.locator('#sheet #reader-choice').count()).toBe(0);
           expect(await sheet.evaluate((el) => el.scrollTop)).toBe(before);
           expect(calls).toBeGreaterThan(2);
         },
