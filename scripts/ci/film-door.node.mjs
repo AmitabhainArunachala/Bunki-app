@@ -13,6 +13,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import * as teacher from '../../prototypes/corridor/teacher-context.mjs';
 import { readAuthoredCorridor } from '../../prototypes/corridor/tools/authored-corridor-source.mjs';
+import {
+  createFilmEntry,
+  createListeningForms,
+} from '../../prototypes/corridor/modules/listening-source.mjs';
 import { sceneOf } from '../../prototypes/corridor/modules/rooms/films/film-keep.mjs';
 import * as lineTools from '../../prototypes/corridor/modules/rooms/films/film-lines.mjs';
 import * as playerTools from '../../prototypes/corridor/modules/rooms/films/film-player.mjs';
@@ -394,15 +398,57 @@ test('a link is found in any form, alone or in the middle of a text, and nothing
     assert.equal(found(text), null, String(text));
 });
 
-test('the app in one file fetches nothing of the films at its start, the other has them ready', async () => {
+test('both the app and the one-file copy wait for Films before fetching any film tools', async () => {
   for (const oneFile of [true, false]) {
     let fetched = 0;
     const tools = async () => ((fetched += 1), { ...lineTools, ...playerTools });
     const { door } = house({ oneFile, parts: { tools } });
     await quiet();
-    assert.equal(fetched, oneFile ? 0 : 1);
+    assert.equal(fetched, 0);
     await door.ready();
     assert.equal(fetched, 1, 'and asked for, they come');
+  }
+});
+
+test('drawing either button and opening unrelated sources do not ask for the room', async () => {
+  for (const oneFile of [true, false]) {
+    const at = house({ oneFile });
+    let requests = 0;
+    const entry = createFilmEntry(at.app, async () => {
+      requests += 1;
+      return { createFilmDoor: () => at.door };
+    });
+    entry.door('learn');
+    entry.door('read');
+    assert.equal(entry.view(at.root, { encounterUrl: 'https://example.com/' }), false);
+    const unrelated = 'https://example.org/youtube';
+    assert.equal(entry.view(at.root, { encounterUrl: unrelated }), false);
+    assert.deepEqual(entry.source({ sourceKind: 'personal-reading', url: unrelated }), []);
+    assert.deepEqual(entry.source({ sourceKind: 'bundled-passage' }), []);
+    await quiet();
+    assert.equal(requests, 0);
+    entry.shelf(at.root);
+    await Promise.all([entry.ready(), entry.ready()]);
+    assert.equal(requests, 1);
+  }
+});
+
+test('a saved sentence gets its film only while that card and learner are still here', async () => {
+  for (const change of ['none', 'card', 'learner']) {
+    const at = house();
+    const shown = [];
+    const slot = { isConnected: true, replaceWith: (...nodes) => shown.push(...nodes) };
+    at.doc.createTextNode = () => slot;
+    const entry = createFilmEntry(at.app, async () => ({
+      createFilmDoor: () => at.door,
+      filmSource: (context) => [context],
+    }));
+    const context = { sourceKind: 'personal-reading', url: `https://youtu.be/${CAT}` };
+    assert.deepEqual(entry.source(context), [slot]);
+    if (change === 'card') slot.isConnected = false;
+    if (change === 'learner') at.state.epoch++;
+    await entry.ready();
+    assert.deepEqual(shown, change === 'none' ? [context] : []);
   }
 });
 
@@ -1734,17 +1780,24 @@ function realApp({ inbox = null, english = false } = {}) {
     keepScroll: nothing,
     learningSourceVisit: null,
     sourceLineView: null,
-    createFilmDoor: (host, parts) =>
-      films.createFilmDoor(
+    createFilmEntry: (host) =>
+      createFilmEntry(
         Object.create(host, {
           document: { value: doc },
           window: { value: stage.page },
           clock: { value: stage.clock },
           later: { value: stage.later },
         }),
-        { room: async () => create, helper: () => ({ want: nothing, close: nothing }), ...parts },
+        async () => ({
+          ...films,
+          createFilmDoor: (app) =>
+            films.createFilmDoor(app, {
+              room: async () => create,
+              helper: () => ({ want: nothing, close: nothing }),
+            }),
+        }),
       ),
-    createListeningForms: films.createListeningForms,
+    createListeningForms,
     render() {
       root.replaceChildren();
       const main = el('main');
@@ -1775,6 +1828,20 @@ async function saveWord(at, box, text) {
   assert.equal(await at.real.commitCapture(save.node, save.label, START), true);
   return at.S.taken.at(-1);
 }
+
+test(
+  'a saved film or its transcript opens directly before a visit to Films',
+  { skip },
+  async () => {
+    const film = storedFilm();
+    for (const id of [film.sourceId, film.captures[0]]) {
+      const at = realApp({ inbox: film.inbox });
+      assert.equal(at.real.openSourceReading(id), true);
+      await until(() => at.rooms[0]?.said('open').length, 'the saved film');
+      assert.equal(at.rooms.length, 1);
+    }
+  },
+);
 
 test(
   'a word saved from a film carries the whole sentence, and its card opens the film at that second',

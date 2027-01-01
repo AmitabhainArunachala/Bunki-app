@@ -31,7 +31,7 @@ import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer, placeBeside } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
-import { createFilmDoor, createListeningForms } from './modules/rooms/films/index.mjs';
+import { createFilmEntry, createListeningForms, handIn, sentenceCard } from './modules/listening-source.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, sentenceAround, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
@@ -9045,7 +9045,10 @@ function appendTranscriptTime(main, saved, selection, id) {
 /** What rooms/films/index.mjs gets of the app. */
 const filmHost = {
   S, tx, bi, el, render, back, recordReady, recordWritable, commitStorePatch, declineWrite, keepDoorReturn, openSourceReading,
-  resumeLearningSource, ensureSourceInboxModule, ensureTeacherContextModule, appendJapaneseLookup, listeningField, transcriptRangeLabel,
+  resumeLearningSource, ensureSourceInboxModule, ensureTeacherContextModule,
+  get appendJapaneseLookup() { return appendJapaneseLookup; },
+  // The forms take both callbacks at startup, before the modules that supply them may be ready.
+  listeningField: (...args) => listeningField(...args), transcriptRangeLabel: cue => transcriptRangeLabel(cue),
   appendListeningLink, appendTranscriptTime, protectSourcePaste, keepSourceEditPlace, replaceSourceDraft, sourceEditPoint, openSubmittedReading,
   wordPref, setWordPref, newId: () => crypto.randomUUID(),
   quiet: () => { stopReadAloud(); voiceLayer?.stop(); retireCardSpeech(); stopRecAudio(); },
@@ -9053,12 +9056,14 @@ const filmHost = {
   get sources() { return sourceInboxModule; }, get recordEpoch() { return recordEpoch; }, get lastView() { return lastRenderedView; },
   get recordInstallation() { return recordInstallation; }, get recordApp() { return recordApp; }, get learningSourceVisit() { return learningSourceVisit; },
 };
-const filmDoor = createFilmDoor(filmHost), listeningForms = createListeningForms(filmHost);
+const listeningForms = createListeningForms(filmHost);
+const filmDoor = createFilmEntry(filmHost, () => import('./modules/rooms/films/index.mjs'));
+function filmSource(context) { return filmDoor.source(context); }
 function renderSourceReading(main) {
-  if (filmDoor.view(main)) return;
+  const saved = availableSourceCapture(S.sourceCaptureId);
+  if (filmDoor.view(main, saved)) return;
   const back = el('button', 'chip', learningSourceVisit ? learningSourceBackLabel() : tx(`← ${ROOM_NAMES.rooms['source-inbox'][0]}へ`, `← ${ROOM_NAMES.rooms['source-inbox'][1]}`)); back.type = 'button'; back.id = 'source-reader-back';
   back.addEventListener('click', () => { void leaveSourceReading(); }); main.append(back);
-  const saved = availableSourceCapture(S.sourceCaptureId);
   if (!saved) { main.append(el('p', 'intro', tx('この出典を開けなかった。一覧に戻る。', 'This source could not open. Return to the inbox.'))); return; }
   if (!sourceInboxModule.selectSourceCapture(S.sourceInbox, saved.id)) {
     const detail = el('section'); detail.id = 'source-reference-detail'; detail.dataset.captureId = saved.id;
@@ -30086,8 +30091,19 @@ async function openSentenceResponseQuestion(state, entryId, responseId) {
     }
   }
 }
-import { filmSource, handIn, sentenceCard } from './modules/rooms/films/film-keep.mjs';
-handIn({ S, D, tx, el, wordPref, lookup, dictionaryRowsForForm, ensureDictionaryRowsForForm, kanjiReadingsInWord, displayPairs, rubyNode, aboveLearnerLevel, jaGroupSegments, phoneticAnnotationRanges, japaneseLookupRecord, ensureJapaneseLookupRows, wordDepth, learnerModel, learnerLevel,
+handIn({ S, D, tx, el, wordPref, rubyNode, jaGroupSegments, // Read cyclic imports only when a film needs them.
+  get lookup() { return lookup; },
+  get dictionaryRowsForForm() { return dictionaryRowsForForm; },
+  get ensureDictionaryRowsForForm() { return ensureDictionaryRowsForForm; },
+  get kanjiReadingsInWord() { return kanjiReadingsInWord; },
+  get displayPairs() { return displayPairs; },
+  get aboveLearnerLevel() { return aboveLearnerLevel; },
+  get phoneticAnnotationRanges() { return phoneticAnnotationRanges; },
+  get japaneseLookupRecord() { return japaneseLookupRecord; },
+  get ensureJapaneseLookupRows() { return ensureJapaneseLookupRows; },
+  get wordDepth() { return wordDepth; },
+  get learnerModel() { return learnerModel; },
+  get learnerLevel() { return learnerLevel; },
   assertLearningSource, currentSentenceListeningCue, get practice() { return sentencePracticeModule; }, get contexts() { return teacherContextModule; },
   get sources() { return sourceInboxModule; }, quiet() { stopReadAloud(); voiceLayer?.stop(); retireCardSpeech(); stopRecAudio(); stopSentenceListening(); } });
 async function commitSentenceChoice(state, context, start, end, modes) {
@@ -42444,8 +42460,8 @@ function mountPageEffects(sheet, node) {
  * whose own render reads the stack (the galaxy's hero chrome, the levels' return door), the writing room, and rooms
  * that run a live session keep render(); the page is the same element either way (buildPage). */
 const LAYER_ROOMS = new Set(['reader', 'shelf', 'archive', 'search', 'tray', 'saved', 'list', 'browse', 'srs-stats',
-  'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'films', 'source-inbox', 'source-reader', 'airead', 'me',
-  'settings', 'kagami', 'deckplay', 'guided']);
+  'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'source-inbox', 'source-reader', 'airead', 'me',
+  'settings', 'kagami', 'deckplay', 'guided', 'films']);
 function layerPathFor(view = S.view) {
   return !!S.ready && !personalHost && !S.strokes && LAYER_ROOMS.has(view) && !!document.querySelector('#app > main');
 }

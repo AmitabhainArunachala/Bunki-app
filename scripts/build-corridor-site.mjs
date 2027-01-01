@@ -175,6 +175,7 @@ try {
     'modules/library.mjs',
     'modules/teacher.mjs',
     'modules/line-readings.mjs',
+    'modules/listening-source.mjs',
     'modules/romaji-kana.mjs',
     'modules/rooms/films/film-helper.mjs',
     'modules/rooms/films/index.mjs',

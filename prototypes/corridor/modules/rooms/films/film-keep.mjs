@@ -2,11 +2,8 @@
  * once by corridor.js (filmApp) and, for an open film, by the room's door (host); it borrows nothing and judges nobody: the study
  * engine alone moves a date. */
 
-/** S, D, the app's own dictionary and depth, and the modules the record is written with. */
-export let filmApp = null;
-export function handIn(given) {
-  filmApp = given;
-}
+import { filmApp, sentenceCard } from '../../listening-source.mjs';
+export { filmApp, handIn, sentenceCard } from '../../listening-source.mjs';
 
 // ------------------------------------------------------------------ what the learner set for a film
 
@@ -38,117 +35,6 @@ export function filmsWith(films, changed) {
     else delete of[id];
   }
   return { version: 1, of };
-}
-
-// ------------------------------------------------------------------ one sentence card
-
-/** So many sentences the store holds (MAX_ENTRIES in sentence-practice.mjs). From here on it is asked itself. */
-const FULL = 2000;
-
-const phraseOf = ({ origin }) => origin.text.slice(origin.start, origin.end);
-
-/** What of the store has a say in a new card: the first sentence that asks for the same words (its promise is carried on) and
- * the same card, if it is there. The others are checked where the whole record is, in the write itself. */
-function storeFor(root, words, id = null) {
-  if (!root || root.entries.length >= FULL) return root ?? null;
-  const first = root.entries.find(({ plan }) => phraseOf(plan) === words);
-  const same = root.entries.find(({ plan }) => plan.id === id);
-  return {
-    version: root.version,
-    entries: [...new Set([first, same])].filter(Boolean),
-    responses: [],
-    grades: [],
-  };
-}
-
-/** The record with this one source in its inbox: a record with two hundred films takes half a second to read, and the other
- * sources have no say in this sentence. A source read from a file leans on more than itself: there the inbox stays whole. */
-function withItsSource(record, { sourceKind, sourceId }) {
-  const inbox = record.sourceInbox;
-  const entry =
-    sourceKind === 'personal-reading' && inbox?.entries.find(({ id }) => id === sourceId);
-  return !entry || inbox.files?.some(({ captureId }) => captureId === sourceId)
-    ? record
-    : { ...record, sourceInbox: { version: 1, entries: [entry] } };
-}
-
-/**
- * One sentence as a card, for the record as it stands in the write (`latest`): no screen, no redraw. The page of a sentence
- * and 今の in a film both write with it. Throws in the record's own words when the source or the store refuses.
- * → { id, patch: { sentencePractice, teacherContexts, taken? } }
- */
-export function sentenceCard(
-  latest,
-  { context, start, end, modes, at, id, readingCue = null, listeningCue },
-) {
-  const { D, practice } = filmApp;
-  filmApp.assertLearningSource(withItsSource(latest, context), context);
-  const passage =
-    context.sourceKind === 'bundled-passage' &&
-    D.passages.find((one) => one.id === context.sourceId);
-  const { tokenSpan } = passage
-    ? practice.prepareBundledSentencePractice(
-        context,
-        passage.tokens.map((token) => token.s),
-      )
-    : { tokenSpan: null };
-  if (
-    listeningCue &&
-    JSON.stringify(filmApp.currentSentenceListeningCue(context)) !== JSON.stringify(listeningCue)
-  )
-    throw new Error('listening-cue-changed');
-  const root = latest.sentencePractice;
-  const current = storeFor(root, context.quote.slice(start, end));
-  let candidate;
-  if (readingCue) {
-    const prepared = practice.prepareBundledKanjiReading(context, passage, readingCue.focusKanji);
-    if (
-      JSON.stringify(prepared.readingCue) !== JSON.stringify(readingCue) ||
-      modes.join() !== 'kanji-reading'
-    )
-      throw new Error('reading-cue-changed');
-    candidate = practice.createKanjiReadingPractice({ ...prepared, at, id, current });
-  } else
-    candidate = practice.createSentencePractice({
-      context,
-      start,
-      end,
-      tokenSpan,
-      modes,
-      at,
-      id,
-      current,
-      listeningCue,
-    });
-  const near = storeFor(root, phraseOf(candidate.plan), candidate.plan.id);
-  const accepted = practice.acceptSentencePractice(near, candidate);
-  const saved = accepted.entries.find(({ plan }) => plan.id === candidate.plan.id);
-  const entries = [...(root?.entries ?? [])];
-  const place = entries.findIndex(({ plan }) => plan.id === saved.plan.id);
-  entries.splice(place < 0 ? entries.length : place, place < 0 ? 0 : 1, saved);
-  const patch = {
-    sentencePractice: { ...(root ?? accepted), entries },
-    teacherContexts: {
-      ...filmApp.contexts.selectTeacherContext(latest.teacherContexts, context),
-      activeRef: latest.teacherContexts?.activeRef || null,
-    },
-  };
-  const asks = modes.some((mode) => ['cloze', 'kanji-reading'].includes(mode));
-  if (asks && !latest.taken.some((row) => row.t === 'sentence' && row.id === saved.plan.id))
-    patch.taken = [
-      ...latest.taken,
-      {
-        t: 'sentence',
-        id: saved.plan.id,
-        label: context.quote,
-        kind: readingCue ? '文中の語の読み' : '文の穴埋め',
-        kindEn: readingCue ? 'word reading in context' : 'sentence cloze',
-        ts: Date.parse(at),
-        started: Date.parse(at),
-        sourceContextRef: context.id,
-      },
-    ];
-  return { id: saved.plan.id, patch };
 }
 
 // ------------------------------------------------------------------ 今の

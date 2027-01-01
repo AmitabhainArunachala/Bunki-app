@@ -695,7 +695,7 @@ test('corridor.js hands in all that the two modules ask for, and no longer write
   for (const { key, shorthand } of given)
     assert.ok(!shorthand || declared.has(key.name), `${key.name} is no name of corridor.js`);
   const names = new Set(given.map(({ key }) => key.name));
-  for (const file of ['film-keep.mjs', 'film-known.mjs']) {
+  for (const file of ['film-keep.mjs', 'film-known.mjs', '../../listening-source.mjs']) {
     const text = readFileSync(join(CORRIDOR, 'modules/rooms/films', file), 'utf8').replace(
       /\/\*[^]*?\*\//gu,
       '',

@@ -7,6 +7,7 @@ import { before, test } from 'node:test';
 import { setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
+import { readAuthoredCorridor } from '../../prototypes/corridor/tools/authored-corridor-source.mjs';
 import { handIn, lineReadings } from '../../prototypes/corridor/modules/line-readings.mjs';
 import { handIn as handToRoom } from '../../prototypes/corridor/modules/rooms/films/film-keep.mjs';
 import {
@@ -635,9 +636,14 @@ test('a sentence drawn anew begins without the dots of the last time', async () 
   assert.deepEqual(dotted(page), [], 'by now he may know it');
 });
 
-test('corridor.js hands in all of it, and nothing fetches the cutter before a film is opened', () => {
+test('the app supplies the film helpers and loads readings only when needed', () => {
   const given = /^handIn\(\{[^]*?^ {2}get sources\(\)/mu.exec(authored('corridor.js'))[0];
-  for (const name of ['S', ...ASKED]) assert.match(given, new RegExp(`\\b${name},`, 'u'));
+  for (const name of ['S', ...ASKED]) {
+    const expected = ['S', 'D', 'rubyNode'].includes(name)
+      ? `\\b${name},`
+      : `\\bget ${name}\\(\\) \\{ return ${name}; \\}`;
+    assert.match(given, new RegExp(expected, 'u'));
+  }
   const files = new Map(
     readdirSync(join(CORRIDOR, 'modules'), { recursive: true })
       .filter((path) => path.endsWith('.mjs'))
@@ -658,5 +664,21 @@ test('corridor.js hands in all of it, and nothing fetches the cutter before a fi
     authored('modules/rooms/films/index.mjs'),
     /await import\('\.\/film-readings\.mjs'\)/u,
   );
-  assert.doesNotMatch(authored('sw.js'), /(?:line-|films\/film-)readings\.mjs'/u, 'nor at install');
+  const eager = readAuthoredCorridor(CORRIDOR).files.map(({ path }) => path);
+  assert.ok(eager.includes('modules/listening-source.mjs'));
+  assert.deepEqual(
+    eager.filter(
+      (path) => path.startsWith('modules/rooms/films/') || path === 'modules/line-readings.mjs',
+    ),
+    [],
+  );
+});
+
+test('the offline shell keeps each film file and the shared readings once', () => {
+  const room = 'modules/rooms/films';
+  const paths = readdirSync(join(CORRIDOR, room)).map((file) => `${room}/${file}`);
+  const shell = /const SHELL = \[([^]*?)\];/u.exec(authored('sw.js'))[1];
+  const cached = [...shell.matchAll(/^\s*'([^']+)',/gmu)].map((match) => match[1]);
+  for (const path of ['modules/listening-source.mjs', 'modules/line-readings.mjs', ...paths])
+    assert.equal(cached.filter((item) => item === path).length, 1, path);
 });
