@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { setImmediate as turn } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { pageLightHost } from '../../prototypes/corridor/modules/room-host.mjs';
+import { createPageLightRoom } from '../../prototypes/corridor/modules/rooms/page-light/index.mjs';
 const moduleAt = (path) => import(pathToFileURL(resolve('prototypes/corridor/modules', path)));
 const { installVoiceLayer } = await moduleAt('voice-layer.mjs');
 const read = (path) => readFileSync(path, 'utf8');
@@ -214,14 +216,23 @@ test('a selection says nothing until its button is pressed, and then only itself
   assert.deepEqual(f.texts(), [A]);
 });
 
-test('Page Light Next retires the voice of a selection even without an explicit Listen clip', () => {
-  const section = area(source, 'function renderPageLight(', '  const close = () => {');
-  const body = section.slice(section.lastIndexOf('  const stop = () => {'));
+test('Page Light Next retires the voice of a selection even without an explicit Listen clip', async () => {
   let stops = 0,
-    excerpts = 0;
-  const stop = runInNewContext(body + '\nstop', {
-    actionSerial: 0,
-    ownsAudio: false,
+    excerpts = 0,
+    stop;
+  const ctx = {
+    S: { view: 'page-light', navigationReturns: [{ pageLight: { intent: 'compare' } }] },
+    D: { passages: [] },
+    recordReady: () => true,
+    el: () => ({
+      isConnected: true,
+      dataset: {},
+      addEventListener() {},
+      append() {},
+      replaceChildren() {},
+    }),
+    tx: (_, en) => en,
+    bi: () => true,
     voiceLayer: {
       stop() {
         stops++;
@@ -230,7 +241,15 @@ test('Page Light Next retires the voice of a selection even without an explicit 
     cancelExcerptPlayback() {
       excerpts++;
     },
-  });
+  };
+  const room = createPageLightRoom(pageLightHost(() => ctx));
+  room.renderPageLight(ctx.el(), async () => ({
+    prepareReadingLight: async () => [],
+    mountPageLight(_host, options) {
+      stop = options.stop;
+    },
+  }));
+  await turn();
   stop();
   assert.equal(stops, 1);
   assert.equal(excerpts, 0);
