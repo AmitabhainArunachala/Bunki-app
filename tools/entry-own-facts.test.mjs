@@ -599,7 +599,11 @@ describe('the table of forms', () => {
 /** The app's own doors around a printed form: the quick look, the way a touch climbs, a page opening and Back, and what a
  * look-up counts. Only the screen itself stands in: a small DOM, and a page that is a headword and its table. */
 const DOORS = [
-  corridorDeclarations('modules/dictionary.mjs', ['openPrintedForm'], ['openPrintedForm']),
+  corridorDeclarations(
+    'modules/dictionary.mjs',
+    ['openPrintedForm', 'dictionaryAnsweredForm'],
+    ['openPrintedForm'],
+  ),
   corridorDeclarations('modules/word-entry.mjs', [
     'openSlip',
     'slipAllowed',
@@ -650,6 +654,7 @@ const DOORS = [
     'plainRecord',
     'copyRecordWith',
     'setOwnRecordValue',
+    'KANA_VOWEL_ROWS',
     'kanaReadingKey',
     'entryKanaIndex',
     'noteEncounter',
@@ -946,6 +951,93 @@ describe('a form in the table can be touched', () => {
     }
   });
 
+  /** The page of a saved word whose own copy answers, as it does before the full dictionary is at hand. */
+  const savedPage = (id, r, p, m, options) => {
+    const page = { t: 'word', id };
+    const at = openPage(page, options);
+    at.context.D.dictionaryIndex = null;
+    at.S.deepWords = { [id]: { r, p, m: [m] } };
+    at.sheet().remove();
+    at.mount(at.compose(page), page);
+    return at;
+  };
+
+  it('て and た are いって and いった for every word read ゆく, however it is written, and 言う read ゆう keeps ゆって', () => {
+    const iku = 'godan verb · v5k-s · intransitive verb';
+    for (const [id, reading, p, m, forms] of [
+      ['往く', 'ゆく', iku, 'to go', { 往って: 'いって', 往った: 'いった', 往かない: 'ゆかない' }],
+      [
+        '付いていく',
+        'ついてゆく',
+        iku,
+        'to accompany',
+        {
+          付いていって: 'ついていって',
+          付いていった: 'ついていった',
+          付いていきます: 'ついてゆきます',
+        },
+      ],
+      ['言う', 'ゆう', 'godan verb', 'to say', { 言って: 'ゆって', 言った: 'ゆった' }],
+    ]) {
+      const said = {};
+      const wanted = {};
+      for (const [form, sound] of Object.entries(forms)) {
+        const at = dict[id]
+          ? openPage({ t: 'word', id, seq: seqOf(id, reading), reading })
+          : savedPage(id, reading, p, m);
+        at.press(at.form(form));
+        said[form] = at.says();
+        wanted[form] = [form, sound, m];
+      }
+      expect(said).toEqual(wanted);
+    }
+  });
+
+  it('a form that the word’s reading cannot be given says no reading, and everything else as ever', () => {
+    const open = (id, reading) => (options) =>
+      openPage({ t: 'word', id, seq: seqOf(id, reading), reading }, options);
+    const saved = (id, reading, m) => (options) =>
+      savedPage(id, reading, 'i-adjective', m, options);
+    for (const [id, drawled, plain] of [
+      ['高い', open('高い', 'たっけー'), open('高い', 'たかい')],
+      ['早い', open('早い', 'はえー'), open('早い', 'はやい')],
+      ['遅い', open('遅い', 'おっせえ'), open('遅い', 'おそい')],
+      [
+        '詰らない',
+        saved('詰らない', 'つまらねー', 'dull'),
+        saved('詰らない', 'つまらない', 'dull'),
+      ],
+      [
+        '下らない',
+        saved('下らない', 'くっだらねー', 'trivial'),
+        saved('下らない', 'くだらない', 'trivial'),
+      ],
+      // a saved word that was kept without a reading
+      ['下らない', saved('下らない', '', 'trivial'), saved('下らない', 'くだらない', 'trivial')],
+    ])
+      for (const [ja, en, end] of [
+        ['く形', 'adverbial', 'く'],
+        ['て形', 'te-form', 'くて'],
+        ['た形', 'past', 'かった'],
+        ['ない形', 'negative', 'くない'],
+        ['ば形', 'conditional', 'ければ'],
+      ])
+        for (const furigana of [0, 1, 2]) {
+          const form = `${id.slice(0, -1)}${end}`;
+          const as = plain({ furigana });
+          as.press(as.form(form));
+          const [, reading, meaning] = as.says();
+          expect(reading).toMatch(new RegExp(`^[ぁ-ん]+${end}$`, 'u'));
+          const at = drawled({ furigana });
+          at.press(at.form(form));
+          // the form and its meaning: no third line that is empty or says what nobody says
+          const said = at.slip().querySelector('.mini-head-text').children;
+          expect(said.map((line) => line.textContent)).toEqual([form, meaning]);
+          expect(at.text('.mini-note')).toBe(`${id} · ${ja} · ${en}`);
+          expect(at.slip().textContent).not.toMatch(/undefined|null/u);
+        }
+  });
+
   it('いる "to be" and いる "to be needed" never say each other’s meaning, a form left over from the page before says nothing', () => {
     for (const [page, other, meaning, forms] of [
       [BE, NEED, 'to be (of animate objects)', ['いて', 'いれば', 'いられる']],
@@ -1084,42 +1176,46 @@ describe('a form in the table can be touched', () => {
     expect(at.seen.writes).toEqual([['saveMemory'], ['met'], ['saveMemory']]);
   });
 
-  it('every form of every word in the short list is said with the ending it is printed with', () => {
-    const said = [];
-    const at = openPage(
-      { ...REGISTER },
-      {
-        openSlip: nothing,
-        doors: `${DOORS}\nopenSlip = (node, options) => heard(node, options);`,
-        heard: (node, { look }) => said.push([node, look]),
-      },
-    );
-    const hira = at.context.kataToHira;
-    const wrong = [];
-    let count = 0;
-    for (const [word, rows] of byForm)
-      for (const row of rows) {
-        const page = { t: 'word', id: word, seq: String(row[0]) };
-        // where the page was left is the page's own: the slip stands for the word alone
-        at.S.stack = [{ ...page, sheetScroll: 1312, returnFocus: { id: 'sheet-back' } }];
-        const sheet = at.compose(page);
-        for (const button of at.forms(sheet)) {
-          count += 1;
-          const form = button.textContent;
-          button.click();
-          const [node, look] = said.pop() || [];
-          const kana = /[ぁ-ヺー]*$/u.exec(form)[0];
-          const right =
-            Object.keys(node || {}).join() === 't,id,reading,seq' &&
-            node.seq === page.seq &&
-            look.label === form &&
-            hira(look.reading).endsWith(hira(kana)) &&
-            (kana === form || look.reading.startsWith(node.reading[0])) &&
-            (kana === form ? look.reading === form : /^[ぁ-ヺー]+$/u.test(look.reading));
-          if (!right) wrong.push(`${form}: ${look?.reading}`);
+  // in six parts, so that no part needs a quiet machine: together they are every word, and each has thousands of forms
+  it.each([1, 2, 3, 4, 5, 6])(
+    'every form of every word in the short list is said with the ending it is printed with, part %i of 6',
+    (part) => {
+      const said = [];
+      const at = openPage(
+        { ...REGISTER },
+        {
+          openSlip: nothing,
+          doors: `${DOORS}\nopenSlip = (node, options) => heard(node, options);`,
+          heard: (node, { look }) => said.push([node, look]),
+        },
+      );
+      const hira = at.context.kataToHira;
+      const wrong = [];
+      let count = 0;
+      for (const [word, rows] of [...byForm].filter((_, place) => place % 6 === part - 1))
+        for (const row of rows) {
+          const page = { t: 'word', id: word, seq: String(row[0]) };
+          // where the page was left is the page's own: the slip stands for the word alone
+          at.S.stack = [{ ...page, sheetScroll: 1312, returnFocus: { id: 'sheet-back' } }];
+          const sheet = at.compose(page);
+          for (const button of at.forms(sheet)) {
+            count += 1;
+            const form = button.textContent;
+            button.click();
+            const [node, look] = said.pop() || [];
+            const kana = /[ぁ-ヺー]*$/u.exec(form)[0];
+            const right =
+              Object.keys(node || {}).join() === 't,id,reading,seq' &&
+              node.seq === page.seq &&
+              look.label === form &&
+              hira(look.reading).endsWith(hira(kana)) &&
+              (kana === form || look.reading.startsWith(node.reading[0])) &&
+              (kana === form ? look.reading === form : /^[ぁ-ヺー]+$/u.test(look.reading));
+            if (!right) wrong.push(`${form}: ${look?.reading}`);
+          }
         }
-      }
-    expect(count).toBeGreaterThan(20_000);
-    expect(wrong).toEqual([]);
-  });
+      expect(count).toBeGreaterThan(7_000);
+      expect(wrong).toEqual([]);
+    },
+  );
 });

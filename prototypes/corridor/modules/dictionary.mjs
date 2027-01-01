@@ -3286,13 +3286,14 @@ function openPrintedForm(anchor, [ja, en, form], word, pos, focus) {
   const read = (chosen && page.reading) || own.r || '';
   const gloss = (page.sense && wordSenseLead(page, head, read, dictionaryDetailsFor(page))) ||
     learnerGlosses(head, own, D.dict, page).find(nonEmptyString);
-  // the word's reading with the ending this form prints: 問うて とうて, 行って いって, also where 行く is read ゆく. A word
-  // printed in kana reads as it is printed (ばてて, whose entry says バテる)
-  const noun = form.startsWith(word);
-  const ending = form.slice(noun ? word.length : word.length - 1);
-  const stem = noun ? read : read.slice(0, -1);
-  const reading = kataToHira(read) === kataToHira(word) ? form
-    : (word.endsWith('行く') && ending.startsWith('っ') ? stem.replace(/ゆ$/u, 'い') : stem) + ending;
+  // the word's reading with the ending this form prints: 問うて とうて. て and た of a word read ゆく are いって, いった (行く, 往く).
+  // A word printed in kana reads as it is printed (ばてて, whose entry says バテる). A reading without the kana the form is
+  // built on (高い read たっけー) cannot be given the ending: '' says no reading, where leaving it out would say the word's
+  const kana = kataToHira(read);
+  const last = form.startsWith(word) ? '' : word.slice(-1);
+  const ending = form.slice(word.length - last.length);
+  const stem = ending.startsWith('っ') && kana.endsWith('ゆく') ? `${read.slice(0, -2)}い` : read.slice(0, read.length - last.length);
+  const reading = kana === kataToHira(word) ? form : read && kana.endsWith(kataToHira(last)) ? stem + ending : '';
   openSlip({ t: 'word', id: word, reading: read, ...(page.seq ? { seq: page.seq } : {}) }, {
     anchor, focus, entry: false, readingVisible: () => true,
     look: { label: form, surface: form, reading, ...(gloss ? { gloss, glossLang: 'en' } : {}) },
@@ -3317,7 +3318,8 @@ function renderConjugation(sheet, word, pos) {
     label.append(document.createTextNode(ja));
     if (bi()) label.append(el('span', 'conj-en', en));
     row.append(label);
-    const button = el('button', `conj-form${nth ? ` conj-form-${nth + 1}` : ''}`, form);
+    const button = el('button', 'conj-form', form);
+    if (nth) button.classList.add(`conj-form-${nth + 1}`);
     button.type = 'button';
     button.setAttribute('aria-haspopup', 'dialog');
     button.addEventListener('click', (event) => openPrintedForm(button, [ja, en, form], word, pos, event.detail === 0));
