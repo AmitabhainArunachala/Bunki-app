@@ -206,20 +206,24 @@ export function layAside(shelf: Shelf, pages: Page[], kept?: Book): Page[] {
  * Opens the book. What can't be read is laid aside under a key of its own and never written over.
  * `copy` is the second copy kept outside the browser. Both are joined page by page, the marks and the
  * lines of a page's own from either, and a page that loses words by it is laid aside. Those that
- * found no room are added to `owed`.
+ * found no room are added to `owed`. After a restore, keep the browser book as it stands. The
+ * other copy contributes only its safety marks and any drafts that need to be laid aside.
  */
 export function take(
   shelf: Shelf,
   copy: Book | null,
   now: number,
   owed: Page[] = [],
-  before?: Before,
+  before?: Before | 'restored',
 ): Book {
   const raw = shelf.get(KEY);
-  const here = parse(raw, before?.screen.count ?? 0);
+  const here = parse(raw, before === 'restored' ? 0 : (before?.screen.count ?? 0));
   if (copy && !before) copy = checked(copy, here?.count ?? 0);
   if (raw !== null && here === null) shelf.set(`${KEY}.unread.${now}`, raw);
-  const book = here && copy ? join(here, copy, before) : (here ?? copy ?? emptyBook());
+  const book =
+    here && copy && before !== 'restored'
+      ? join(here, copy, before)
+      : (here ?? copy ?? emptyBook());
   const both = [here, copy].filter((b) => b !== null);
   const pages = both.flatMap((b) => b.pages);
   const held = marksIn(shelf.get(MARKS));

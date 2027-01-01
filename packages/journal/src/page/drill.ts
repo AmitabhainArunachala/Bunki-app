@@ -229,6 +229,10 @@ export function drillCard(): HTMLElement | null {
   input.maxLength = 160;
   input.value = g.tried.at(-1) ?? (d.as === 'mend' ? d.line : '');
   input.readOnly = g.judging;
+  desk.line = () =>
+    input.value && !(d.as === 'mend' && input.value === d.line)
+      ? { ja: input.value, target: g.s.key }
+      : null;
   const [before = '', behind = ''] = d.line.split(HOLE);
   const form = el('form', {
     on: {

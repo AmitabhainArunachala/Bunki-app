@@ -804,6 +804,343 @@ describe('the page itself, as it asks and as it speaks', () => {
   const LONG = '今日は友だちと海へ行きました。';
   const SHORT = '海は青かった。';
 
+  const restored = put(book, { ...o.page, text: '晴れました。船を見ました。' });
+  const restoredRaw = JSON.stringify(restored);
+  const restoredText = restored.pages.at(-1)!.text;
+
+  it(
+    'keeps a lesson line that has not yet been handed in apart from the restore',
+    async () => {
+      const from = lent(lent(emptyBook(), TEXTS[0]!, 2, 'p0'), TEXTS[1]!, 0, 'now');
+      const one = await start(() => reply(false), { from });
+      for (const name of ['Three minutes now', 'Next', 'ので寝た']) await one.press(name);
+      const field = one.sheet
+        .all()
+        .find((e) => e.className === 'lesson-own')!
+        .querySelector('input')!;
+      field.value = 'ので早く帰った。';
+      field.on['input']!({});
+      one.s.set(KEY, restoredRaw);
+      one.fire('storage', { key: KEY });
+      expect(one.field().value).toBe(restoredText);
+      expect(one.s.get(KEY)).toBe(restoredRaw);
+      const lines = Object.entries(one.s.all).flatMap(([k, v]) =>
+        k === KEY ? [] : (parse(v)?.pages.flatMap((p) => p.ownLines?.map((l) => l.ja) ?? []) ?? []),
+      );
+      expect(lines).toContain(field.value);
+    },
+    SLOW,
+  );
+
+  it(
+    'shows a counted restore when returning before the storage event',
+    async () => {
+      const one = await start(() => reply(false));
+      const raw = JSON.stringify(counted(book, restored));
+      one.s.set(KEY, raw);
+      one.fire('visibilitychange');
+      expect([one.field().value, one.s.get(KEY)]).toEqual([restoredText, raw]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps the first letters on a blank page separate from the restored words',
+    async () => {
+      const one = await start(() => reply(false), { from: put(book, { ...o.page, text: '' }) });
+      one.s.set(KEY, restoredRaw);
+      one.type(SHORT);
+      expect([one.field().value, one.s.get(KEY), asideIn(one.s.all)]).toEqual([
+        restoredText,
+        restoredRaw,
+        [SHORT],
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'does not write over a restore if a read fails as the page closes',
+    async () => {
+      const one = await start(() => reply(false));
+      const { s } = one;
+      const { get } = s;
+      s.set(KEY, restoredRaw);
+      s.get = fails;
+      one.fire('pagehide');
+      s.get = get;
+      expect(s.get(KEY)).toBe(restoredRaw);
+    },
+    SLOW,
+  );
+
+  it(
+    'does not finish or grade the restored page with a press from the old editor',
+    async () => {
+      const one = await start(() => reply(false));
+      const old = one.sheet
+        .all()
+        .find((e) => e.tag === 'button' && e.textContent.includes('That’s it for today'))!;
+      one.s.set(KEY, restoredRaw);
+      await one.press('That’s it for today');
+      expect([one.field()?.value, one.s.get(KEY)]).toEqual([restoredText, restoredRaw]);
+      old.on['click']!({ preventDefault: () => undefined });
+      expect([one.field()?.value, one.s.get(KEY)]).toEqual([restoredText, restoredRaw]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps the old edit separate when the restore adds another day before notification',
+    async () => {
+      const one = await start(() => reply(false));
+      const raw = JSON.stringify({
+        ...book,
+        pages: [...book.pages, { ...o.page, id: 'later', text: LONG }],
+      });
+      one.s.set(KEY, raw);
+      one.type(SHORT);
+      expect([one.field().value, one.s.get(KEY), asideIn(one.s.all)]).toEqual([LONG, raw, [SHORT]]);
+    },
+    SLOW,
+  );
+
+  it(
+    'leaves a led restore untouched while the helper is still opening',
+    async () => {
+      const raw = JSON.stringify({ ...restored, led: true });
+      const s = shelf({ [KEY]: JSON.stringify(book) });
+      const { get } = s;
+      let reads = 0;
+      s.get = (key) => {
+        if (key === KEY && ++reads === 2) s.set(KEY, raw);
+        return get(key);
+      };
+      const one = await start(() => reply(false), { s });
+      one.fire('pagehide');
+      expect([one.field().value, s.get(KEY), one.asked]).toEqual([restoredText, raw, []]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a counted restore when typing in an empty editor before notification',
+    async () => {
+      const one = await start(() => reply(false), { from: put(book, { ...o.page, text: '' }) });
+      const raw = JSON.stringify(counted(book, restored));
+      one.s.set(KEY, raw);
+      one.type(SHORT);
+      expect([one.field().value, one.s.get(KEY), asideIn(one.s.all)]).toEqual([
+        restoredText,
+        raw,
+        [SHORT],
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a mark from the old file when a restore continues that page during opening',
+    async () => {
+      const s = shelf({ [KEY]: JSON.stringify(book) });
+      const { get } = s;
+      let reads = 0;
+      s.get = (key) => {
+        if (key === KEY && ++reads === 2) s.set(KEY, restoredRaw);
+        return get(key);
+      };
+      const file: File = { raw: JSON.stringify(mark(book, new Set(['now']))), helper: 'there' };
+      const one = await start(() => reply(false), { s, file });
+      await one.press('Look together');
+      expect(one.asked).toEqual([]);
+      expect(take(s, null, 1).pages.at(-1)?.care).toBe(true);
+    },
+    SLOW,
+  );
+
+  it(
+    'prefers a restore during opening over an older file with a higher count',
+    async () => {
+      const old = { ...book, count: 15, changed: { now: 15 } };
+      const s = shelf({ [KEY]: JSON.stringify(old) });
+      const { get } = s;
+      let reads = 0;
+      s.get = (key) => {
+        if (key === KEY && ++reads === 2) s.set(KEY, restoredRaw);
+        return get(key);
+      };
+      const file: File = { raw: JSON.stringify(old), helper: 'there' };
+      const one = await start(() => reply(false), { s, file });
+      expect(one.field().value).toBe(restoredText);
+      one.fire('pagehide');
+      expect(s.get(KEY)).toBe(restoredRaw);
+    },
+    SLOW,
+  );
+
+  it(
+    'saves the unfinished composition when closing before the storage event',
+    async () => {
+      const one = await start(() => reply(false));
+      one.field().value = LONG;
+      one.s.set(KEY, restoredRaw);
+      one.fire('pagehide');
+      expect([one.s.get(KEY), asideIn(one.s.all)]).toEqual([restoredRaw, [LONG]]);
+    },
+    SLOW,
+  );
+
+  it(
+    'lays aside an edit in the old editor before the storage event',
+    async () => {
+      const one = await start(() => reply(false));
+      one.s.set(KEY, restoredRaw);
+      one.type(SHORT);
+      one.fire('pagehide');
+      expect([one.field().value, one.s.get(KEY), asideIn(one.s.all)]).toEqual([
+        restoredText,
+        restoredRaw,
+        [SHORT],
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'stops a pending retry before the storage event',
+    async () => {
+      const one = await start(() => reply(false));
+      const { s } = one;
+      const { set } = s;
+      s.set = fails;
+      one.type(SHORT);
+      s.set = set;
+      s.set(KEY, restoredRaw);
+      await one.mark('no page');
+      expect([one.field().value, s.get(KEY), asideIn(s.all)]).toEqual([
+        restoredText,
+        restoredRaw,
+        [SHORT],
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a partly typed correction apart after a restore',
+    async () => {
+      const looked = receive({ ...o.page, text: TEXT }, TEXT, pass(TEXT, ANSWER)!.reply)!;
+      const one = await start(() => reply(false), { from: put(book, looked) });
+      const input = one.sheet.querySelector('input')!;
+      input.value = '面白かった';
+      one.s.set(KEY, restoredRaw);
+      one.fire('storage', { key: KEY });
+      const draft = parse(one.s.get(`${KEY}.unread.1`))?.pages[0];
+      expect(draft?.looks[0]?.tries).toContain(input.value);
+      expect([one.field().value, one.asked, one.s.get(KEY)]).toEqual([
+        restoredText,
+        [],
+        restoredRaw,
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'shows a restored book in both open windows and retires the old editors',
+    async () => {
+      const file: File = { raw: null, helper: 'there' };
+      const one = await start(() => reply(false), { file });
+      one.type(SHORT);
+      const other = await start(() => reply(false), { file, s: one.s });
+      one.s.set(KEY, restoredRaw);
+      for (const w of [one, other]) {
+        w.show();
+        const stale = w.field();
+        w.fire('storage', { key: KEY, newValue: restoredRaw });
+        expect(w.field().value).toBe(restoredText);
+        stale.on['input']!({});
+        await w.pause();
+        w.fire('pagehide');
+        expect([w.field().value, w.s.get(KEY), file.raw]).toEqual([
+          restoredText,
+          restoredRaw,
+          null,
+        ]);
+      }
+      expect(asideIn(one.s.all)).toContain(SHORT);
+      other.type(restoredText + '夜。');
+      one.show();
+      one.fire('storage', { key: KEY, newValue: restoredRaw });
+      one.fire('pagehide');
+      expect([one.field().value, lastIn(one.s.get(KEY))]).toEqual(
+        Array(2).fill(restoredText + '夜。'),
+      );
+    },
+    SLOW,
+  );
+
+  it.each(['storage', 'visibilitychange', 'pagehide'])(
+    'lays aside a failed save instead of retrying over a restore on %s',
+    async (event) => {
+      const file: File = { raw: null, helper: 'there' };
+      const one = await start(() => reply(false), { file });
+      const { s } = one;
+      const { set } = s;
+      s.set = fails;
+      one.type(LONG);
+      s.set = set;
+      s.set(KEY, restoredRaw);
+      one.fire(event, { key: KEY, newValue: restoredRaw });
+      await one.pause();
+      one.fire('pagehide');
+      expect([s.get(KEY), asideIn(s.all), file.raw]).toEqual([restoredRaw, [LONG], null]);
+      expect(one.field().value).toBe(restoredText);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps uncommitted letters out of the restored book even when space returns later',
+    async () => {
+      const one = await start(() => reply(false));
+      const { s } = one;
+      const { set } = s;
+      one.field().value = LONG;
+      s.set(KEY, restoredRaw);
+      s.set = fails;
+      one.fire('storage', { key: KEY });
+      expect([one.field().value, s.get(KEY)]).toEqual([LONG, restoredRaw]);
+      s.set = set;
+      one.fire('visibilitychange');
+      expect([one.field().value, s.get(KEY), asideIn(s.all)]).toEqual([
+        restoredText,
+        restoredRaw,
+        [LONG],
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'ignores an interrupted restore and unrelated storage events',
+    async () => {
+      const one = await start(() => reply(false));
+      const { s } = one;
+      const { set } = s;
+      const was = s.get(KEY);
+      const field = one.field();
+      s.set = fails;
+      expect(() => s.set(KEY, restoredRaw)).toThrow();
+      s.set = set;
+      for (const key of ['other', KEY]) one.fire('storage', { key, newValue: restoredRaw });
+      expect(one.field()).toBe(field);
+      one.fire('pagehide');
+      expect(s.get(KEY)).toBe(was);
+    },
+    SLOW,
+  );
+
   it(
     'ignores an impossible count on opening and never reloads twice in one visit',
     async () => {

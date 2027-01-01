@@ -7,6 +7,12 @@ type Made<K extends keyof HTMLElementTagNameMap> = Partial<
   attr?: Record<string, string>;
 };
 
+/** A button or form may still have a queued event when a different book takes its place. */
+let current = () => true;
+export function beforeAction(check: () => boolean): void {
+  current = check;
+}
+
 /** Text goes in as text. There is no way here to put markup into the page. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -17,7 +23,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const { on, set, attr, ...plain } = made;
   Object.assign(e, plain, set);
   for (const [k, v] of Object.entries(attr ?? {})) e.setAttribute(k, v);
-  for (const [k, f] of Object.entries(on ?? {})) e.addEventListener(k, f as EventListener);
+  const check = current;
+  for (const [k, f] of Object.entries(on ?? {})) {
+    const handle = f as EventListener;
+    if (k === 'click' || k === 'submit')
+      e.addEventListener(k, (event) => {
+        if (check !== current || !check()) return event.preventDefault();
+        handle(event);
+      });
+    else e.addEventListener(k, handle);
+  }
   e.append(...children.filter((c) => c !== null));
   return e;
 }

@@ -4,15 +4,17 @@ import { aheadFor, aheadOf, closed, ending, here } from '../fade';
 import { named } from '../points';
 import * as r from '../record';
 import * as s from '../session';
-import { KEY, parse, take } from '../store';
+import { KEY, parse } from '../store';
 import type { Encounter, Look, Page, Reply, Told } from '../types';
 import { pass, passClose, passVerdict } from '../wall';
 import {
   clock,
+  continued,
   desk,
   draw,
   isKept,
   isLed,
+  justRestored,
   keep,
   keepPage,
   leave,
@@ -20,17 +22,19 @@ import {
   moveOn,
   newer,
   now,
+  opening,
   pageOf,
   painted,
+  receiveBook,
   saved,
   shelf,
   tell,
   trial,
 } from './desk';
-import { both, el } from './dom';
+import { beforeAction, both, el } from './dom';
 import { begin, drillCard, offer } from './drill';
 import { beginLead, hang, leaveTree, typedOn } from './choose';
-import { adviceCard, besideBlock, isDone, ownLinesBlock } from './coach';
+import { adviceCard, besideBlock, isDone, leaveLesson, ownLinesBlock } from './coach';
 import { ways } from './lead';
 import { fetchCopy, helper } from './line';
 import { dayInWords, placeInEnglish, ROAD } from './stations';
@@ -38,6 +42,9 @@ import { dayInWords, placeInEnglish, ROAD } from './stations';
 const sat = Date.now();
 /** the mended words are covered, so that the sentence comes out of the learner's own head */
 let hiding = false;
+/** Replies and editor events belong to the book that was on screen when they started. */
+let edition = 0;
+let draftPage: () => Page | null = () => null;
 
 const picture = document.querySelector<HTMLElement>('#picture')!;
 const sheet = document.querySelector<HTMLElement>('#sheet')!;
@@ -231,6 +238,7 @@ function habitForm(): HTMLElement {
 }
 
 function drawWriting(): (Node | null)[] {
+  const opened = edition;
   const { page, busy } = desk;
   const area = el('textarea', {
     id: 'page',
@@ -274,13 +282,16 @@ function drawWriting(): (Node | null)[] {
   };
   // every letter is kept as it's typed, also in the middle of a word that isn't converted yet
   area.addEventListener('input', (e) => {
+    if (opened !== edition) return;
     desk.silent = false;
     keepPage({ ...desk.page, text: area.value });
+    if (opened !== edition) return;
     ready();
     grow();
     if (led) typedOn(e instanceof InputEvent && e.isComposing);
   });
   area.readOnly = busy === 'look';
+  draftPage = () => (area.value === desk.page.text ? null : { ...desk.page, text: area.value });
   ready();
   requestAnimationFrame(grow);
   const tree = led ? hang(area, ready) : null;
@@ -336,6 +347,7 @@ async function readBy({ id, text }: Page): Promise<Reply | null> {
 }
 
 async function lookTogether(): Promise<void> {
+  const opened = edition;
   const sent = desk.page;
   // a marked page goes nowhere, and says at once what it would say after a reading
   if (sent.care) return takeBack(sent.id);
@@ -343,6 +355,7 @@ async function lookTogether(): Promise<void> {
   desk.silent = false;
   draw();
   const reply = await readBy(sent);
+  if (opened !== edition) return;
   desk.busy = null;
   const next = reply && s.receive(desk.page, sent.text, reply);
   if (next) {
@@ -502,11 +515,13 @@ const drawRead = (id: string): void =>
 
 /** A finished page that nobody has read yet, sent by a press alone. True if the next one may follow. */
 async function lookBack(p: Page): Promise<boolean> {
+  const opened = edition;
   const { id } = p;
   late = id;
   told = null;
   drawRead(id);
   const reply = await readBy(p);
+  if (opened !== edition) return false;
   late = null;
   const page = pageOf(id);
   const next = reply && page ? s.receiveLate(page, p.text, reply) : null;
@@ -561,6 +576,7 @@ const drawLate = place((p) =>
 );
 
 async function lookAhead(): Promise<void> {
+  const opened = edition;
   const { page } = desk;
   const sent = page.ahead ? null : tell(ending(desk.book, page));
   if (!sent) return;
@@ -568,6 +584,7 @@ async function lookAhead(): Promise<void> {
   drawMorrow(page);
   drawCoach(page);
   const raw = await sent.raw;
+  if (opened !== edition) return;
   const open = desk.page.id === page.id;
   if (open) desk.coming = false;
   const got = raw === null ? null : passClose(raw, sent.ask);
@@ -651,6 +668,7 @@ function slipOfPaper(l: Look): HTMLElement {
     set: { value: l.quote, maxLength: 160 },
     attr: { 'aria-label': 'Your own version', autocomplete: 'off', spellcheck: 'false' },
   });
+  draftPage = () => (input.value === l.quote ? null : s.attempt(desk.page, l.at, input.value));
   return el(
     'form',
     {
@@ -764,6 +782,7 @@ function sayItAgain(l: Look): HTMLElement {
     set: { maxLength: 300 },
     attr: { 'aria-label': 'The whole line once more', autocomplete: 'off', spellcheck: 'false' },
   });
+  draftPage = () => (area.value ? s.sayAgain(desk.page, l.at, area.value) : null);
   const [before = '', behind = ''] = s.sentenceAt(desk.page, l.at, r.HOLE).split(r.HOLE);
   return el(
     'form',
@@ -830,8 +849,9 @@ async function again(l: Look, line: string): Promise<void> {
   if (hit) metIn(l, { as: 'again', help: 'none', right: true });
   draw();
   if (hit) return;
+  const opened = edition;
   const also = await second(s.sentenceAt(desk.page, l.at, null), full, line.trim());
-  if (id !== desk.page.id) return;
+  if (opened !== edition || id !== desk.page.id) return;
   metIn(l, { as: 'again', help: 'none', right: also?.fits ?? null });
   if (also) keepPage(s.sayAgain(desk.page, l.at, line, also));
   if (desk.reading === null && !hiding) draw();
@@ -851,8 +871,9 @@ async function attempt(l: Look, line: string): Promise<void> {
   draw();
   if (hit) return;
   const id = desk.page.id;
+  const opened = edition;
   const also = await second(l.quote, l.better, tried);
-  if (id !== desk.page.id) return;
+  if (opened !== edition || id !== desk.page.id) return;
   metIn(l, { as: 'mend', help: 'hint', right: also?.fits ?? null });
   if (also) keepPage(s.change(desk.page, l.at, { also }));
   if (desk.reading === null && !hiding) draw();
@@ -1139,7 +1160,9 @@ function settleIn(): void {
   if (desk.page.step === 'writing' && isLed() && desk.lead === null) beginLead();
 }
 
-painted(() => {
+function paint(): void {
+  desk.line = null;
+  draftPage = () => null;
   if (desk.drill && !mayQuote(desk.drill.from)) desk.drill = null;
   const shownPage = desk.reading ?? desk.page;
   const step = desk.reading ? 'done' : desk.page.step;
@@ -1156,7 +1179,8 @@ painted(() => {
     area.focus({ preventScroll: true });
     area.setSelectionRange(cursor, cursor);
   }
-});
+}
+painted(paint, showRestored);
 
 /** Inside the app the page was opened from a room, and that's where it leads back to. */
 function wayBack(): HTMLElement | null {
@@ -1168,6 +1192,39 @@ function wayBack(): HTMLElement | null {
     { className: 'home', set: { href: `${app}?room=${tests ? 'tests' : 'dojo'}#write` } },
     both('← 戻る', tests ? 'Back to Tests' : 'Back to Learn'),
   );
+}
+
+/** Capture live fields even before an input or submit event. No grade is recorded. */
+function unfinished(): Page | null {
+  const draft = draftPage();
+  const line = desk.line?.();
+  if (!line) return draft;
+  const page = draft ?? desk.page;
+  return { ...page, ownLines: [...(page.ownLines ?? []), line] };
+}
+
+/** Stop a whole press before any of its saves can belong to a different page. */
+function watchBook(): void {
+  beforeAction(() => {
+    const there = newer();
+    if (!there || (isKept() && !continued(there))) return true;
+    receiveBook(unfinished());
+    return false;
+  });
+}
+
+function showRestored(): void {
+  watchBook();
+  edition += 1;
+  leaveTree();
+  leaveLesson();
+  desk.reading = desk.drill = desk.busy = late = told = null;
+  desk.coming = desk.silent = hiding = false;
+  const page = s.last(desk.book);
+  if (page) desk.page = page;
+  else Object.assign(desk, s.open(desk.book, clock(), newId()));
+  desk.chosen = desk.page.looks.find((l) => !l.shown)?.at ?? null;
+  draw();
 }
 
 /** The history entry survives a reload. The flag also covers a reload that stalls. */
@@ -1185,7 +1242,13 @@ function reloadOnce(): void {
  */
 function lookAgain(): void {
   if (document.visibilityState !== 'visible') return;
-  if (newer()) return isKept() ? reloadOnce() : keep(desk.book);
+  const there = newer();
+  if (there) {
+    const draft = unfinished();
+    if (!isKept() || draft || continued(there) || (there.count ?? 0) <= (desk.book.count ?? 0))
+      return receiveBook(draft);
+    return reloadOnce();
+  }
   if (helper.here) return;
   void fetchCopy().then(() => {
     if (helper.here && isKept()) reloadOnce();
@@ -1211,7 +1274,7 @@ const alone = (): Promise<(() => void) | false> =>
 
 async function start(): Promise<void> {
   const mine = await alone().catch(() => null);
-  const opened = mine && fetchCopy().then((copy) => take(shelf, copy, Date.now(), desk.owed));
+  const opened = mine && fetchCopy().then(opening);
   const book = opened && (await opened.catch(() => null));
   if (!book) {
     if (mine) mine();
@@ -1235,18 +1298,29 @@ async function start(): Promise<void> {
     return;
   }
   desk.book = book;
-  // a page finished on an earlier day makes room for a new one; today's finished page stays open to be read
-  const before = s.last(desk.book);
-  if (before && before.step === 'done' && before.day === now().day) desk.page = before;
+  if (justRestored()) showRestored();
   else {
-    const o = nextPage();
-    desk.book = o.book;
-    desk.page = o.page;
+    // a page finished on an earlier day makes room for a new one; today's finished page stays open to be read
+    const before = s.last(desk.book);
+    if (before && before.step === 'done' && before.day === now().day) desk.page = before;
+    else {
+      const o = nextPage();
+      desk.book = o.book;
+      desk.page = o.page;
+    }
+    if (desk.page.step === 'looking')
+      desk.chosen = (desk.page.looks.find((l) => !l.shown) ?? desk.page.looks[0])?.at ?? null;
+    watchBook();
+    settleIn();
   }
-  if (desk.page.step === 'looking')
-    desk.chosen = (desk.page.looks.find((l) => !l.shown) ?? desk.page.looks[0])?.at ?? null;
-  settleIn();
-  window.addEventListener('pagehide', leave);
+  window.addEventListener('storage', (event) => {
+    if (event.key === KEY) receiveBook(unfinished());
+  });
+  window.addEventListener('pagehide', () => {
+    const draft = unfinished();
+    if ((!isKept() || draft) && newer()) return receiveBook(draft);
+    leave();
+  });
   document.addEventListener('visibilitychange', lookAgain);
   window.setInterval(() => {
     const m = desk.book.habit?.minutes;

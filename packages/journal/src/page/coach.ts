@@ -133,6 +133,7 @@ function lessonCard(p: Page, adv: Advice, g: Going): HTMLElement {
       set: { maxLength: 160, value: g.typed },
       on: { input: () => (g.typed = input.value) },
     });
+    desk.line = () => (input.value ? { ja: input.value, target: adv.target } : null);
     const { page, seal } = g.lesson.from.at(-1)!;
     card.append(
       el('p', {}, both('ひとつ、自分で終わらせてください。', 'Finish one line alone.')),
@@ -180,6 +181,12 @@ function lessonCard(p: Page, adv: Advice, g: Going): HTMLElement {
     );
   }
   return card;
+}
+
+/** No lesson or fragment from the old book goes on the restored page. */
+export function leaveLesson(): void {
+  going = null;
+  left = null;
 }
 
 /** Under a lesson just done the next advice doesn't stand yet. */
