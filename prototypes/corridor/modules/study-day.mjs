@@ -31,6 +31,12 @@ export function endOfStudyDay(now = new Date()) {
   return new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1, DAY_STARTS_AT_HOUR).getTime() - 1;
 }
 
+/** the [from, to) epoch-ms bounds of `now`'s study day, 04:00 to the next 04:00 by the local clock */
+export function studyDayRange(now = new Date()) {
+  const at = studyClock(now);
+  return [new Date(at.getFullYear(), at.getMonth(), at.getDate(), DAY_STARTS_AT_HOUR).getTime(), endOfStudyDay(now) + 1];
+}
+
 /** ms to add to an instant so that its UTC date is its study day, by the clock in force at `now`. FSRS counts whole UTC
  * dates (ts-fsrs dateDiffInDays); an instant moved by this counts study days instead */
 export const studyDayShift = (now = new Date()) => -now.getTimezoneOffset() * 60_000 - DAY_STARTS_AT_HOUR * HOUR;

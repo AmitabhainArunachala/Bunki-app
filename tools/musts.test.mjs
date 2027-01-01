@@ -427,8 +427,10 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       const { fakeDocument: makeDocument } = await import('./support/fake-dom.mjs');
       const notes = 'modules/grammar-notes.mjs';
       const browse = [
+        corridorDeclarations('modules/save-places.mjs', ['savedCards']),
         corridorDeclarations('corridor.js', [
           'GRAMMAR',
+          'finiteNumber',
           'BROWSE_FILTERS',
           'BROWSE_SORTS',
           'renderBrowse',
@@ -441,7 +443,7 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       ].join('\n');
       const { doc, el } = makeDocument();
       const D = {};
-      const S = { srs: {} };
+      const S = { srs: {}, suspended: {} };
       const render = vm.runInNewContext(browse, {
         D,
         S,
@@ -453,7 +455,8 @@ describe('M11 · every card back carries the whole front in English, furigana, a
         bi: () => english,
         tx: (ja, en) => (english ? en : ja),
         srsKey: (kind, id) => `${kind}:${id}`,
-        srsDueItems: () => [],
+        scheduler: {},
+        todayQueue: () => ({ order: [] }),
         srsRoomBack: () => {},
         trayLine: ({ id }) => el('div', 'card', id),
       });

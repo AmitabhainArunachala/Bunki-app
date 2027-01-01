@@ -5,6 +5,7 @@ import { dayKey, helpByMonth } from './drift.mjs';
 import { GRAMMAR_NOTES } from './grammar-notes.mjs';
 import { articleReadChars } from './library.mjs';
 import { studyDayKey } from './study-day.mjs';
+import { savedCards } from './save-places.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
 function mergeGrammar(harvested) {
@@ -49,7 +50,7 @@ function syncTrayCount() {
   paintKeptCount();
   const tray = document.getElementById('tray');
   if (!tray) return;
-  const saved = S.taken.length;
+  const saved = savedCards(S.taken).length;
   const count = tray.querySelector('.tray-count');
   if (count) count.textContent = String(saved);
   tray.dataset.count = String(saved);
@@ -602,12 +603,13 @@ function meHorizons(decks) {
   const add = (text, held) => {
     for (const c of String(text || '')) if (owns(kk, c)) { met.add(c); if (held) heldK.add(c); }
   };
-  let saved = 0;
+  const saved = new Set();
   let savedHeld = 0;
   for (const item of S.taken || []) {
     const key = srsKey(item.t, item.id);
+    if (saved.has(key)) continue;
+    saved.add(key);
     const held = S.srs[key]?.state === 2 && !S.suspended?.[key];
-    saved += 1;
     if (held) savedHeld += 1;
     if (['word', 'kanji', 'idiom'].includes(item.t)) add(item.t === 'kanji' ? item.id : item.label || item.id, held);
   }
@@ -620,7 +622,7 @@ function meHorizons(decks) {
   }
   rows.push({ id: 'kanken', ja: '漢検の漢字', en: 'Kanken kanji', n: heldK.size, of: Object.keys(kk).length, met: met.size, begun: met.size > 0,
     measure: tx(`想起で保持 · 出会った ${meNum(met.size)} 字`, `held by recall · ${meNum(met.size)} met`) });
-  rows.push({ id: 'saved', ja: '集めた言葉', en: 'Words you saved', n: savedHeld, of: saved, begun: saved > 0,
+  rows.push({ id: 'saved', ja: '集めた言葉', en: 'Words you saved', n: savedHeld, of: saved.size, begun: saved.size > 0,
     measure: tx('想起で保持 · 自分で集めた札', 'held by recall · cards you saved yourself') });
   return rows;
 }
