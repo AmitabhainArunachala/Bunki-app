@@ -1042,8 +1042,16 @@ function homeScreen() {
   const [name, form] = titleParts(deck);
   box.append(topBar(name, ctx.onLeave ? () => ctx.onLeave() : null));
   const cardCount = deck.words.reduce((n, w) => n + w.cards.length, 0);
-  const counts = t(`${fmtN(deck.words.length)}語 · ${fmtN(cardCount)}枚`, `${nounEn(deck.words.length, 'word')} · ${nounEn(cardCount, 'card')}`);
+  const aside = cardCount - q.active;
+  const counts = t(`${fmtN(deck.words.length)}語 · ${fmtN(q.active)}枚`, `${nounEn(deck.words.length, 'word')} · ${nounEn(q.active, 'card')}`)
+    + (aside ? t(`が対象（対象外${fmtN(aside)}枚・全${fmtN(cardCount)}枚）`, ` in study · ${fmtN(aside)} set aside · ${fmtN(cardCount)} total`) : '');
   box.append(el('p', 'kp-sub', form ? `${form[0].toUpperCase()}${form.slice(1)} · ${counts}` : counts));
+  const today = fmtN(q.fresh.length);
+  const waiting = fmtN(q.unseen - q.fresh.length);
+  const later = q.active - q.unseen - q.due.length;
+  const fresh = t(`${fmtN(q.unseen)} 新規（今日${today}枚・残り${waiting}枚）`, `${fmtN(q.unseen)} new (${today} today, ${waiting} waiting)`);
+  const reviews = later ? t(` · ${fmtN(later)} 後日復習`, ` · ${fmtN(later)} ${later === 1 ? 'comes' : 'come'} back later`) : '';
+  box.append(el('p', 'kp-sub kp-new-count', fresh + reviews));
   if (ctx.notice) box.append(el('p', 'kp-sub kp-notice', t(ctx.notice)));
 
   // the deck's state as four small tiles, each number in its own colour: due (amber), new,
