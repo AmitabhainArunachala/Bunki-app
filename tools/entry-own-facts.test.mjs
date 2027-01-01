@@ -270,11 +270,13 @@ describe('a word opened by its entry', () => {
       'canonicalRecordJson',
       'reviewVoiceTarget',
       'keepInFlight',
+      'listRowFor',
       'writeListMembership',
       'bundledReaderListWord',
       'sameItem',
       'setOwnRecordValue',
       'commitCapture',
+      'captureSourceContext',
       'captureStorePatch',
       'wordCapturePlan',
       'wordStudied',
@@ -382,6 +384,67 @@ describe('a word opened by its entry', () => {
     };
     return { ...api, S, token, touch, open, paints, events, menu, writes };
   };
+
+  it('a dictionary card and its new list survive the first write together', async () => {
+    const node = { t: 'word', id: 'いる', seq: '1546640', reading: 'いる' };
+    const app = retryReader(nothing, {
+      saveMemoryWritable: () => true,
+      withListUsed: savePlaces.withListUsed,
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    const [first] = app.writes;
+    expect(first.taken).toHaveLength(1);
+    expect(first.taken[0]).toMatchObject({ entrySeq: node.seq, started: expect.any(Number) });
+    expect(first.lists?.Forest).toEqual([
+      expect.objectContaining({ id: node.id, ts: first.taken[0].ts }),
+    ]);
+    expect(first.saveMemory).toBeDefined();
+    expect(app.writes).toHaveLength(1);
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.S.taken).toHaveLength(1);
+    expect(app.S.lists.Forest).toHaveLength(1);
+  });
+
+  it('a refused list save leaves neither half behind', async () => {
+    const node = { t: 'word', id: 'いる' };
+    const app = retryReader(nothing, {
+      commitStorePatch: async (change) => {
+        const patch = change(app.S);
+        if (patch.lists) return false;
+        Object.assign(app.S, patch);
+        return true;
+      },
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).not.toBe('ok');
+    expect(app.S.taken).toEqual([]);
+    expect(app.S.lists).toBeUndefined();
+    expect(app.S.roomStale).toBeFalsy();
+  });
+
+  it('a list keeps the source of a sentence in the same write', async () => {
+    const context = { id: 'sentence' };
+    const node = { t: 'word', id: 'いる', sourceContext: context };
+    const app = retryReader(nothing, {
+      contextFromTeacherNode: (word) => word.sourceContext,
+      resolveTeacherSource: () => ({}),
+      assertLearningSource: nothing,
+      teacherContextModule: { selectTeacherContext: (_, entry) => ({ entries: [entry] }) },
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.writes).toHaveLength(1);
+    expect(app.S.teacherContexts.entries).toEqual([context]);
+    expect(app.S.taken[0].sourceContextRef).toBe(context.id);
+    expect(app.S.lists.Forest[0].sourceContextRef).toBe(context.id);
+  });
+
+  it('a private dictionary list keeps the card unstarted', async () => {
+    const node = { t: 'word', id: 'いる' };
+    const app = retryReader(nothing, { personalHost: { captureAccess: () => () => true } });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.writes).toHaveLength(1);
+    expect(app.S.taken[0].started).toBeUndefined();
+    expect(app.S.lists.Forest[0].id).toBe(node.id);
+  });
 
   it('the waiting reader slip keeps Save active without borrowing a meaning', () => {
     const id = 'bunki-graded-n3-feel-jingu-forest';

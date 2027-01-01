@@ -808,7 +808,7 @@ describe('a word is not saved until the write finishes', () => {
     ['menu', false],
     ['strip', true],
     ['strip', false],
-  ])('%s announces only slow saves and keeps a failure visible (English %s)', (kind, english) => {
+  ])('%s announces saving at once and keeps failures visible (English %s)', (kind, english) => {
     vi.useFakeTimers();
     const chooser = runInNewContext(
       source + '\nbuildPlaceChooser({node, label: node.id, current: null, kind})',
@@ -844,16 +844,23 @@ describe('a word is not saved until the write finishes', () => {
     const failure = english
       ? 'Could not save. Please try again.'
       : '保存できませんでした。もう一度試してください。';
+    const progress =
+      chooser.head.children
+        .flatMap((node) => node.children)
+        .find((node) => node.role === 'status') || notice;
     const start = () => {
       chooser.paint(true);
       expect(buttons.every((button) => button.disabled)).toBe(true);
       expect(field.readOnly).toBe(true);
+      expect(progress.role).toBe('status');
+      expect(progress.textContent).toBe(saving);
       expect(notice.textContent).toBe('');
     };
     const finish = (status, expected) => {
       chooser.paint(false, status);
       expect(buttons.every((button) => !button.disabled)).toBe(true);
       expect(field.readOnly).toBe(false);
+      expect(progress.textContent).toBe('');
       expect(notice.textContent).toBe(expected);
       expect(vi.getTimerCount()).toBe(0);
       vi.advanceTimersByTime(600);
@@ -869,6 +876,7 @@ describe('a word is not saved until the write finishes', () => {
     ]) {
       start();
       vi.advanceTimersByTime(100);
+      expect(progress.textContent).toBe(saving);
       expect(notice.textContent).toBe('');
       finish(result, message);
     }
@@ -878,11 +886,12 @@ describe('a word is not saved until the write finishes', () => {
     ]) {
       start();
       vi.advanceTimersByTime(249);
+      expect(progress.textContent).toBe(saving);
       expect(notice.textContent).toBe('');
       vi.advanceTimersByTime(1);
-      expect(notice.textContent).toBe(saving);
+      expect(progress.textContent).toBe(saving);
       vi.advanceTimersByTime(350);
-      expect(notice.textContent).toBe(saving);
+      expect(progress.textContent).toBe(saving);
       finish(result, message);
     }
   });
@@ -929,8 +938,15 @@ describe('a word is not saved until the write finishes', () => {
           const box = () =>
             page.evaluate(() => {
               const status = document.querySelector('.save-chooser-status');
+              const progress = document.querySelector('.save-chooser-progress');
+              const word = document.querySelector('.save-chooser-word').getBoundingClientRect();
               return {
                 height: document.querySelector('section').getBoundingClientRect().height,
+                word: [word.left, word.top],
+                progress: progress.innerText,
+                visible:
+                  !!progress.getClientRects().length &&
+                  getComputedStyle(progress).visibility === 'visible',
                 text: status.textContent,
                 shown: getComputedStyle(status).display !== 'none',
               };
@@ -939,16 +955,17 @@ describe('a word is not saved until the write finishes', () => {
           const initial = await box();
           expect(initial.height).toBeGreaterThan(0);
           expect(initial.shown).toBe(false);
+          const saving = { ...initial, progress: 'Saving…', visible: true };
           await paint(true);
-          expect(await box()).toEqual(initial);
+          expect(await box()).toEqual(saving);
           await page.clock.runFor(100);
-          expect(await box()).toEqual(initial);
+          expect(await box()).toEqual(saving);
           await paint(false, 'ok');
           await page.clock.runFor(500);
           expect(await box()).toEqual(initial);
           await paint(true);
           await page.clock.runFor(600);
-          expect(await box()).toMatchObject({ text: 'Saving…', shown: true });
+          expect(await box()).toEqual(saving);
           await paint(false, 'ok');
           expect(await box()).toEqual(initial);
           await paint(true);

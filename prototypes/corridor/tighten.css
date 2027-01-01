@@ -900,8 +900,10 @@ html body:not(#\#):not(#\#) #mini .vocabulary-list-popover.is-plain.is-one.is-in
 html body:not(#\#):not(#\#) #mini .mini-sentence-pane:has(.vocabulary-list-popover.is-inline) { padding-bottom: 0; }
 /* P4-2 · what a pick does, one quiet line under the question: every saved word becomes a card, a list is one more place */
 html body:not(#\#):not(#\#) .save-chooser-head { flex-wrap: wrap; row-gap: 0; }
-html body:not(#\#):not(#\#) .save-chooser-head > .save-chooser-what { flex: 1 0 100%; margin: 0 0 2px; font: 400 var(--type-caption, 12px) / 1.4 var(--font-ui); color: var(--color-muted, var(--color-ink-2)); }
-
+html body:not(#\#):not(#\#) .save-chooser-head > .save-chooser-what { display: grid; flex: 1 0 100%; margin: 0 0 2px; font: 400 var(--type-caption, 12px) / 1.4 var(--font-ui); color: var(--color-muted, var(--color-ink-2)); }
+/* The explanation holds its space while the save is in progress. */
+.save-chooser-what > span { grid-area: 1 / 1; }
+.save-chooser-progress:not(:empty) + span { visibility: hidden; }
 
 /* Balanced Kanji Practice intro card */
 html body:not(#\#):not(#\#) .kanji-course-intro {
