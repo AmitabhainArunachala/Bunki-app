@@ -113,7 +113,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 65 since the words for the harvested grammar points (2027-01-01): modules/learner.mjs reads modules/grammar-notes.mjs
     // 66 since a saved sentence is found by its checksum (2027-01-01): corridor.js reads the voice's event.mjs
     // 68 since Page Light moved (2027-01-02). Its host and room are both static shell imports.
-    assert.equal(Object.keys(report.pins.before).length, 68);
+    // 70 with the film room and the helper that turns a sentence into a card.
+    assert.equal(Object.keys(report.pins.before).length, 70);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -161,6 +162,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/reader-sense-boundaries.mjs',
       'modules/return.mjs',
       'modules/room-host.mjs',
+      'modules/rooms/films/film-keep.mjs',
+      'modules/rooms/films/index.mjs',
       'modules/rooms/page-light/index.mjs',
       'modules/save-places.mjs',
       'modules/shape-families.mjs',
