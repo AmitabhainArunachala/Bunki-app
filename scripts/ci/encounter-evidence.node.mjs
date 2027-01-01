@@ -517,33 +517,67 @@ test('no conflicting lexical sequence can stand in for the pinned Reader identit
 
 test('a paragraph-bounded capture and the old full quote return the same fresh anchor', () => {
   const p = { ...page('dawn', [w('朝', 'あさ'), ink('遠い'), sky, mark]), paras: [1] };
-  const morning = at(p, 0), t = at(p, 2);
+  const morning = at(p, 0),
+    t = at(p, 2);
   const seen = capture({ ...t, quote: '遠い空。' });
-  const options = { origin: t, candidates: [], articles: [p], eligible: id => id === p.id, freshInvitation: true };
+  const options = {
+    origin: t,
+    candidates: [],
+    articles: [p],
+    eligible: (id) => id === p.id,
+    freshInvitation: true,
+  };
   const read = (rows, extra = {}) => run({ ...options, captures: rows, ...extra });
   const expected = [event('seen', 10, t)];
   assert.equal(t.quote, '朝遠い空。');
   assert.deepEqual(read([capture(t)]), expected);
   assert.deepEqual(read([seen], { origin: { ...t, index: 0 } }), expected);
   assert.deepEqual(read([seen, capture(t, 'prior')]), expected);
-  assert.deepEqual(read([capture({ ...morning, quote: '朝' })], { origin: morning }),
-    [event('seen', 10, morning)]);
+  assert.deepEqual(read([capture({ ...morning, quote: '朝' })], { origin: morning }), [
+    event('seen', 10, morning),
+  ]);
   assert.deepEqual(read([replica({ ...t, quote: '遠い空。' }, 'remote', 10, 'lookup')]), expected);
   assert.deepEqual(read([capture(t, 'then', 8, 'unknown'), { ...seen, kind: 'known' }]), expected);
   assert.deepEqual(read([seen, seen]), []);
-  for (const bad of [{ reading: 'から' }, { lemma: '朝' }, { surface: '朝' },
-    { contextTaskKey: rain.id }, { source: { context: t.quote } }, { private: true }])
+  for (const bad of [
+    { reading: 'から' },
+    { lemma: '朝' },
+    { surface: '朝' },
+    { contextTaskKey: rain.id },
+    { source: { context: t.quote } },
+    { private: true },
+  ])
     assert.deepEqual(read([{ ...seen, ...bad }]), []);
   for (const quote of ['空。', '遠い空', '遠い空！', ' 遠い空。'])
     assert.deepEqual(read([capture({ ...t, quote })]), []);
   for (const bad of [{ quote: '遠い空。', offset: 2 }, { nth: 1 }, { offset: 0 }, { count: 2 }])
     assert.deepEqual(read([seen], { origin: { ...t, ...bad } }), []);
-  for (const paras of [undefined, [], [2], ['1'], [1, 1], [2, 1], [1, -1], [1, 4], [1, 2.2], [1, , 3]]) {
+  for (const paras of [
+    undefined,
+    [],
+    [2],
+    ['1'],
+    [1, 1],
+    [2, 1],
+    [1, -1],
+    [1, 4],
+    [1, 2.2],
+    Object.assign([1], { 2: 3 }),
+  ]) {
     const articles = [{ ...p, paras }];
     assert.deepEqual(read([seen], { articles }), []);
     assert.deepEqual(read([capture(t)], { articles }), expected);
   }
-  const broken = { articles: [{ ...p, get paras() { throw Error('missing'); } }] };
+  const broken = {
+    articles: [
+      {
+        ...p,
+        get paras() {
+          throw Error('missing');
+        },
+      },
+    ],
+  };
   assert.deepEqual(read([seen], broken), []);
   assert.deepEqual(read([capture(t)], broken), expected);
   assert.deepEqual(read([seen], { articles: [{ ...p, hidden: true }] }), []);
@@ -564,6 +598,15 @@ test('a clipped line cannot disambiguate repeated words, duplicate lines or a di
     const article = { ...page('echoing', tokens), paras };
     const origin = at(article, index);
     const captures = [capture({ ...origin, quote: '空。' })];
-    assert.deepEqual(run({ origin, articles: [article], eligible: id => id === article.id, candidates: [], captures }), []);
+    assert.deepEqual(
+      run({
+        origin,
+        articles: [article],
+        eligible: (id) => id === article.id,
+        candidates: [],
+        captures,
+      }),
+      [],
+    );
   }
 });

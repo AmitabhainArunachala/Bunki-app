@@ -676,7 +676,9 @@ test('a one-word heading still shows its original sentence and English on the an
   const tokens = [word, period];
   for (const reps of [1, 2]) {
     const card = await reviewCard({
-      word: word.b, reading: word.r, reps,
+      word: word.b,
+      reading: word.r,
+      reps,
       passages: [{ id: 'rain', file: 'rain.json', tokens, english: [[0, 2, 'Help.']] }],
       saved: { passage: 'rain', start: 0, tokens },
     });
@@ -693,7 +695,9 @@ test('a clue must survive hiding repeated words and their reading notes', () => 
   const plain = (s) => ({ s, c: false });
   const matches = (token) => token.b === title.b;
   for (const tokens of [
-    [title], [title, plain('。')], [title, plain('、'), title],
+    [title],
+    [title, plain('。')],
+    [title, plain('、'), title],
     [title, plain('（がっこう）'), plain('！')],
   ]) {
     const plan = planSafeClozePrompt(tokens, matches, [title.r]);
@@ -718,5 +722,8 @@ test('a clue must survive hiding repeated words and their reading notes', () => 
   const name = [title, plain('（がっこう）'), plain('。')];
   assert.equal(renderCells(planSafeClozePrompt(name, matches, [title.r], mask).cells), '＿＿＿。');
   assert.equal(planSafeClozePrompt(name, matches, [title.r]).printWord, true);
-  assert.equal(planSafeClozePrompt([title, plain('（がっこう')], matches, [title.r], mask).withhold, true);
+  assert.equal(
+    planSafeClozePrompt([title, plain('（がっこう')], matches, [title.r], mask).withhold,
+    true,
+  );
 });
