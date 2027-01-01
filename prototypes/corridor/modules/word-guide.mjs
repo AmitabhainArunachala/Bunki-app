@@ -1907,22 +1907,35 @@ export function rowMeansEntry(item, [, , , , written, kana, glosses]) {
 // Both lists write two readings in one row (何 "なん; なに") and mark an ending or a counter (～年 ～ねん, 何～ なん～).
 const sayings = (text) => text.split(/[;、]/u).map((one) => one.replace(/^[～\s]+|[～\s]+$/gu, ''));
 const rowsBySpelling = new WeakMap();
-/** The rows of a list for a spelling, its plain row first: [{ item, form, plain, readings }]. Worked out once for each
- * list: both are set once, at the start (corridor.js boot), and no row is added to them later. */
+/** Both lists are fixed at boot. Index only spellings that differ from their
+ * keys. Read a row and split its readings when that spelling is requested.
+ * entryFacts compares rows by identity, so keep the results per list. */
 export function listRows(list, form) {
-  if (!list) return [];
-  let rows = rowsBySpelling.get(list);
-  if (!rows) {
-    rowsBySpelling.set(list, rows = new Map());
-    for (const [key, item] of Object.entries(list)) {
-      if (!item.r) continue;
+  if (!list || typeof form !== 'string') return [];
+  const variant = /[;、]|^[～\s]|[～\s]$/u;
+  let index = rowsBySpelling.get(list);
+  if (!index) {
+    index = { keys: Object.keys(list), aliases: new Map(), rows: new Map() };
+    for (const key of index.keys) {
+      if (!variant.test(key)) continue;
       for (const spelling of new Set(sayings(key))) {
-        const row = { item, form: spelling, plain: key === spelling, readings: sayings(item.r) };
-        rows.set(spelling, row.plain ? [row, ...(rows.get(spelling) || [])] : [...(rows.get(spelling) || []), row]);
+        if (!index.aliases.has(spelling)) index.aliases.set(spelling, []);
+        index.aliases.get(spelling).push(key);
       }
     }
+    rowsBySpelling.set(list, index);
   }
-  return rows.get(form) || [];
+  const known = index.rows.get(form);
+  if (known) return known;
+  const rows = [];
+  const add = (key) => {
+    const item = list[key];
+    if (item.r) rows.push({ item, form, plain: key === form, readings: sayings(item.r) });
+  };
+  if (!variant.test(form) && Object.prototype.propertyIsEnumerable.call(list, form)) add(form);
+  for (const key of index.aliases.get(form) || []) add(key);
+  if (rows.length) index.rows.set(form, rows);
+  return rows;
 }
 
 /** What a page says of an entry beside its meaning, from that entry alone: its class (p) and its level (jlpt). Another
@@ -2057,8 +2070,11 @@ export function wordsBuiltOn(word, reading, limit = 8) {
   const sound = hira(reading);
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const rows = [];
-  for (const [form, rec] of Object.entries(data.dict)) {
-    if (form === word || !form.includes(word) || /[;；、()（）～〜\s]/u.test(form) || (sound && !hira(rec?.r).includes(sound))) continue;
+  const spellings = rowsBySpelling.get(data.dict)?.keys ?? Object.keys(data.dict);
+  for (const form of spellings) {
+    if (form === word || !form.includes(word) || /[;；、()（）～〜\s]/u.test(form)) continue;
+    const rec = data.dict[form];
+    if (sound && !hira(rec?.r).includes(sound)) continue;
     const gloss = String(learnerGlosses(form, rec, data.dict)[0] || '');
     if (gloss) rows.push({ word: form, reading: rec.r, gloss, score: (rank[rec.jlpt] ?? 5) * 10 + form.length });
   }
