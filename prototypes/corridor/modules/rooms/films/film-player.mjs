@@ -23,7 +23,7 @@ const CUED = 5;
 const STATES = new Set([-1, ENDED, PLAYING, PAUSED, LOADING, CUED]);
 
 const TICK = 100; // the second is told ten times a second
-const LEAD = 25; // the pause is sent this much before the end: it takes a moment to get there
+const STOP_LEAD = 25; // the pause is sent this much before the end: it takes a moment to get there
 const HOLD = 500; // without a message the clock runs on no longer than this
 const DEAF = 80; // what comes this soon after a jump was sent before it
 const READY = 1_000;
@@ -486,7 +486,7 @@ export function createFilmPlayer({
       return;
     }
     const end = length && !live ? Math.min(line.end, length) : line.end;
-    wait('stop', Math.max(0, (end - here) / rate - LEAD), stop);
+    wait('stop', Math.max(0, (end - here) / rate - STOP_LEAD), stop);
   }
 
   function stop() {

@@ -11,7 +11,7 @@ import { lineAt } from './film-lines.mjs';
 import { createFilmPlayer } from './film-player.mjs';
 
 const JUST = 1_000; // so long after its end a sentence is still "this sentence": nobody presses faster
-const LEAD = 120; // a sentence is begun this much before its first sound
+const SOUND_LEAD = 120; // a sentence is begun this much before its first sound
 const FRESH = 6_000; // a sentence was just kept: so long the scene that goes with it can be chosen
 const CHOSEN = 900; // and so long the choice stays to be seen
 const STAMPED = 1_500; // so long the red sign is that sentence's, though the next one may stand there already
@@ -562,7 +562,7 @@ export function createFilmRoom(
   const start = (k) =>
     Math.max(
       0,
-      Math.min(lines[k].fromMs, Math.max(lines[k].fromMs - LEAD, lines[k - 1]?.toMs ?? -Infinity)) +
+      Math.min(lines[k].fromMs, Math.max(lines[k].fromMs - SOUND_LEAD, lines[k - 1]?.toMs ?? -Infinity)) +
         shift,
     );
   const words = () => player.now() - shift;

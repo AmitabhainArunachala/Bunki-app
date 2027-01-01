@@ -20,7 +20,7 @@ export function readingsOver(container, line, lines, { draw, source, late = fals
   const given = { text: line.text, draw, source, dial: filmApp.S.dials?.furigana ?? 0 };
   if (!late) marked.delete(container);
   const doors = late ? null : lineReadings.at(line.text);
-  const drawn = doors ? wordsOf(container, doors, given) : asTheAppCuts();
+  const drawn = doors ? drawnDoors(container, doors, given) : asTheAppCuts();
   if (doors) container.append(drawn);
   else void comeLate(container, given);
   readAhead(lines, line);
@@ -51,7 +51,7 @@ async function comeLate(container, given) {
   const was = [...container.childNodes];
   const before = lettersOf(container);
   for (const dial of new Set([given.dial, 0])) {
-    container.replaceChildren(wordsOf(container, doors, { ...given, dial }));
+    container.replaceChildren(drawnDoors(container, doors, { ...given, dial }));
     markAgain(container);
     await null; // the room hangs the readings and sets the line again first; nothing is painted in between
     const now = lettersOf(container);
@@ -108,7 +108,7 @@ function lettersOf(container) {
 
 /** The sentence's doors and what stands between them, in the one wrapper the app gives a text. A line may end where the
  * app's own rule lets it (jaGroupSegments), never inside a word. */
-function wordsOf(container, doors, { text, draw, source, dial }) {
+function drawnDoors(container, doors, { text, draw, source, dial }) {
   const { el, phoneticAnnotationRanges } = filmApp;
   const aside = el('span');
   const wrapper = draw(aside, '', { block: container });

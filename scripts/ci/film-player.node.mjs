@@ -1269,7 +1269,7 @@ async function without(line, instead) {
 }
 
 const controls = [
-  ['a line stops', 'const LEAD = 25;', 'const LEAD = -45;'],
+  ['a line stops', 'const STOP_LEAD = 25;', 'const STOP_LEAD = -45;'],
   ['a line stops', 'return aim?.begun && !other ?', 'return false ?'],
   [
     'whatever was pressed',
