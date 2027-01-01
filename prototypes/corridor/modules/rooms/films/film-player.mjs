@@ -25,6 +25,7 @@ const STATES = new Set([-1, ENDED, PLAYING, PAUSED, LOADING, CUED]);
 const TICK = 100; // the second is told ten times a second
 const STOP_LEAD = 25; // the pause is sent this much before the end: it takes a moment to get there
 const HOLD = 500; // without a message the clock runs on no longer than this
+const FRESH = 1_000; // no more than this long between a sign of movement and the end of a line
 const DEAF = 80; // what comes this soon after a jump was sent before it
 const READY = 1_000;
 const START = 1_500; // by then the film moves, or the learner has to press it
@@ -230,7 +231,7 @@ export function createFilmPlayer({
   let landed = null; // the last one that has
   let place = Math.max(0, Number.isFinite(startMs) ? startMs : 0); // where the film waits without having been sent there
   let cued = 0; // the second the frame was loaded with
-  let hush = null; // a pause that hasn't been answered: { at, tries }
+  let hush = null; // { at, tries, held }: a pause during a break must also stop the returning film
 
   let deed = -1; // what the film is doing, in YouTube's numbers ('state' is a study card's word in this app)
   let phase = 'loading';
@@ -239,7 +240,7 @@ export function createFilmPlayer({
   let mark = null; // where the film was, and when: { ms, at, least }, least being the last second it told itself
   let heard = -Infinity; // when it last told a second or a state
   let odd = null; // a second that doesn't fit, told once
-  let previous = null; // the second told before this one, and when
+  let previous = null; // the preceding clock report, its time and playback state
   let shown = place;
   let told = Math.round(place);
 
@@ -298,15 +299,23 @@ export function createFilmPlayer({
 
   const guess = (at) => mark.ms + (moving ? (at - mark.at) * rate : 0);
   const running = () => moving && !aim && !other && !odd;
+  const fresh = (at) => at - (aim?.from ?? mark?.at) <= FRESH;
+  const stalled = (at) => !!line && deed === PLAYING && (!running() || !fresh(at));
   // A short line can be over before the film tells its first second. Then it counts from the moment it began to play.
   const reached = (at) => {
+    if (!fresh(at)) return null;
     if (running()) return guess(at);
     return aim?.begun && !other ? aim.ms + (at - aim.from) * rate : null;
   };
 
+  // A change of speed or state cannot make an old clock current.
+  function advance(at) {
+    if (running() && fresh(at)) mark = { ...mark, ms: guess(at), at };
+  }
+
   function now() {
     if (running() && mark) {
-      const at = guess(Math.min(clock(), heard + HOLD));
+      const at = guess(Math.min(clock(), mark.at + HOLD));
       shown = Math.max(shown, length && !live ? Math.min(at, length) : at);
     }
     return Math.round(shown);
@@ -352,7 +361,7 @@ export function createFilmPlayer({
     if (next === rate) return;
     const at = clock();
     now();
-    if (mark) mark = { ...mark, ms: guess(at), at };
+    advance(at);
     rate = next;
     rateAt = at;
     rateAgain = false;
@@ -396,8 +405,8 @@ export function createFilmPlayer({
     drop('start', 'stall', 'stop', 'rest');
   }
 
-  function quiet() {
-    hush = { at: clock(), tries: 0 };
+  function quiet(held = false) {
+    hush = { at: clock(), tries: 0, held };
     command('pauseVideo');
   }
 
@@ -457,9 +466,8 @@ export function createFilmPlayer({
 
   function noAnswer() {
     if (!want || other) return;
-    // Loading without an end, or running without a word. Anything else waits for the learner's finger, or for the end of
-    // an advertisement that doesn't say so.
-    const gone = deed === LOADING || (deed === PLAYING && clock() - heard >= SILENCE);
+    // During a line, PLAYING without new seconds may be a break. Keep waiting for the film.
+    const gone = deed === LOADING || (!line && deed === PLAYING && clock() - heard >= SILENCE);
     if (!gone && !offline()) {
       wait('stall', SILENCE, noAnswer);
       return;
@@ -483,16 +491,16 @@ export function createFilmPlayer({
   function arm(at) {
     if (!line || resting) return;
     const here = reached(at);
-    if (here === null) {
-      drop('stop');
-      return;
-    }
+    if (here === null) return;
     // A revised duration cannot shorten the line. The frame itself reports ENDED.
     wait('stop', Math.max(0, (line.end - here) / rate - STOP_LEAD), stop);
   }
 
   function stop() {
-    shown = Math.max(shown, Math.min(line.end, reached(clock()) ?? 0));
+    // The frame may omit unchanged times. Check again when the timer actually fires.
+    const here = reached(clock());
+    if (here === null) return;
+    shown = Math.max(shown, Math.min(line.end, here));
     aim = null;
     moving = false;
     line.left -= 1;
@@ -553,11 +561,19 @@ export function createFilmPlayer({
         return false;
       }
     }
+    if (next === PAUSED && !aim && stalled(at)) hush = { at, tries: 0, held: true };
     const last = deed;
     deed = next;
     const ran = last === PLAYING || last === LOADING;
     const runs = next === PLAYING || next === LOADING;
-    if (hush && !ran && runs && at - hush.at >= SETTLE) hush = null; // it stood, and was started by hand
+    // During a break the frame can acknowledge Pause, then start the film on its own.
+    if (hush && !ran && runs) {
+      if (hush.held) {
+        quiet();
+        return false;
+      }
+      if (at - hush.at >= SETTLE) hush = null; // it stood, and was started by hand
+    }
     if (next === PLAYING) {
       if (hush) return false;
       if (!want || resting) pressedInside(at);
@@ -566,20 +582,21 @@ export function createFilmPlayer({
         aim.every = ASTRAY;
         if (last === LOADING) aim.begun = true;
       }
-      if (last === LOADING && !aim && mark && !odd) {
+      // A switch straight back to PLAYING at the same instant isn't progress.
+      if (last === LOADING && !aim && mark && !odd && at - mark.at >= DEAF) {
         mark = { ...mark, at };
         moving = true;
       }
       return true;
     }
-    if (running() && mark) mark = { ...mark, ms: guess(at), at };
+    advance(at);
     moving = false;
     if (aim) aim.begun = false;
     if (next === LOADING) {
       if (want && !resting && !waits.has('stall')) wait('stall', SILENCE, noAnswer);
       return true;
     }
-    hush = null;
+    if (!hush?.held) hush = null;
     if (next === PAUSED && want && !aim && !resting) {
       rest();
       finish('interrupted');
@@ -657,7 +674,8 @@ export function createFilmPlayer({
       mark = { ms, at, least: ms };
       return;
     }
-    const jumped = ms < mark.least - BACK || ms > guess(at) + AHEAD;
+    // Reports can catch up after standing still, but no further than the film could have played.
+    const jumped = ms < mark.least - BACK || ms > mark.ms + (at - mark.at) * rate + AHEAD;
     if (jumped && !(landed && at - landed.at < RECENT && fits(landed, ms, at))) {
       // Told once it may be an echo. A clock change alone, without a
       // seek loading, can be an unnamed ad. Keep the line open.
@@ -674,12 +692,9 @@ export function createFilmPlayer({
       shown = ms;
     }
     odd = null;
-    if (!jumped && Math.abs(ms - mark.ms) < 5) {
-      // The same second again: soon after, it says nothing new; later, the film stands.
-      if (at - mark.at > 150) {
-        moving = false;
-        mark = { ms, at, least: ms };
-      }
+    // A first PLAYING report may repeat the loading position. A second one means the clock stands.
+    if (!jumped && ms === mark.least) {
+      if (previous?.deed === PLAYING) moving = false;
       return;
     }
     if (!jumped) checkRate(ms, at);
@@ -748,7 +763,7 @@ export function createFilmPlayer({
       const changed = rateSaid !== null && said.rate !== rateSaid;
       rateSaid = said.rate;
       if (changed && rateSaid !== rate && at - rateAt > SETTLE) {
-        if (mark) mark = { ...mark, ms: guess(at), at };
+        advance(at);
         rate = chosen = rateSaid;
       }
     }
@@ -813,7 +828,7 @@ export function createFilmPlayer({
       if (counts && ms !== null && !closed) timeSaid(ms, at);
     }
     if (closed) return;
-    if (said.ms !== null) previous = { ms: said.ms, at };
+    if (said.ms !== null) previous = { ms: said.ms, at, deed };
     if (hush && deed === PLAYING && at - hush.at >= SETTLE) insist(at);
     arm(at);
     show();
@@ -829,7 +844,7 @@ export function createFilmPlayer({
   // Of whatever else is in the frame only this much counts: somebody started it, or stopped it.
   function otherSaid(next, at) {
     deed = next;
-    if (next === PAUSED) hush = null;
+    if (next === PAUSED && !hush?.held) hush = null;
     if (next === PLAYING && !want && !hush) pressedInside(at);
     if (next === PAUSED && want && aim?.at !== null) {
       place = aim?.ms ?? shown;
@@ -929,6 +944,7 @@ export function createFilmPlayer({
 
     pause() {
       if (closed) return;
+      const held = stalled(clock());
       const pending = want ? aim : null;
       const sounds = started && (want || deed === PLAYING || deed === LOADING) && !hush;
       rest();
@@ -936,7 +952,7 @@ export function createFilmPlayer({
       const sent = pending && pending.at !== null && deed !== -1 && deed !== CUED;
       if (sent) aim = { ms: pending.ms, still: true, at: pending.at };
       else if (pending) place = pending.ms;
-      if (sounds) quiet();
+      if (sounds) quiet(held);
       finish('interrupted');
       show();
     },

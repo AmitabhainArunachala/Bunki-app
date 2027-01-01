@@ -373,8 +373,165 @@ async function until(w, seen, most = 30_000) {
 
 /* ---- the promises ---- */
 
+// A frame may report PLAYING throughout a break and omit times that have not changed.
+async function heldClock(M, { at = 2_000, rate = 1, ...frame } = {}) {
+  const w = open(M, frame);
+  await w.time.run(3_000);
+  const seen = follow(w.player.line(40_000, 45_000, { rate }));
+  await w.time.run(at);
+  const stood = w.film.position();
+  w.film.advert({ ms: 12_000, state: 1, clock: false });
+  return { w, seen, stood };
+}
+
+async function standsAtEnd(w, seen, end) {
+  assert.equal(await until(w, seen), 'done');
+  await w.time.run(2_000);
+  assert.equal(w.film.state, 2, 'the film stays paused');
+  const off = w.film.position() * 1_000 - end;
+  assert.ok(off >= -60 && off <= 20, `stopped ${Math.round(off)} ms from the end`);
+}
+
+const frozen = {};
+for (const [where, options] of [
+  ['at the first second', { at: 350 }],
+  ['in the middle', {}],
+  ['in the last half second', { at: 5_400 }],
+  ['at three-quarter speed', { rate: 0.75, seed: 4 }],
+  ['at one and a half speed', { rate: 1.5 }],
+  ['with the same time sent on every beat', { diff: false }],
+  ['just before the end with every time sent', { at: 5_600, diff: false }],
+]) {
+  frozen[`a film clock standing ${where} keeps the line open`] = async (M) => {
+    const { w, seen, stood } = await heldClock(M, options);
+    await w.time.run(9_000);
+    assert.equal(seen.how, null, `still at ${stood}`);
+    assert.equal(w.film.sent('pauseVideo').length, 0);
+    assert.ok(Math.abs(w.player.now() - stood * 1_000) < 40);
+    await standsAtEnd(w, seen, 45_180);
+  };
+}
+
+for (const [where, press] of [
+  ['in the room', (w) => w.player.pause()],
+  ['in the frame', (w) => w.film.press()],
+]) {
+  frozen[`during a still clock the learner presses pause ${where}`] = async (M) => {
+    // A final PLAYING can be on its way when the learner presses Pause.
+    for (const options of [{}, { diff: false, seed: 6 }]) {
+      const { w, seen, stood } = await heldClock(M, options);
+      await w.time.run(1_500);
+      press(w);
+      await w.time.run(15_000);
+      assert.equal(seen.how, 'interrupted');
+      assert.equal(w.film.state, 2);
+      assert.equal(w.player.playing(), false);
+      assert.ok(w.film.position() - stood < 0.04);
+      await standsAtEnd(w, follow(w.player.line(46_000, 48_000)), 48_180);
+    }
+  };
+}
+
+for (const [action, from] of [
+  ['the next line', 46_000],
+  ['the same line again', 40_000],
+]) {
+  frozen[`during a still clock the learner presses ${action}`] = async (M) => {
+    const { w, seen } = await heldClock(M);
+    await w.time.run(1_500);
+    const next = follow(w.player.line(from, from + 5_000));
+    await w.time.run(8_000);
+    assert.equal(seen.how, 'interrupted');
+    assert.equal(next.how, null);
+    await standsAtEnd(w, next, from + 5_180);
+    assert.ok(Math.abs(w.film.heard.at(-1).from * 1_000 - from + 120) < 1);
+  };
+}
+
+// During a slow delivery the film can advance even though its reports repeat an old time.
+for (const [name, delay, buffering] of [
+  ['jumps within the line', 1_800, false],
+  ['jumps past the end', 4_000, false],
+  ['buffers then reports PLAYING twice at the same time', 1_800, true],
+]) {
+  frozen[`a film clock stands then ${name}`] = async (M) => {
+    const w = open(M);
+    await w.time.run(3_000);
+    const seen = follow(w.player.line(40_000, 45_000));
+    await w.time.run(2_000);
+    w.film.mute(true);
+    const currentTime = w.film.position();
+    const say = (playerState) =>
+      w.page.hear({
+        origin: YOUTUBE,
+        source: w.film.window,
+        data: JSON.stringify({ event: 'infoDelivery', info: { currentTime, playerState } }),
+      });
+    if (buffering) {
+      say(3);
+      await w.time.run(600);
+    }
+    say(1);
+    await w.time.run(80);
+    say(1);
+    const stood = w.player.now();
+    await w.time.run(delay - 80);
+    assert.equal(seen.how, null);
+    assert.equal(w.player.now(), stood);
+    w.film.mute(false);
+    if (delay < 4_000) await standsAtEnd(w, seen, 45_180);
+    else {
+      const back = w.film.position();
+      await w.time.run(2_000);
+      assert.equal(seen.how, 'done');
+      assert.equal(w.film.state, 2);
+      assert.ok(w.film.position() - back < 0.3, 'pause on the first report past the end');
+    }
+  };
+}
+
 const promises = {
+  ...frozen,
+  async 'a film clock that falls silent is not advanced by PLAYING alone'(M) {
+    const w = open(M);
+    await w.time.run(3_000);
+    const seen = follow(w.player.line(40_000, 45_000));
+    await w.time.run(2_000);
+    w.film.mute(true);
+    const stood = w.player.now();
+    for (let i = 0; i < 16; i++) {
+      await w.time.run(250);
+      w.page.hear({
+        origin: YOUTUBE,
+        source: w.film.window,
+        data: JSON.stringify({ event: 'onStateChange', info: 1 }),
+      });
+    }
+    assert.equal(seen.how, null);
+    assert.ok(w.player.now() - stood <= 500);
+    w.player.speed(1.5);
+    await w.time.run(100);
+    assert.equal(seen.how, null, 'a speed change cannot make an old time current');
+    w.film.mute(false);
+    assert.equal(await until(w, seen), 'done');
+    assert.equal(w.film.state, 2);
+  },
+
   async 'a line stops between 60 ms before and 20 ms after its end, at every speed'(M) {
+    // The line can fit entirely between PLAYING and the first advancing time.
+    const short = open(M, { seed: 4 });
+    await short.time.run(3_000);
+    await standsAtEnd(
+      short,
+      follow(
+        short.player.line(40_000, 40_100, {
+          floorMs: 40_000,
+          ceilMs: 40_100,
+          rate: 1.5,
+        }),
+      ),
+      40_100,
+    );
     const w = open(M, { seed: 7 });
     for (let i = 0; i < 200; i += 1) {
       const from = Math.round(2_000 + w.random() * 1_700_000);
@@ -1386,6 +1543,14 @@ async function without(line, instead) {
 }
 
 const controls = [
+  ['a film clock standing at the first second', 'if (!fresh(at)) return null;', ''],
+  ['a film clock standing in the last half second', ' && at - mark.at >= DEAF', ''],
+  ['a film clock stands then jumps within', 'if (previous?.deed === PLAYING) moving = false;', ''],
+  [
+    'during a still clock the learner presses pause in the room',
+    'if (hush.held) {',
+    'if (false) {',
+  ],
   ['a line stops', 'const STOP_LEAD = 25;', 'const STOP_LEAD = -45;'],
   ['a line stops', 'return aim?.begun && !other ?', 'return false ?'],
   [
@@ -1412,11 +1577,11 @@ const controls = [
     ' || at - aim.at < DEAF) return;\n    if (!fits(aim, ms, at) || notYetThere(ms, at)) {',
     ') return;\n    if (!fits(aim, ms, at)) {',
   ],
-  ['without a message', 'Math.min(clock(), heard + HOLD)', 'clock()'],
+  ['without a message', 'Math.min(clock(), mark.at + HOLD)', 'clock()'],
   [
     'a line that has to load',
-    "if (here === null) {\n      drop('stop');\n      return;",
-    'if (here === null) {\n      return;',
+    'const here = reached(clock());\n    if (here === null) return;',
+    'const here = reached(clock()) ?? 0;',
   ],
   [
     'a second that is told once',
