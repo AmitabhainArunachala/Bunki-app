@@ -670,6 +670,19 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
 
 }
 
+/* On a wide screen Saved today stands to the left of the stations. Its old
+   720px allowance for all six left an invisible strip over Today after a save.
+   End its space at the first grid line, including while it offers Undo. */
+@media (min-width: 1400px) {
+  body:not(.zen) #primary-tabs:not([data-wrapped='true']) > #saved-row {
+    grid-column: auto / 1 !important; right: 8px !important;
+    width: auto !important; max-width: max-content !important;
+  }
+  /* Enlarged type can turn the grid into wrapped flex rows. Saved today
+     already has a full row there, so let it take part in the layout. */
+  body:not(.zen) #primary-tabs[data-wrapped='true'] > #saved-row { position: static !important; }
+}
+
 /* ══ THE SAVE WARNING ═════════════════════════════════════════════════
    It speaks in the head's voice, reversed: the look's ink as ground, its paper as type. It stands above the update
    screen (2147483000), because a record that is not being saved is the one thing that may not be covered. */
