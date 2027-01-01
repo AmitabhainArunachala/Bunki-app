@@ -12031,12 +12031,8 @@ function sayPlaced(node, label, result, { saved = null, keep = null } = {}) {
     : tx(`「${shown}」を${where}に保存しました`, `Saved ${shown} in ${en}`), [tx('元に戻す', 'Undo'), undo]);
 }
 
-/* SAVE · THE ONE CHOOSER (pass 2, P2-2: "one chooser, one look"). One component, built here, wherever a Save asks where
- * a word goes: in its box, in the article bar's drawer, in a page's or a row's menu, beside the box on a wide window, and
- * in the long press's strip. Its head names the act ("Save 自動車 to") with the word's own quiet acts (Copy) apart from
- * the places, at its right; then the places as one list: Review first with its seal 復, its one line of explanation and
- * its count, then his lists the one he used last first (five, then "More lists · N"), each with its count, then New
- * list…, which asks the name and saves there in the same act. The ids of each place follow where it stands. */
+/* SAVE · The menu and long-press strip share one chooser. Review comes first, then recent lists and
+ * New list. Choosing a place saves the word there. Keep the word still while the write is pending. */
 const CHOOSER_IDS = {
   menu: { title: 'vocabulary-list-title', review: 'mini-review', more: 'save-chooser-more', fresh: 'vocabulary-list-new',
     field: 'vocabulary-list-name', create: 'vocabulary-list-create', listClass: '' },
@@ -12074,8 +12070,11 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   const places = el('div', 'save-chooser-places');
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
-  const what = el('p', 'save-chooser-what', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
-    'Every saved word becomes a card. A list is one more place for it.'));
+  const what = el('p', 'save-chooser-what');
+  const progress = el('span', 'save-chooser-progress');
+  progress.setAttribute('role', 'status');
+  what.append(progress, el('span', '', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
+    'Every saved word becomes a card. A list is one more place for it.')));
   what.id = `${ids.title}-what`;
   places.setAttribute('aria-describedby', what.id);
   head.append(what);
@@ -12174,7 +12173,6 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
-  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
@@ -12182,9 +12180,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     paint(busy, status = 'ok') {
       for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
-      clearTimeout(timer);
+      progress.textContent = busy ? tx('保存しています…', 'Saving…') : '';
       notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
-      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
