@@ -1,10 +1,10 @@
 // Splits the unit test files between the parts of `next / core` by how long each took there
 // (core-test-times.json), and runs the longest first. With --shard=i/n every file goes to exactly
-// one part. The last part gets the quiet files: they measure real seconds, so they run away from
-// the heavy ones. Every other file is placed, longest first, on the part with the least work so
-// far; part 1 starts with the shared-study verifiers' time, since it runs them first. A file
-// missing from the times counts as a few seconds and is run first in its part, so a new slow file
-// does not start last. tools/core-sequencer.test.mjs holds that no file is lost or run twice.
+// one part. The last quarter of the parts gets the quiet files: they measure real seconds, so they
+// run away from the heavy ones. Every file is placed, longest first, on the part of its kind with
+// the least work so far. A file missing from the times counts as a few seconds and is run first in
+// its part, so a new slow file does not start last. tools/core-sequencer.test.mjs holds that no file
+// is lost or run twice.
 import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { URL } from 'node:url';
@@ -12,6 +12,14 @@ import { BaseSequencer } from 'vitest/node';
 
 const TIMES = JSON.parse(readFileSync(new URL('./core-test-times.json', import.meta.url), 'utf8'));
 const NEW_FILE_SECONDS = 2;
+
+/** The parts of `next / core`. The workflow names each of them; the test compares the two. */
+export const PARTS = 16;
+
+/** How many of the parts, the last ones, run the quiet files and nothing else. */
+export function quietParts(count) {
+  return count > 1 ? Math.max(1, Math.floor(count / 4)) : 0;
+}
 
 /** The names, longest first. */
 export function ranked(names, times = TIMES) {
@@ -26,14 +34,12 @@ export function ranked(names, times = TIMES) {
 /** All parts at once: an array of `count` lists of names. */
 export function parts(names, count, times = TIMES) {
   const split = Array.from({ length: count }, () => []);
-  const heavy = count > 1 ? count - 1 : 1;
-  const load = Array.from({ length: heavy }, (_, i) => (i === 0 ? times.firstPartHeadStart : 0));
+  const heavy = count - quietParts(count);
+  const load = split.map(() => 0);
   for (const { name, seconds } of ranked(names, times)) {
-    if (count > 1 && times.quiet.includes(name)) {
-      split[count - 1].push(name);
-      continue;
-    }
-    const part = load.indexOf(Math.min(...load));
+    const quiet = heavy < count && times.quiet.includes(name);
+    const [first, end] = quiet ? [heavy, count] : [0, heavy];
+    const part = load.indexOf(Math.min(...load.slice(first, end)), first);
     load[part] += seconds;
     split[part].push(name);
   }

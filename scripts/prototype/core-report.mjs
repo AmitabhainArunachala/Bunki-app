@@ -11,7 +11,7 @@ import {
 } from '../ci/framework-rosters.mjs';
 import { digest, exactIds } from '../ci/verification-admission.mjs';
 import { VitestResults } from '../ci/vitest-receipt-reporter.mjs';
-import { parts } from './core-sequencer.mjs';
+import { PARTS, parts } from './core-sequencer.mjs';
 
 const exceptions = JSON.parse(
   readFileSync(new URL('./core-exceptions.json', import.meta.url), 'utf8'),
@@ -81,12 +81,13 @@ export function verifyCoreReport(report, expected, root = process.cwd()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [part, path] = process.argv.slice(2);
-  assert.match(part, /^[1-4]$/u);
-  const expected = parts(frameworkGateRoster('vitest').files, 4)[Number(part) - 1];
+  assert.match(part, /^[1-9]\d*$/u);
+  assert(Number(part) <= PARTS, `There is no part ${part} of ${PARTS}`);
+  const expected = parts(frameworkGateRoster('vitest').files, PARTS)[Number(part) - 1];
   const report = JSON.parse(readFileSync(path, 'utf8'));
-  assert.deepEqual(report.shard, { index: Number(part), count: 4 }, 'Wrong Vitest shard');
+  assert.deepEqual(report.shard, { index: Number(part), count: PARTS }, 'Wrong Vitest shard');
   const { passed, skipped, todo } = verifyCoreReport(report, expected);
-  const line = `Unit tests ${part}/4 — ${expected.length} files, ${passed} passed, ${skipped} skipped, ${todo} todo`;
+  const line = `Unit tests ${part}/${PARTS} — ${expected.length} files, ${passed} passed, ${skipped} skipped, ${todo} todo`;
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
 }

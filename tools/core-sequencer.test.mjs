@@ -1,5 +1,6 @@
 // The split of the unit tests over the parts of `next / core`: whatever the times say, every file
 // runs in exactly one part, and the workflow asks for every part there is.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,22 +8,32 @@ import { parse } from 'yaml';
 import { fileEvidence } from '../scripts/ci/framework-receipt.mjs';
 import { frameworkGateRoster } from '../scripts/ci/framework-rosters.mjs';
 import CoreReporter, { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
-import { parts, ranked } from '../scripts/prototype/core-sequencer.mjs';
+import { PARTS, parts, quietParts, ranked } from '../scripts/prototype/core-sequencer.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const TIMES = JSON.parse(read('scripts/prototype/core-test-times.json'));
 const NAMES = [...Object.keys(TIMES.seconds), 'tools/new-one.test.mjs', 'tools/new-two.test.mjs'];
 
 describe('the parts of next / core', () => {
-  it.each([1, 2, 3, 4, 5])('split into %i, every file runs once', (count) => {
+  it.each([1, 2, 3, 4, 5, 12, PARTS, 20])('split into %i, every file runs once', (count) => {
     const split = parts(NAMES, count);
     expect(split).toHaveLength(count);
     expect(split.flat().sort()).toEqual([...NAMES].sort());
   });
 
-  it('keeps the files that measure real seconds together on the last part, and nothing else', () => {
+  it('keeps the files that measure real seconds on the last parts, and nothing else', () => {
     expect(TIMES.quiet.length).toBeGreaterThan(0);
-    expect(parts(NAMES, 4)[3].sort()).toEqual([...TIMES.quiet].sort());
+    for (const count of [4, PARTS]) {
+      const quiet = parts(NAMES, count).slice(count - quietParts(count));
+      expect(quiet.flat().sort()).toEqual([...TIMES.quiet].sort());
+    }
+  });
+
+  it('runs the reviewed files of the release on sixteen parts, each once and no part empty', () => {
+    const { files } = frameworkGateRoster('vitest');
+    const split = parts(files, PARTS);
+    expect(split.flat().sort()).toEqual([...files].sort());
+    for (const part of split) expect(part.length).toBeGreaterThan(0);
   });
 
   it('names only quiet files that exist', () => {
@@ -71,14 +82,64 @@ describe('the parts of next / core', () => {
     ]);
   });
 
+  it('runs every verifier `npm test` starts with, each whether or not another one broke', () => {
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const commands = JSON.parse(read('package.json')).scripts.test.split(' && ');
+    expect(commands.pop()).toBe('vitest run');
+    const own = jobs.part.steps.filter((step) => step.if?.includes("matrix.part == 'verifiers'"));
+    expect(own.map((step) => step.run.slice(step.run.indexOf('node ')).trimEnd())).toEqual(
+      commands,
+    );
+    for (const step of own) {
+      expect(step.if).toBe("${{ !cancelled() && matrix.part == 'verifiers' }}");
+      expect(step['continue-on-error']).toBeUndefined();
+      expect(step.env).toEqual(own[0].env);
+      expect(step.run).toMatch(
+        /^bash scripts\/prototype\/core-step\.sh run [\w-]+ '[^']+' '[^']+' node /u,
+      );
+    }
+  });
+
+  it('gives the two answers that take seconds first, before any other wall', () => {
+    const { walls } = parse(read('.github/workflows/next-core.yml')).jobs;
+    const setUp = walls.steps.findIndex((step) => step.uses === './.github/actions/ci-setup');
+    const [source, format] = walls.steps.slice(setUp + 1);
+    expect(source.run.trimEnd()).toBe(
+      `node -e "import('./prototypes/corridor/tools/authored-corridor-source.mjs').then((m) => m.readAuthoredCorridor('prototypes/corridor'))"`,
+    );
+    expect(format.run).toBe('npm run format:check');
+    for (const step of [source, format]) {
+      expect(step.if).toBe('${{ !cancelled() }}');
+      expect(step['continue-on-error']).toBeUndefined();
+    }
+    expect(walls.if).toBeUndefined();
+    expect(walls['continue-on-error']).toBeUndefined();
+  });
+
   it('is asked for in full by the workflow', () => {
-    const workflow = read('.github/workflows/next-core.yml');
-    const listed = [...workflow.matchAll(/^ +- part: (\d+)$/gmu)].map((m) => Number(m[1]));
-    expect(listed).toEqual([1, 2, 3, 4]);
-    expect(workflow).toContain('--shard="$PART/4"');
-    expect(workflow).toContain('name: next / core\n');
-    const { jobs } = parse(workflow);
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const { matrix, 'fail-fast': stops } = jobs.part.strategy;
+    const quiet = PARTS - quietParts(PARTS);
+    expect(Object.keys(matrix)).toEqual(['include']);
+    expect(stops).toBe(false);
+    expect(matrix.include).toEqual([
+      ...Array.from({ length: PARTS }, (_, i) => ({
+        part: i + 1,
+        label: `unit tests ${i + 1} of ${PARTS}${i < quiet ? '' : ', the timed ones'}`,
+      })),
+      { part: 'verifiers', label: 'shared-study verifiers' },
+      { part: 'walk', label: 'learner walk and lint' },
+    ]);
+    expect(jobs.part.if).toBeUndefined();
+    expect(jobs.part['continue-on-error']).toBeUndefined();
+    expect(jobs.core.name).toBe('next / core');
     const unit = jobs.part.steps.find((step) => step.run?.includes('--shard='));
+    expect(unit.if).toBe("${{ matrix.part != 'walk' && matrix.part != 'verifiers' }}");
+    expect(unit['continue-on-error']).toBeUndefined();
+    expect(unit.run).toContain(`--shard="$PART/${PARTS}"`);
+    expect(unit.run).toContain(
+      `if [ "$PART" -gt ${quiet} ]; then workers=--no-file-parallelism; fi`,
+    );
     expect(unit.run).toContain('--reporter=./scripts/prototype/core-report.mjs');
     expect(unit.run).toContain(
       'node scripts/prototype/core-report.mjs "$PART" "$CORE_OUT/unit.json"',
@@ -86,6 +147,24 @@ describe('the parts of next / core', () => {
     expect(jobs.core.needs).toEqual(['part', 'walls']);
     expect(jobs.core.if).toBe('${{ always() }}');
   });
+});
+
+describe('the one required answer', () => {
+  const ends = ['success', 'failure', 'cancelled', 'skipped', ''];
+  it.each(ends.flatMap((part) => ends.map((walls) => [part, walls])))(
+    'parts "%s", walls "%s": green only when both are a success',
+    (PARTS, WALLS) => {
+      const { core } = parse(read('.github/workflows/next-core.yml')).jobs;
+      expect(core.steps).toHaveLength(1);
+      const [{ env, run }] = core.steps;
+      expect(env).toEqual({
+        PARTS: '${{ needs.part.result }}',
+        WALLS: '${{ needs.walls.result }}',
+      });
+      const { status } = spawnSync('bash', ['-e', '-c', run], { env: { PARTS, WALLS } });
+      expect(status).toBe(PARTS === 'success' && WALLS === 'success' ? 0 : 1);
+    },
+  );
 });
 
 describe('the results of each part', () => {
@@ -149,7 +228,7 @@ describe('the results of each part', () => {
     const filtered = (plant) => {
       vi.stubEnv('SKY_PLANT', plant);
       const reporter = new CoreReporter();
-      reporter.onInit({ version: '4', config: { shard: { index: 1, count: 4 } } });
+      reporter.onInit({ version: '4', config: { shard: { index: 1, count: PARTS } } });
       return reporter.receipt.filtered;
     };
     try {
