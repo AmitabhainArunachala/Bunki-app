@@ -133,9 +133,11 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
   const row = (what, about, reveals, at) => ({ what, ...(about ? { about } : {}), reveals, at });
   const kanji = (literal) => ({ kind: 'kanji', literal });
   const word = (term, reading) => ({ kind: 'word', term, reading });
-  /** an answered, self-checked 職 meaning attempt prepared after the given help; returns its pieces */
+  /** past the 職 choice, which is practice and never a review (22 December 2026): the next prompt is the typed reading of 職業 */
+  const typed = (p, visit) => { p.act(visit, 'skip'); p.next(visit); return visit; };
+  /** an answered, self-checked 職業 reading attempt prepared after the given help; returns its pieces */
   async function preparedAttempt(p, help = [], { check = 'knew' } = {}) {
-    const visit = p.visit();
+    const visit = typed(p, p.visit());
     if (help.length) p.capture(visit, help);
     const id = p.act(visit);
     const prepared = p.prepare(visit, id, check);
@@ -178,9 +180,12 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     return 'rule absent: the course prepares unannotated candidates, and an annotated one is refused with no write';
   });
 
+  // 22 December 2026 (PR #219): an answer picked from four choices is practice that doesn't count. In October R1–R3 graded the
+  // 職 meaning choice. Good, Hard and Again are now asked of the typed reading of 職業, with help of the same three kinds. The
+  // choice before it is skipped: a skip shows nothing, so the only help is the help given here.
   const grade = async (rule, help) => {
     const p = page({ rule });
-    const visit = p.visit();
+    const visit = typed(p, p.visit());
     if (help.length) p.capture(visit, help);
     const id = p.act(visit);
     const outcome = await p.report(visit, id);
@@ -191,21 +196,35 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     assert.deepEqual([admitted.outcome.write, admitted.outcome.rating, admitted.outcome.capped], [true, 3, false]);
     assert.equal(admitted.p.calls(), 1);
     const call = admitted.p.lastCall();
+    assert.deepEqual([call.evidence.tests, call.evidence.item.term], ['reading', '職業'], 'the typed reading is what is graded');
     assert.deepEqual(call.evidence.help.map((h) => h.relevance), ['unrelated']);
     assert.ok(call.binding?.raw && call.binding.origins.length === 1, 'the hook got the retained admission');
     const legacy = await grade(false, [unrelated(1000)]);
     assert.deepEqual([legacy.outcome.write, legacy.outcome.rating, legacy.outcome.capped], [true, 2, true]);
-    return 'through the course: a 水 lookup before a 職 meaning check grades Good with the rule installed (Hard without it)';
+    return 'through the course: a 水 lookup before the typed reading of 職業 grades Good with the rule installed (Hard without it)';
   });
   await check('R2', 'r8', async () => {
-    const { outcome } = await grade(true, [row('teaching-card', word('職業', 'しょくぎょう'), ['reading', 'meaning', 'form'], 1000)]);
+    const { outcome } = await grade(true, [row('teaching-card', kanji('職'), ['meaning', 'form'], 1000)]);
     assert.deepEqual([outcome.write, outcome.rating, outcome.capped], [true, 2, true]);
-    return 'a 職業 teaching card is related to 職: Hard';
+    return 'a 職 teaching card is related to 職業: Hard';
   });
   await check('R3', 'r8', async () => {
-    const { outcome } = await grade(true, [row('dictionary-entry', kanji('職'), ['meaning', 'form'], 1000)]);
+    const { outcome } = await grade(true, [row('dictionary-entry', word('職業', 'しょくぎょう'), ['reading', 'meaning', 'form'], 1000)]);
     assert.deepEqual([outcome.write, outcome.rating], [true, 1]);
-    return 'looking up 職 itself before its meaning check: Again';
+    return 'looking up 職業 itself before its reading check: Again';
+  });
+  await check('R4', 'r8', async () => {
+    const helps = [[], [unrelated(1000)], [row('teaching-card', word('職業', 'しょくぎょう'), ['reading', 'meaning', 'form'], 1000)],
+      [row('dictionary-entry', kanji('職'), ['meaning', 'form'], 1000)]];
+    for (const rule of [true, false]) for (const wrong of [false, true]) for (const help of helps) {
+      const p = page({ rule }), before = p.record(), visit = p.visit();
+      if (help.length) p.capture(visit, help);
+      const id = p.act(visit, 'answer', wrong), check = wrong ? 'missed' : 'knew';
+      for (let press = 0; press < 2; press++) await p.ctx.reportKanjiCourseAttempt(visit, id, check);
+      await tick();
+      assert.deepEqual([p.calls(), p.writes(), p.record() === before, visit.hookOutcomes?.[id]], [0, 0, true, undefined]);
+    }
+    return 'a 職 choice, right or wrong, with any help, self-checked once and twice: no call, no write, the record byte for byte';
   });
 
   await check('W1', 'r8', async () => {
@@ -313,7 +332,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
   });
   await check('X3', 'r8', async () => {
     const p = page();
-    const visit = p.visit();
+    const visit = typed(p, p.visit());
     p.capture(visit, [unrelated(1000)]);
     p.capture(visit, [unrelated(1000)]);
     const ledger = p.ledger(visit);
@@ -345,7 +364,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
   });
   await check('K5', 'r8', async () => {
     const p = page();
-    const visit = p.visit();
+    const visit = typed(p, p.visit());
     p.capture(visit, [unrelated(1000)]);
     const id = p.act(visit);
     const release = p.h.locks.hold();
@@ -465,8 +484,8 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     // W5 1159's counterexample: the answer shown in one visit, then the menu or a new unit, then a correct answer
     const p = page();
     const first = p.visit();
-    p.capture(first, [row('dictionary-entry', kanji('職'), ['meaning', 'form'], 1000)]);
-    const second = p.visit();
+    p.capture(first, [row('dictionary-entry', word('職業', 'しょくぎょう'), ['reading', 'meaning', 'form'], 1000)]);
+    const second = typed(p, p.visit());
     const id = p.act(second);
     assert.equal(p.ledger(second).journeyId, p.ledger(first).journeyId, 'a new visit continues the page\u2019s ledger');
     assert.equal(p.ledger(second).sessionId, p.ledger(first).sessionId, 'and its learning session');
@@ -484,7 +503,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     assert.equal(q.ledger(before).unavailable, null, 'the earlier ledger is left as it was');
     // rows that predate the ledger keep a null origin
     const r = page();
-    const legacy = r.visit([row('teaching-card', kanji('織'), ['meaning', 'form'], 900)]);
+    const legacy = typed(r, r.visit([row('teaching-card', kanji('織'), ['meaning', 'form'], 900)]));
     const legacyId = r.act(legacy);
     assert.equal(r.ledger(legacy).origins[0], null, 'help from before the ledger keeps an unknown origin');
     assert.deepEqual(r.prepare(legacy, legacyId).binding.origins, [null]);
@@ -492,7 +511,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
   });
   await check('L6', 'r8', async () => {
     const p = page({ rule: false });
-    const visit = p.visit();
+    const visit = typed(p, p.visit());
     p.capture(visit, [unrelated(1000)]);
     const first = p.act(visit);
     const own = `course/${first}/answer-feedback`;
@@ -546,7 +565,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     p.capture(filled, Array.from({ length: 128 }, (_, i) => row('teaching-card', kanji('織'), ['meaning'], 1000 + i)));
     p.capture(filled, [unrelated(5000)]);
     assert.equal(p.ledger(filled).unavailable, 'help-limit');
-    const later = p.visit();
+    const later = typed(p, p.visit());
     const id = p.act(later);
     const before = p.record();
     const outcome = await p.report(later, id);
@@ -554,7 +573,7 @@ export async function r8Cases({ check, layer, program, core, fsrsApi, pin, mods,
     assert.equal(p.line(outcome), plain, 'and the course says why, in plain words');
     const q = page();
     q.deliberateBound = true;
-    const busy = q.visit();
+    const busy = typed(q, q.visit());
     const busyId = q.act(busy);
     q.run(`for (let i = 0; i < 96; i++) S.kanjiCourse.reviewLedger.records['r' + i] = Object.freeze({})`);
     assert.deepEqual(q.prepare(busy, busyId).reason, 'review-history-full', '96 prepared reviews on one page: the same honest refusal');

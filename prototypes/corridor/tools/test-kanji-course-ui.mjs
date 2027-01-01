@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 import { createCaller } from '../review-caller.mjs';
 import * as srsCoreModule from '../modules/srs-days.mjs';
 import { shownAttribution } from '../modules/article-source.mjs';
@@ -20,7 +21,7 @@ import { shownAttribution } from '../modules/article-source.mjs';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const source = read('../corridor.js') + '\n' + read('../modules/worlds.mjs');
+const source = read('../corridor.js') + '\n' + read('../modules/worlds.mjs') + '\n' + read('../modules/return.mjs');
 const courseSource = read('../kanji-course.js');
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 // The app has one Back control in its room bar. Lift its actual mount and
@@ -215,9 +216,11 @@ const checked = actions => {
 // focus remain synthetic; no browser layout or durable storage is exercised.
 function routeHarness() {
   const h = harness(), c = h.context;
+  Object.assign(h.S, { readerScroll: 0, readerLine: null });
   const noop = () => {};
   Object.assign(c, {
-    roomTransition: action => action(),
+    radicalVisits: createRadicalVisits({}),
+    learnerLevel: () => null, scaleReaderIndex: () => null, roomTransition: action => action(),
     learningSourceVisit: null, pendingReferenceCollection: null,
     referenceLibrary: { state: {}, keepScroll: noop, returnScroll: noop,
       entry: (type, id) => ({ type, id }) },
@@ -242,7 +245,7 @@ function routeHarness() {
     assert.ok(node, `actual route function ${name}`);
     return node;
   };
-  const routeNames = ['keepNavigationReturn', 'returnFromNavigation', 'foundationDoor', 'keepScroll',
+  const routeNames = ['readerLine', 'readerLineAway', 'returnToReaderLine', 'finishClampedReturn', 'kdxLevelGrade', 'keepNavigationReturn', 'returnFromNavigation', 'foundationDoor', 'keepScroll',
     'returnScroll', 'invokerKey', 'go', 'enterWord', 'recede'];
   // Lift through the actual mounted course door; unrelated finder lenses are
   // outside this route test. This uses the parsed statement, not a copied callback.
@@ -827,6 +830,8 @@ test('family teaching, choices and answer feedback share display keywords in bot
   }
 });
 
+// 22 December 2026 (PR #219): an answer picked from four choices is practice that doesn't count. In October this test graded
+// the 職 choice; the one explicit call, its evidence and its guard against a second press are now asked of a typed reading.
 test('family hook is explicit, once per attempt, after response and feedback; no schedule writer is called', async () => {
   const h = harness(), calls = [];
   let finish;
@@ -834,15 +839,16 @@ test('family hook is explicit, once per attempt, after response and feedback; no
     calls.push(evidence); return new Promise(resolve => { finish = resolve; });
   } };
   h.select('shiki-shoku'); h.click('kanji-course-preview');
-  h.setNow(1000); h.click('kanji-course-choice-職');
+  h.click('kanji-course-skip'); h.click('kanji-course-next');
+  h.setNow(1000); h.submit('しょくぎょう');
   assert.equal(calls.length, 0, 'response and feedback alone do not grade');
   const knew = h.byId('kanji-course-self-knew');
   h.setNow(1010); knew.fire('click'); knew.fire('click', {}, true);
   assert.equal(calls.length, 1);
   const call = calls[0];
-  assert.deepEqual(copy(call.item), { kind: 'kanji', literal: '職' });
+  assert.deepEqual(copy(call.item), { kind: 'word', term: '職業', reading: 'しょくぎょう' });
   assert.equal(call.surface, 'course:kanji-shiki-shoku-r1');
-  assert.equal(call.tests, 'meaning');
+  assert.equal(call.tests, 'reading');
   assert.equal(call.answeredAt, 1000);
   // HOOKS r8: the hook gets the prepared candidate exactly (W3's hookCandidate, the retained help); no extra clock
   assert.equal(Object.hasOwn(call, 'at'), false);
@@ -856,6 +862,288 @@ test('family hook is explicit, once per attempt, after response and feedback; no
   assert.equal(calls.length, 1, 'repaint/stale event cannot send again');
   assert.equal(h.commits.length, 0, 'W3 does not write a grade through course storage');
   assert.deepEqual(h.record.srs, {}); assert.deepEqual(h.record.revlog, []);
+});
+
+const selfChecks = h => h.elements.filter(element => /^kanji-course-self-/.test(element.id));
+test('pressing an old self-check after a choice records nothing, claims nothing and leaves the page usable', async () => {
+  for (const [choice, press] of [['職', 'knew'], ['職', 'missed'], ['木', 'missed']]) {
+    const h = harness(), calls = [];
+    h.context.window.__KAIRO_HOOKS__ = { report: async evidence => { calls.push(evidence); return { write: true, rating: 3 }; } };
+    h.select('shiki-shoku'); h.click('kanji-course-preview'); h.click(`kanji-course-choice-${choice}`);
+    const before = copy(h.record), visit = h.S.kanjiCourse, attemptId = visit.feedback.result.attemptId;
+    for (const button of selfChecks(h)) { button.fire('click'); button.fire('click', {}, true); await tick(); }
+    for (let i = 0; i < 2; i++) await h.context.reportKanjiCourseAttempt(visit, attemptId, press);
+    await tick();
+    assert.equal(calls.length, 0); assert.equal(h.commits.length, 0);
+    assert.deepEqual(copy(h.record), before);
+    assert.equal(visit.pending, false);
+    assert.doesNotMatch(h.text, /Recorded for review|Checking the review write/);
+    h.click('kanji-course-next');
+    assert.equal(h.course.currentPrompt(visit.run).kind, 'reading', 'the lesson goes on');
+  }
+});
+
+// Needs its other half in corridor.js, which no longer draws the self-check after a choice: red without it, green with it.
+test('after a choice the page says whether it was right and goes on; only a typed answer is offered for review', () => {
+  const h = harness();
+  h.context.window.__KAIRO_HOOKS__ = { report: () => assert.fail('nothing was pressed') };
+  h.select('shiki-shoku'); h.click('kanji-course-preview');
+  for (const [wrong, said] of [[false, /Correct/], [true, /One to practise again/]]) {
+    const prompt = h.course.currentPrompt(h.S.kanjiCourse.run);
+    h.click(`kanji-course-choice-${wrong ? prompt.choices.find(row => row.id !== prompt.answerId).id : prompt.answerId}`);
+    assert.match(h.text, said);
+    assert.equal(h.byId('kanji-course-next').disabled, false);
+    assert.deepEqual(selfChecks(h).map(element => element.id), [], 'a choice is never offered for review');
+    assert.doesNotMatch(h.text, /Did you know it|record for review/);
+    h.click('kanji-course-next');
+    h.submit('しょくぎょう');
+    assert.ok(selfChecks(h).some(element => element.id === 'kanji-course-self-missed'), 'a typed answer still is');
+    h.click('kanji-course-next');
+  }
+});
+
+test('after a choice the page stays as it is when its self-check arrives late, with a review hook and without one', async () => {
+  for (const hook of [true, false]) for (const [choice, press] of [['職', 'knew'], ['職', 'missed'], ['木', 'missed'], ['木', 'knew']]) {
+    const h = harness();
+    if (hook) h.context.window.__KAIRO_HOOKS__ = { report: () => assert.fail('a choice reached the review hook') };
+    h.select('shiki-shoku'); h.click('kanji-course-preview'); h.click(`kanji-course-choice-${choice}`);
+    const visit = h.S.kanjiCourse, run = visit.run, drawn = h.renderCount, text = h.text, record = copy(h.record);
+    await assert.doesNotReject(h.context.reportKanjiCourseAttempt(visit, visit.feedback.result.attemptId, press));
+    assert.strictEqual(visit.run, run);
+    assert.deepEqual(Object.keys(visit.hookOutcomes || {}), [], 'no outcome is kept for a choice');
+    assert.equal(h.renderCount, drawn); assert.equal(h.text, text); assert.deepEqual(copy(h.record), record);
+  }
+});
+
+const openRun = (unit, typedOnly) => {
+  const h = harness(); h.select(unit); h.click('kanji-course-preview');
+  if (typedOnly) {
+    h.S.kanjiCourse.run = vm.runInContext(`BunkiKanjiCourse.createRun('${unit}', { sessionId: 'late', targets: ['reading'] })`, h.context);
+    h.draw();
+  }
+  return h;
+};
+const formOf = h => h.elements.find(element => element.tagName === 'FORM');
+// A guard: no finger reaches a button that has left the page. But an event that fires late must not answer the question
+// that follows. Needs its other half in corridor.js, like the two tests above.
+test('a late press of an answered question leaves the next question, and the same one in a new round, alone', () => {
+  const old = h => {
+    const buttons = h.elements.filter(element => /^kanji-course-(choice-|reveal$|skip$)/.test(element.id)), typed = formOf(h);
+    return [...buttons.map(button => () => button.fire('click', {}, true)), ...(typed ? [() => typed.fire('submit')] : [])];
+  };
+  const untouched = (h, late) => {
+    const field = h.elements.find(element => element.id === 'kanji-course-answer');
+    if (field) { field.value = 'まだ'; field.fire('input'); }
+    const visit = h.S.kanjiCourse, { run, draft } = visit, text = h.text, drawn = h.renderCount;
+    for (const press of late) press();
+    assert.strictEqual(visit.run, run, 'the question is still open');
+    assert.equal(visit.feedback, null); assert.equal(visit.draft, draft);
+    assert.equal(h.text, text); assert.equal(h.renderCount, drawn);
+  };
+  const answer = (h, how) => {
+    const prompt = h.course.currentPrompt(h.S.kanjiCourse.run);
+    if (how !== 'answer') h.click(`kanji-course-${how}`);
+    else if (prompt.choices.length) h.click(`kanji-course-choice-${prompt.answerId}`);
+    else h.submit(prompt.acceptedAnswers[0]);
+    h.click('kanji-course-next');
+  };
+  // choices and typing in turn, typing only, and an older unit whose runs have no attempts
+  for (const [unit, typedOnly] of [['shiki-shoku'], ['shiki-shoku', true], ['shapes']]) for (const how of ['answer', 'reveal', 'skip']) {
+    const h = openRun(unit, typedOnly), late = [];
+    while (!h.S.kanjiCourse.run.complete) {
+      const buttons = old(h);
+      assert.ok(buttons.length >= 3, 'an answer, reveal and skip');
+      late.push(...buttons); answer(h, how);
+      if (!h.S.kanjiCourse.run.complete) untouched(h, late);
+    }
+    h.click('kanji-course-retake');
+    untouched(h, late);
+  }
+  // help that is kept while the question stays on the page changes its run, yet its own buttons still answer
+  const h = openRun('shiki-shoku'), button = h.byId('kanji-course-choice-職'), { run } = h.S.kanjiCourse;
+  h.context.kanjiCourseReferenceHelp(h.S.kanjiCourse, { t: 'kanji', id: '職' });
+  assert.notStrictEqual(h.S.kanjiCourse.run, run);
+  button.fire('click');
+  assert.equal(h.S.kanjiCourse.feedback.result.status, 'correct');
+});
+
+// What is typed belongs to the question it was typed for: it never stands in another one, and it is there again whenever its
+// own question is. A keyboard that composes kana can end its composition after Next. These need the other half in corridor.js.
+test('a late input or end of composition from an answered question never stands in another question', () => {
+  for (const event of ['input', 'compositionend']) for (const how of ['submit', 'reveal', 'skip'])
+    for (const [unit, typedOnly] of [['shiki-shoku', true], ['shiki-shoku'], ['shapes']]) {
+      const h = openRun(unit, typedOnly), visit = h.S.kanjiCourse, answered = [];
+      const late = () => answered.forEach(field => field.fire(event));
+      const walk = () => {
+        while (!visit.run.complete) {
+          const prompt = h.course.currentPrompt(visit.run);
+          late(); assert.equal(visit.draft, '');
+          if (prompt.kind === 'reading') {
+            h.draw();
+            const field = h.byId('kanji-course-answer'), own = prompt.acceptedAnswers[0];
+            assert.equal(field.value, '', `${prompt.wordKey} starts empty`);
+            field.value = own; field.fire('input');
+            late(); assert.equal(visit.draft, own);
+            h.draw();
+            const shown = h.byId('kanji-course-answer');
+            assert.equal(shown.value, own, `${prompt.wordKey} keeps its own text`);
+            if (how === 'submit') { formOf(h).fire('submit'); assert.equal(visit.feedback.result.status, 'correct'); }
+            else h.click(`kanji-course-${how}`);
+            answered.push(field, shown);
+          } else h.click(how === 'submit' ? `kanji-course-choice-${prompt.answerId}` : `kanji-course-${how}`);
+          late(); assert.equal(visit.draft, '');
+          h.click('kanji-course-next');
+        }
+        late(); assert.equal(visit.draft, '');
+      };
+      walk();
+      // the same questions in a new round, and only the missed ones after every answer was revealed
+      h.click(how === 'reveal' ? 'kanji-course-repair' : 'kanji-course-retake');
+      walk();
+      assert.ok(answered.length >= 12, 'three typed questions or more, in two rounds');
+    }
+});
+
+// With the journey on, respond() waits for the save. Here the act itself is the page's own and the test decides when, and
+// whether, the save ends; `moved` lets the course go on first, as it does while the help of an answer is still being kept.
+const savingRun = (h, { moved = false, fails = false } = {}) => {
+  const c = h.context, held = {};
+  const act = (...args) => { c.JOURNEY_WRITES = false; const result = c.kanjiCourseAct(...args); c.JOURNEY_WRITES = true; return result; };
+  c.JOURNEY_WRITES = true; c.kanjiJourneyFor ||= () => null;
+  c.kanjiJourneyAct = (...args) => {
+    const result = moved && act(...args);
+    return new Promise((resolve, reject) => {
+      held.end = async () => { if (fails) reject(new Error('save refused')); else resolve(result || act(...args)); await tick(); };
+    });
+  };
+  return held;
+};
+const typeInto = (field, text, event = 'input') => { field.value = text; field.fire(event); };
+
+test('while an answer is being saved its field keeps nothing for the next question', async () => {
+  for (const event of ['input', 'compositionend']) {
+    const h = openRun('shiki-shoku', true), visit = h.S.kanjiCourse, save = savingRun(h);
+    const first = h.byId('kanji-course-answer'); h.submit('しょくぎょう');
+    const waiting = h.byId('kanji-course-answer');
+    assert.equal(visit.pending, true); assert.notStrictEqual(waiting, first);
+    const late = () => { for (const field of [first, waiting]) typeInto(field, 'しょくぎょう', event); };
+    late(); await save.end();
+    assert.equal(visit.pending, false); assert.equal(visit.feedback.result.status, 'correct');
+    late(); h.click('kanji-course-next'); late(); h.draw();
+    assert.equal(h.course.currentPrompt(visit.run).wordKey, '知識');
+    assert.equal(h.byId('kanji-course-answer').value, '');
+  }
+});
+
+test('what is typed for the next question while the last answer is still being saved is there after Next', async () => {
+  for (const event of ['input', 'compositionend']) for (const fails of [false, true]) {
+    const h = openRun('shiki-shoku', true), visit = h.S.kanjiCourse, save = savingRun(h, { moved: true, fails });
+    h.submit('しょくぎょう');
+    h.S.view = 'search'; h.draw(); h.returnToLessons();
+    assert.equal(visit.pending, true); assert.equal(h.course.currentPrompt(visit.run).wordKey, '知識');
+    const field = h.byId('kanji-course-answer'); assert.equal(field.value, '');
+    typeInto(field, 'ちしき', event);
+    await save.end();
+    if (fails) assert.equal(visit.feedback, null);
+    else { assert.equal(visit.feedback.prompt.wordKey, '職業'); h.click('kanji-course-next'); }
+    assert.equal(h.byId('kanji-course-answer').value, 'ちしき');
+    h.context.JOURNEY_WRITES = false; formOf(h).fire('submit');
+    assert.equal(visit.feedback.prompt.wordKey, '知識'); assert.equal(visit.feedback.result.status, 'correct');
+  }
+});
+
+test('an answer whose save is refused stands in its field again, with what was corrected meanwhile', async () => {
+  for (const event of ['input', 'compositionend']) for (const how of ['submit', 'reveal', 'skip']) for (const corrected of [true, false]) {
+    const h = openRun('shiki-shoku', true), visit = h.S.kanjiCourse, save = savingRun(h, { fails: true });
+    const half = corrected ? 'しょくぎょ' : 'しょくぎょう';
+    typeInto(h.byId('kanji-course-answer'), half);
+    if (how === 'submit') formOf(h).fire('submit'); else h.click(`kanji-course-${how}`);
+    assert.equal(visit.pending, true);
+    if (corrected) typeInto(h.byId('kanji-course-answer'), 'しょくぎょう', event);
+    await save.end();
+    assert.equal(visit.pending, false); assert.equal(visit.feedback, null); assert.equal(visit.run.responses.length, 0);
+    assert.equal(h.byId('kanji-course-answer').value, 'しょくぎょう', `${how}, ${corrected ? 'corrected' : 'as sent'}`);
+    h.context.JOURNEY_WRITES = false; formOf(h).fire('submit');
+    assert.equal(visit.run.responses.length, 1); assert.equal(visit.feedback.result.status, 'correct');
+    h.click('kanji-course-next'); assert.equal(h.byId('kanji-course-answer').value, '');
+  }
+});
+
+test('a question that comes round again starts empty', async () => {
+  for (const unit of ['shiki-shoku', 'shapes']) {
+    const h = openRun(unit, unit === 'shiki-shoku'), visit = h.S.kanjiCourse, save = savingRun(h);
+    const last = visit.run.promptIds.at(-1); // the one question missed, and so the first of the next round
+    while (!visit.run.complete) {
+      const prompt = h.course.currentPrompt(visit.run);
+      if (prompt.kind === 'reading') {
+        typeInto(h.byId('kanji-course-answer'), prompt.id === last ? 'まちがい' : prompt.acceptedAnswers[0]); formOf(h).fire('submit');
+      } else h.click(`kanji-course-choice-${prompt.answerId}`);
+      await save.end(); h.click('kanji-course-next');
+    }
+    h.click('kanji-course-keep-result'); h.commits[0].resolve(true); await tick();
+    h.click('kanji-course-repair');
+    assert.deepEqual([...visit.run.promptIds], [last]);
+    assert.equal(h.byId('kanji-course-answer').value, '', `${unit}: nothing of the first round`);
+  }
+  // a round of one question whose save fails only after the course has gone on: the round after it starts empty too
+  const h = openRun('shiki-shoku', true), visit = h.S.kanjiCourse;
+  h.submit('しょくぎょう'); h.click('kanji-course-next'); h.submit('ちしき'); h.click('kanji-course-next');
+  h.click('kanji-course-reveal'); h.click('kanji-course-next');
+  h.click('kanji-course-keep-result'); h.commits[0].resolve(true); await tick();
+  h.click('kanji-course-repair');
+  const { id } = h.course.currentPrompt(visit.run), save = savingRun(h, { moved: true, fails: true });
+  typeInto(h.byId('kanji-course-answer'), 'まち'); h.click('kanji-course-reveal');
+  await save.end(); assert.equal(visit.run.complete, true); h.click('kanji-course-repair');
+  assert.equal(visit.run.round, 2); assert.equal(h.course.currentPrompt(visit.run).id, id);
+  assert.equal(h.byId('kanji-course-answer').value, '');
+});
+
+test('what is typed for the open question survives a redraw, help, another tab, the tray and the page of its word', () => {
+  for (const event of ['input', 'compositionend']) for (const [unit, typedOnly] of [['shiki-shoku', true], ['shapes']]) {
+    const h = openRun(unit, typedOnly), visit = h.S.kanjiCourse;
+    while (h.course.currentPrompt(visit.run).kind !== 'reading') { h.click('kanji-course-skip'); h.click('kanji-course-next'); }
+    const { wordKey, acceptedAnswers: [reading] } = h.course.currentPrompt(visit.run);
+    const type = (field, text) => { typeInto(field, text, event); assert.equal(visit.draft, text); };
+    const away = {
+      redraw: () => h.draw(),
+      // help that leaves the page standing: the run is another one, the field is the same and still keeps what is typed
+      help: () => {
+        const field = h.byId('kanji-course-answer'), { run } = visit;
+        h.context.kanjiCourseReferenceHelp(visit, { t: 'word', id: '組織', reading: 'そしき' });
+        if (typedOnly) assert.notStrictEqual(visit.run, run);
+        type(field, 'typed on'); h.draw(); return 'typed on';
+      },
+      tab: () => { h.S.view = 'search'; h.draw(); h.returnToLessons(); },
+      // the door of a character of this very unit: an older unit's run is made anew by it
+      practice: () => {
+        const node = { t: 'kanji', id: unit === 'shapes' ? '森' : '職' }, { run } = visit;
+        h.S.stack = [node]; assert.equal(h.context.openKanjiCourseUnit(node, new Element('button')), true);
+        assert.strictEqual(h.S.kanjiCourse, visit);
+        if (run.mode === 'preview') assert.notStrictEqual(visit.run, run);
+      },
+      // from the tray another unit is opened by its character: it starts with no text, and Back brings this one's again
+      tray: () => {
+        const field = h.byId('kanji-course-answer'), node = { t: 'kanji', id: '雨' }, sheet = new Element('section');
+        h.S.view = 'tray'; h.S.stack = [node]; h.draw();
+        h.context.renderKanjiCourseDoor(sheet, node); sheet.children[0].fire('click');
+        h.click('kanji-course-practise'); field.fire(event);
+        assert.notStrictEqual(h.S.kanjiCourse, visit); assert.equal(h.S.kanjiCourse.draft, '');
+        h.back(); assert.strictEqual(h.S.kanjiCourse, visit); h.returnToLessons();
+      },
+      ...(typedOnly ? { word: () => { h.click('kanji-course-entry-word'); assert.equal(h.S.view, 'word'); h.returnToLessons(); } } : {}),
+    };
+    for (const [way, go] of Object.entries(away)) {
+      const before = h.byId('kanji-course-answer'); type(before, way);
+      const text = go() ?? way, field = h.byId('kanji-course-answer');
+      assert.notStrictEqual(field, before); assert.equal(field.value, text, `${wordKey}: ${way}`);
+      // the field that was replaced has left the page: a composition that ends there now must not undo what was typed since
+      type(field, `${way}, then more`);
+      before.isConnected = false; typeInto(before, 'しょ', event);
+      h.draw(); assert.equal(h.byId('kanji-course-answer').value, `${way}, then more`, `${wordKey}: late after ${way}`);
+    }
+    type(h.byId('kanji-course-answer'), reading); h.draw(); formOf(h).fire('submit');
+    assert.equal(visit.feedback.result.status, 'correct');
+  }
 });
 
 test('dictionary assistance is retained on the exact word attempt and precedes its answer cutoff', async () => {
@@ -897,6 +1185,8 @@ test('family reveal, skip, known-wrong answer and absent hook cannot manufacture
   const prompt = h.course.currentPrompt(h.S.kanjiCourse.run);
   h.click(`kanji-course-choice-${prompt.choices.find(row => row.id !== prompt.answerId).id}`);
   assert.equal(h.elements.some(element => element.id === 'kanji-course-self-knew'), false);
+  h.click('kanji-course-next'); h.submit('ちがう');
+  assert.equal(h.elements.some(element => element.id === 'kanji-course-self-knew'), false);
   assert.equal(calls.length, 0);
   h.click('kanji-course-self-missed'); await tick();
   assert.deepEqual(copy(calls[0].answer), { selfCheck: 'missed' });
@@ -909,7 +1199,8 @@ test('uncertain hook result is terminal and stale owner does not receive its con
   h.context.window.__KAIRO_HOOKS__ = { report: () => {
     calls++; return new Promise((_resolve, failure) => { reject = failure; });
   } };
-  h.select('shiki-shoku'); h.click('kanji-course-preview'); h.click('kanji-course-choice-職');
+  h.select('shiki-shoku'); h.click('kanji-course-preview'); h.click('kanji-course-skip');
+  h.click('kanji-course-next'); h.submit('しょくぎょう');
   const visit = h.S.kanjiCourse, attemptId = visit.feedback.result.attemptId;
   h.click('kanji-course-self-knew');
   h.changeEpoch(); const renders = h.renderCount;
