@@ -2,6 +2,7 @@ import { shapeLabelsFor, shapeHeading } from './shape-labels.mjs';
 import { shapeIndexFor } from './shape-families.mjs';
 import { shapeTails } from '../data/share_alike/shape-tails.mjs';
 import { wordKanjiContext } from '../corridor.js';
+import { articleWordAt } from './article-words.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 import { owns } from './host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
@@ -19,7 +20,7 @@ import { scaleNodeBelongs } from './return.mjs';
 import { endOfStudyDay } from './study-day.mjs';
 import { learnerSourceLabel, shownAttribution } from './article-source.mjs';
 import { teacherSentence } from './teacher.mjs';
-import { openSlip, wordRow } from './word-entry.mjs';
+import { openSlip, takenContext, wordRow } from './word-entry.mjs';
 
 function GRAMMARS() {
   return D.grammar || GRAMMAR;
@@ -405,19 +406,41 @@ function kanjiQuestStructural(journey) {
   return !view.root || KANJI_QUEST_STRUCTURAL.includes(view.phase);
 }
 
-function kanjiQuestSeed(node, module) {
+function kanjiQuestSeed(node, module, previous = false) {
   // an imported source's context beside a passage index is conflicting provenance (W5 2000): no quest, never a passage seed
   if (node?.t !== 'word' || node.id !== '職業' || node.sourceContext != null) return null;
-  const sentence = teacherSentence(node);
-  const token = sentence?.p.tokens[sentence.index];
-  if (!sentence || token?.b !== node.id) return null;
-  const nth = kanjiQuestSentences(sentence.p).filter((s) => s.end <= sentence.start && s.quote === sentence.quote).length;
+  const current = teacherSentence(node);
+  const token = current?.p.tokens[current.index];
+  if (!current || token?.b !== node.id) return null;
+  const spans = kanjiQuestSentences(current.p, previous);
+  const sentence = previous ? spans.find(s => s.start <= current.index && current.index < s.end) : current;
+  if (!sentence) return null;
+  if (previous) {
+    if (!token.c || kataToHira(token.r || '') !== 'しょくぎょう' || (node.reading && kataToHira(node.reading) !== 'しょくぎょう')) return null;
+    sentence.index = current.index;
+  }
+  const nth = spans.filter((s) => s.end <= sentence.start && s.quote === sentence.quote).length;
+  // An earlier paragraph boundary can change the ordinal even when this sentence did not split.
+  // A key naming another occurrence under the other cut cannot be created or resumed here.
+  const other = kanjiQuestSentences(current.p, !previous).filter(s => s.quote === sentence.quote)[nth];
+  if (other && (previous || other.start !== sentence.start)) return null;
   return module.questSeed({ source: 'passage', passage: sentence.p.id, quote: sentence.quote, nth,
     offset: sentence.p.tokens.slice(sentence.start, sentence.index).map((t) => t.s).join('').length, surface: token.s, word: node.id });
 }
 
-function kanjiQuestSentences(p) {
+function kanjiQuestSentences(p, previous = false) {
   const sentences = [];
+  if (previous) {
+    if (!Array.isArray(p.paras) || !p.paras.length) return sentences;
+    for (let i = 0; i < p.tokens.length;) {
+      const old = takenContext({ ctx: { p: p.id, i, scope: 'sent' } }, null, true);
+      if (!old?.tokens.length || old.start !== i) return [];
+      const end = i + old.tokens.length;
+      sentences.push({ p, start: i, end, quote: old.tokens.map(t => t.s).join('') });
+      i = end;
+    }
+    return sentences;
+  }
   for (let index = 0; index < p.tokens.length;) {
     const sentence = teacherSentence({ from: { passage: p.id, index } });
     if (!sentence || sentence.end <= index) break;
@@ -457,10 +480,17 @@ function kanjiQuestStale(seed, redraw = null) {
     : load('archive-index', () => ensureArchiveIndex());
   if (!p.tokens) return typeof ensureArticle === 'function' ? load(`passage:${p.id}`, () => ensureArticle(p)) : 'unverifiable';
   const sentence = kanjiQuestSentences(p).filter((s) => s.quote === at.quote)[at.nth];
-  if (!sentence) return 'changed';
-  // the selected word, recomputed in the current tokens: a token starting at the stored offset with the stored surface and base
+  if (!sentence && (seed.kind !== 'reading' || Object.keys(seed).length !== 2 ||
+      Object.keys(at).length !== 7 || at.word !== '職業')) return 'unverifiable';
+  const prior = kanjiQuestSentences(p, true).filter(s => s.quote === at.quote)[at.nth];
+  if (sentence && prior && sentence.start !== prior.start) return 'unverifiable';
+  const span = sentence || prior;
+  if (!span) return 'changed';
+  // Recompute the exact occurrence inside the whole sentence, never a substring.
   let offset = 0;
-  for (let index = sentence.start; index < sentence.end; index += 1) {
+  for (let index = span.start; index < span.end; index += 1) {
+    if (!sentence && offset === at.offset && (!p.tokens[index].c ||
+        kataToHira(p.tokens[index].r || '') !== 'しょくぎょう')) return 'unverifiable';
     if (offset === at.offset) return p.tokens[index].s === at.surface && p.tokens[index].b === at.word ? false : 'unverifiable';
     offset += p.tokens[index].s.length;
   }
@@ -693,7 +723,60 @@ function kanjiQuestSummary(main, visit, button, start) {
   for (const id of settle.pending ? [] : settle.lines) line(id);
 }
 
-function sentenceKept(node) {
+// Keep belongs to this sentence. Discuss belongs to the selected word and occurrence.
+function keptTutorWord(node, root, sha256, teacherContextCanonicalText, selected = null, discuss = false) {
+  if (!Array.isArray(root?.entries) || !root.entries.length) return null;
+  const ref = node?.sourceContext;
+  if (ref && (ref.sourceKind !== 'bundled-passage' || (node.from &&
+      (ref.sourceId !== node.from.passage || ref.index !== node.from.index)))) return null;
+  const now = teacherSentence(ref ? { from: { passage: ref.sourceId, index: ref.index } } : node);
+  if (!now) return null;
+  const { p, index } = now, token = p.tokens[index], id = node.id ?? token.b;
+  const source = e => e?.sourceKind === 'bundled-passage' && e.sourceId === p.id;
+  const entries = root.entries.filter(source);
+  if (!entries.length) return null;
+  const digest = sha256(JSON.stringify(p.tokens.map(t => t.s)));
+  const valid = e => {
+    if (!source(e) || e.sourceDigest !== digest) return false;
+    try { return e.id === 'teacher-context:' + sha256(teacherContextCanonicalText(e)); } catch { return false; }
+  };
+  const current = e => e.start === now.start && e.end === now.end && e.quote === now.quote;
+  const type = node.t || 'word';
+  const target = e => e.index === index && (e.target ? e.target.type === type && e.target.id === id :
+    !['word', 'kanji', 'grammar', 'particle'].includes(type));
+  // An old quotation may span paragraphs. Only the part with the original target was kept.
+  // The saved mark is shared. Discuss still needs the exact word and occurrence.
+  const wider = e => {
+    if (e.index < now.start || e.index >= now.end) return false;
+    if (discuss && e.index === index && type === 'word' && e.target?.type === 'word' && !ref) {
+      // A name's page can cover several tokens. Its slip kept the token at this exact place.
+      const whole = articleWordAt(token, { passage: p.id, at: offset => {
+        const i = index + offset;
+        return i >= now.start && i < now.end ? p.tokens[i] : null;
+      } });
+      const alternate = whole && ((id === whole.b && e.target.id === token.b) ||
+        (id === token.b && e.target.id === whole.b));
+      if (!id || (e.target.id !== id && !alternate)) return false;
+      if (node.reading) {
+        const reading = whole?.b === id && id !== token.b ? whole.r : tokenReading(token);
+        if (!reading || kataToHira(node.reading) !== kataToHira(reading)) return false;
+      }
+    }
+    const old = takenContext({ ctx: { p: p.id, i: e.index, scope: 'sent' } }, null, true);
+    return old && e.start === old.start && e.end === old.start + old.tokens.length &&
+      e.quote === old.tokens.map(t => t.s).join('');
+  };
+  const exact = e => target(e) && (current(e) || wider(e)) && valid(e);
+  if (ref && (!valid(ref) || !(current(ref) || wider(ref)))) return null;
+  if (selected && !exact(selected)) return null;
+  return entries.find(e => e.id === selected?.id && exact(e)) ||
+    entries.find(e => current(e) && (!discuss || target(e)) && valid(e)) ||
+    entries.find(e => (!discuss || target(e)) && wider(e) && valid(e)) || null;
+}
+
+function sentenceKept(node, sha256, teacherContextCanonicalText) {
+  if (!node?.sourceContext || node.sourceContext.sourceKind === 'bundled-passage')
+    return !!keptTutorWord(node, S.teacherContexts, sha256, teacherContextCanonicalText);
   const quote = node?.sourceContext?.quote || teacherSentence(node)?.quote || '';
   return !!quote && (S.teacherContexts?.entries || []).some((entry) => entry.quote === quote);
 }
@@ -1303,13 +1386,14 @@ function wwPassageIndex(p) {
 
 function wwSentences(p, test, cap, out) {
   if (D.discoveryArticle?.(p) === false) return;
+  const boundaries = Array.isArray(p.paras) ? new Set(p.paras) : null;
   let sentence = [];
   let start = 0;
   let hit = -1;
   for (const [index, t] of p.tokens.entries()) {
     sentence.push(t);
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
-    if (['。', '！', '？'].includes(t.s)) {
+    if (boundaries?.has(index + 1) || ['。', '！', '？'].includes(t.s)) {
       if (hit >= 0 && sentence.length <= 80 && D.automaticExample?.({ tokens: sentence, targetOffset: hit }) !== false) {
         out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
         if (out.length >= cap) return;
@@ -3673,4 +3757,4 @@ function worldName(t) {
   }[t.id]);
 }
 
-export { _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };
+export { _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, keptTutorWord, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };
