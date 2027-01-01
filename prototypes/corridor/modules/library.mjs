@@ -5,6 +5,7 @@ import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
+import { mountRadicalRoomHero, radicalRoomTileGlyph, renderRadicalRoomAlikes, renderRadicalRoomFold } from './radical-room.mjs';
 import { markStripMore } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
@@ -588,7 +589,9 @@ function kanjiTile(c, node, { reading = false } = {}) {
   const cell = el('button', 'cat-cell');
   cell.type = 'button';
   cell.dataset.kanji = c;
-  cell.append(el('span', 'cat-glyph', c));
+  const glyph = el('span', 'cat-glyph', c);
+  if (typeof radicalRoomTileGlyph === 'function') radicalRoomTileGlyph(glyph, c, node, D.strokes);
+  cell.append(glyph);
   if (reading) {
     const said = [...(record?.on || []).slice(0, 1), ...(record?.kun || []).slice(0, 1)]
       .map((r) => String(r).replace(/[.．-]/gu, '')).filter(Boolean).join('・');
@@ -772,6 +775,17 @@ function renderRadicalPage(sheet, node) {
   }
   hero.append(glyph, names);
   sheet.append(hero);
+  if (typeof mountRadicalRoomHero === 'function') {
+    mountRadicalRoomHero(glyph, shown, D.strokes, tx(`${shown}の書き順`, `${shown} stroke order`));
+  }
+  const alikeSlot = el('div', 'radical-alikes');
+  sheet.append(alikeSlot);
+  if (typeof renderRadicalRoomAlikes === 'function') {
+    renderRadicalRoomAlikes(alikeSlot, node, shown, tx, go, (num) => {
+      const r = describeRadical(D.radInfo?.[num]);
+      return r ? radicalPageGlyph(r, { value: num }) : '';
+    }, (num) => D.radInfo?.[num]?.name || '');
+  }
 
   const state = kanjiFactsState();
   kanjiFactsStatus(sheet, state, 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
@@ -794,14 +808,14 @@ function renderRadicalPage(sheet, node) {
   const far = (c) => (learner ? levelDistance(kanjiLevelNumber(c), learner) : 0);
   const order = (a, b) => far(a) - far(b) || (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
     (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
+  const sections = [];
   const section = (ja, en, list, id) => {
     if (!list.length) return;
     const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
     head.dataset.sec = id;
     head.dataset.uiContentValue = [rad.name, rad.base, rad.glyph, rad.form, rad.foot?.form, rad.foot?.name].filter(Boolean).join('|');
-    const grid = el('div', 'cat-grid radical-grid');
-    for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
-    sheet.append(head, grid);
+    const sorted = [...list].sort(order);
+    sections.push({ head, id, list: sorted, tiles: sorted.map((c) => kanjiTile(c, node, { reading: true })) });
   };
   const everyday = chars.filter((c) => rank[level(c)] !== undefined && D.kanji[c]);
   const rest = chars.filter((c) => !everyday.includes(c));
@@ -819,6 +833,30 @@ function renderRadicalPage(sheet, node) {
   const inside = [...new Set([rad.glyph, rad.form].flatMap((part) => D.radicals?.[part]?.kanji || []))]
     .filter((c) => !filed.has(c) && D.kanji[c]);
   section(`${rad.glyph}が中にある漢字 — ${inside.length}字`, `${rad.glyph} inside other kanji · ${inside.length}`, inside, 'radical-inside');
+  if (typeof renderRadicalRoomFold === 'function') {
+    // A page opened by its sign is drawn from a copy of its frame; the folds stay with the frame itself.
+    const top = S.stack.at(-1);
+    const frame = top?.t === node.t && top?.id === node.id ? top : node;
+    renderRadicalRoomFold(sheet, frame, sections, tx, kanjiLevelNumber, learner ? Number(String(learner).slice(1)) : null);
+  } else {
+    for (const { head, tiles } of sections) {
+      const grid = el('div', 'cat-grid radical-grid');
+      grid.append(...tiles);
+      sheet.append(head, grid);
+    }
+  }
+  const sources = el('details', 'entry-sources');
+  sources.id = 'entry-sources';
+  sources.dataset.japaneseLookup = 'off';
+  sources.append(el('summary', '', tx('出典', 'Sources')));
+  const credit = el('p', 'dictionary-credit');
+  const creditLink = el('a', '', 'KanjiVG — Ulrich Apel · CC BY-SA 3.0');
+  creditLink.href = 'https://kanjivg.tagaini.net/';
+  creditLink.target = '_blank';
+  creditLink.rel = 'noopener noreferrer';
+  credit.append(el('span', '', tx('部首の画: ', 'Radical strokes: ')), creditLink);
+  sources.append(credit);
+  sheet.append(sources);
 }
 
 function articleFingerprint(p) {
