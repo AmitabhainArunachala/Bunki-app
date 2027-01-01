@@ -2,7 +2,7 @@
 // Read-only. Consent, permission, text and records all come from the caller and stay in this call.
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted, listedUnder } from './encounter-library.mjs';
-import { projectEncounterEvidence } from './encounter-evidence.mjs';
+import { captureLines, projectEncounterEvidence } from './encounter-evidence.mjs';
 import { partnerHints, readingStarts } from './encounter-pairs.mjs';
 import { readingLeaves } from './reading-leaves.mjs';
 import { automaticExampleLine } from './word-examples.mjs';
@@ -71,8 +71,9 @@ const captureHint = (row) => ({
   kind: CAPTURE_KINDS.get(row.kind),
   at: row.ts,
   passage: row.contextTaskKey,
-  matches: ({ quote, surface, word }) =>
-    quote === row.contextSentence && surface === row.surface && word === row.lemma,
+  matches: (anchor, article) =>
+    anchor.surface === row.surface && anchor.word === row.lemma &&
+    captureLines(article, anchor).includes(row.contextSentence),
 });
 const takenHint = (row) => ({
   kind: 'kept',
@@ -112,7 +113,7 @@ function plausibleAnchors(article, hints) {
   const anchors = new Map();
   for (const { matches } of hints) {
     if (anchors.size === MAX_ANCHORS) break;
-    const anchor = attempt(() => occurrences.find(matches));
+    const anchor = attempt(() => occurrences.find(item => matches(item, article)));
     if (anchor) anchors.set(anchor.index, anchor);
   }
   return [...anchors.values()];

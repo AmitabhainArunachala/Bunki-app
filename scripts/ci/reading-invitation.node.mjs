@@ -594,3 +594,22 @@ test('a chosen level protects the front from a much harder destination', async (
     hard.id,
   );
 });
+
+test('Another page finds the same origin from either Reader line and keeps an already seen target out', async () => {
+  const dawn = { ...page('dawn', [ink('朝'), ink('山の'), moon, ink('。')]), paras: [1] };
+  const sea = { ...page('sea', [ink('夜'), ink('海の'), moon, ink('。')]), paras: [1] };
+  const origin = at(dawn, 2), target = at(sea, 2);
+  const old = cap(origin, 20), local = cap({ ...origin, quote: '山の月。' }, 20);
+  const { ask } = await setup([dawn, sea, three], [old]);
+  const prior = await ask();
+  assert.deepEqual(prior.source, source(origin));
+  assert.equal(prior.leaves.length, 2);
+  assert.deepEqual(await ask({ getCaptures: () => [local] }), prior);
+  const seen = cap({ ...target, quote: '海の月。' }, 5);
+  const next = await ask({ getCaptures: () => [local, seen] });
+  assert.deepEqual(next.leaves.map(leaf => leaf.target), [c]);
+  assert.deepEqual(next.leaves[0].origin, origin);
+  assert.equal(await ask({ getCaptures: () => [{ ...local, reading: 'がつ' }] }), null);
+  assert.equal(await ask({ getCaptures: () => [cap({ ...origin, quote: '月。' })] }), null);
+  assert.equal(await ask({ getCaptures: () => [local], allowed: id => id !== dawn.id }), null);
+});

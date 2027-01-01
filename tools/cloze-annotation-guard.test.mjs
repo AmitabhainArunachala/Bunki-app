@@ -668,3 +668,55 @@ test('wired corridor.js Review, Learn, reading probe, and voice-layer guard all 
     /if \(!rv\.revealed && !safeCloze\(cloze\)\) \{\s*clozeWithheld = true;\s*cloze = null;\s*\}/u,
   );
 });
+
+test('a one-word heading still shows its original sentence and English on the answer', async () => {
+  const { reviewCard } = await import('./support/review-card.mjs');
+  const word = { s: '助け', b: '助け', r: 'たすけ', c: true };
+  const period = { s: '。', b: '。', r: '' };
+  const tokens = [word, period];
+  for (const reps of [1, 2]) {
+    const card = await reviewCard({
+      word: word.b, reading: word.r, reps,
+      passages: [{ id: 'rain', file: 'rain.json', tokens, english: [[0, 2, 'Help.']] }],
+      saved: { passage: 'rain', start: 0, tokens },
+    });
+    assert.equal(card.find('.review-front')?.textContent, word.s);
+    assert.ok(!card.find('.review-cloze'));
+    card.turn();
+    assert.equal(card.find('.review-cloze')?.textContent, '助け。');
+    assert.equal(card.find('.review-english')?.textContent, 'Help.');
+  }
+});
+
+test('a clue must survive hiding repeated words and their reading notes', () => {
+  const title = { s: '学校', b: '学校', r: 'がっこう', c: true };
+  const plain = (s) => ({ s, c: false });
+  const matches = (token) => token.b === title.b;
+  for (const tokens of [
+    [title], [title, plain('。')], [title, plain('、'), title],
+    [title, plain('（がっこう）'), plain('！')],
+  ]) {
+    const plan = planSafeClozePrompt(tokens, matches, [title.r]);
+    assert.equal(plan.withhold, true);
+    assert.equal(plan.cells, null);
+    assert.equal(plan.printWord, true);
+    assert.equal(buildSafeLearnParts(tokens, matches, [title.r]), null);
+  }
+  for (const clue of ['へ', '駅', '３', 'A']) {
+    const plan = planSafeClozePrompt([title, plain(clue)], matches, [title.r]);
+    assert.equal(plan.withhold, false);
+    assert.equal(renderCells(plan.cells), '＿＿＿' + clue);
+  }
+  const probe = planSafeClozePrompt([title], matches, [title.r], { blankTarget: false });
+  assert.equal(probe.withhold, false);
+  assert.equal(renderCells(probe.cells), title.s);
+  const unsafe = planSafeClozePrompt([title, plain('（がっこう')], matches, [title.r]);
+  assert.equal(unsafe.withhold, true);
+  assert.notEqual(unsafe.printWord, true);
+  // A selected question and its masked text have separate responsibilities.
+  const mask = { requireClue: false };
+  const name = [title, plain('（がっこう）'), plain('。')];
+  assert.equal(renderCells(planSafeClozePrompt(name, matches, [title.r], mask).cells), '＿＿＿。');
+  assert.equal(planSafeClozePrompt(name, matches, [title.r]).printWord, true);
+  assert.equal(planSafeClozePrompt([title, plain('（がっこう')], matches, [title.r], mask).withhold, true);
+});
