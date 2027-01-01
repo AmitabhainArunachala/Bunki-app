@@ -2080,11 +2080,22 @@
     attempt.exposure = [{ what: 'answer-feedback', about: familyItem(prompt), reveals: [prompt.kind], at }];
     return freeze(next);
   }
+  // An answer picked from a list of choices is practice that doesn't count (the rule of 2026-12-22): one in four is right
+  // by luck. Only a typed answer may be offered for review. The screen asks this while it draws, so it never throws for
+  // a run without attempts or an attempt of another run.
+  function reviewable(run, attemptId) {
+    if (run?.schemaVersion !== 2) return false;
+    const byId = checkedFamilyRun(run);
+    const index = run.attempts.findIndex(attempt => attempt.attemptId === attemptId);
+    return index >= 0 && run.responses[index]?.action === 'answer' && !byId.get(run.promptIds[index]).choices.length;
+  }
   function selfCheck(run, attemptId, check, at) {
     const index = attemptAt(run, attemptId), attempt = run.attempts[index];
     const prompt = prompts(FAMILY_UNIT, run.targets).find(value => value.id === attempt.promptId);
     insist(['knew', 'missed'].includes(check) && finiteTime(at) && attempt.feedbackAt !== null &&
       at >= attempt.feedbackAt && (check !== 'knew' || outcome(prompt, run.responses[index]) === 'correct'), 'course-self-check-invalid');
+    // After a choice there is nothing to record, however often it is pressed. A run kept from before may hold a check; it stays.
+    if (!reviewable(run, attemptId)) return run;
     if (attempt.selfCheck !== null) {
       insist(attempt.selfCheck === check, 'course-self-check-already-recorded');
       return run;
@@ -2102,7 +2113,7 @@
   }
   function hookCandidate(run, attemptId) {
     const index = attemptAt(run, attemptId), attempt = run.attempts[index], response = run.responses[index];
-    if (response?.action !== 'answer' || attempt.feedbackAt === null || attempt.selfCheck === null) return null;
+    if (!reviewable(run, attemptId) || attempt.feedbackAt === null || attempt.selfCheck === null) return null;
     const prompt = prompts(FAMILY_UNIT, run.targets).find(value => value.id === attempt.promptId);
     if (attempt.selfCheck === 'knew' && outcome(prompt, response) !== 'correct') return null;
     return freeze({ kind: 'attempt', item: familyItem(prompt), surface: FAMILY_SURFACE,
@@ -2131,5 +2142,5 @@
   }
   return freeze({ catalog, counts, unitForCharacter, listUnits, getUnit, lessonId, createRun, currentPrompt, asPractice,
     answer, reveal, skip, summary, retry, retryRecorded, toLessonEvidence, normalizeKana,
-    unitForTask, taskTarget, taskForReference, currentAttempt, plainPrompt, recordHelp, showFeedback, selfCheck, hookCandidate });
+    unitForTask, taskTarget, taskForReference, currentAttempt, plainPrompt, recordHelp, showFeedback, reviewable, selfCheck, hookCandidate });
 });

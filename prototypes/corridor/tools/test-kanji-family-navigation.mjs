@@ -336,6 +336,7 @@ function answerAndRate(h, visit) {
   h.setNow(2000);
   h.context.kanjiCourseAct(visit, 'answer', prompt.acceptedAnswers[0]);
   visit.run = c.selfCheck(visit.run, attemptId, 'knew', 2001);
+  if (prompt.kind === 'meaning') return { candidate: c.hookCandidate(visit.run, attemptId) };
   const prepared = h.context.kanjiCoursePrepareReview(visit, attemptId, c.hookCandidate(visit.run, attemptId));
   assert.ok(prepared.details, prepared.reason);
   return srsCore.decideReview(clone(prepared.details.candidate), { state: 0, last_review: null },
@@ -359,7 +360,19 @@ test('F10 unstudied reading and remote-host paraphrase give Again through the re
         assert.ok(visit.referenceHelp.some(row => JSON.stringify(row.about) === JSON.stringify(scenario.expected) &&
           row.reveals.includes(scenario.kind)));
       }
-      const result = answerAndRate(h, visit);
+      const { attemptId } = h.course.currentAttempt(visit.run), result = answerAndRate(h, visit);
+      // the control that needs no grade: the help kept with the answer, in the page's ledger and in the lesson's own
+      // result, names the answer as shown if and only if the disclosure was opened
+      for (const [where, help] of [['ledger', visit.reviewLedger.inputs[attemptId].exposure],
+        ['lesson', visit.run.attempts.find(row => row.attemptId === attemptId).help]]) {
+        assert.equal(help.some(row => JSON.stringify(row.about) === JSON.stringify(scenario.expected) &&
+          row.reveals.includes(scenario.kind)), disclose, `${where}: ${scenario.page} ${disclose ? 'opened' : 'left closed'}`);
+      }
+      if (scenario.kind === 'meaning') {
+        // picked from four choices: practice that doesn't count (22 December 2026, PR #219), opened or not
+        assert.equal(result.candidate, null);
+        continue;
+      }
       assert.equal(result.write, true);
       if (disclose) assert.equal(result.rating, 1, 'answer shown before a correct + knew response gives Again');
       else assert.notEqual(result.rating, 1, 'skip-capture mutant breaks the Again contract');
