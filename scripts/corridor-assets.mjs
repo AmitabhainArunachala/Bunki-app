@@ -183,7 +183,6 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
   'decks/player/player.css',
-  'modules/rooms/films/films.css',
   'decks/player/host.js',
   'decks/personal/engine.mjs',
   'decks/personal/mount.mjs',

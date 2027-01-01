@@ -386,9 +386,10 @@ describe('source kept out of the release', () => {
     'lens/art/r5-unravel.jpg': '4a6a582fac3ec1f8bc04c57642eef485ec583a6930b188b0f892290dc1975925',
   };
   const LENS_CODE = ['lens/lens.css', 'lens/lens.mjs', 'lens/plate.mjs'];
-  const assembled = new Set(
-    corridorAssetFiles(CORRIDOR).map((file) => relative(CORRIDOR, file).split(sep).join('/')),
+  const listed = corridorAssetFiles(CORRIDOR).map((file) =>
+    relative(CORRIDOR, file).split(sep).join('/'),
   );
+  const assembled = new Set(listed);
   const workerPaths = new Set([...SW.matchAll(/^\s*'([^']+)',/gm)].map((m) => m[1]));
 
   it('the lens stays in source, its six plates byte for byte, and is not assembled or cached', () => {
@@ -413,6 +414,14 @@ describe('source kept out of the release', () => {
     }
     // the rest of modules/ still ships: the exclusion names two files, not the folder
     expect(assembled.has('modules/srs-ui-copy.mjs')).toBe(true);
+  });
+
+  it('every file of the release is listed once: a folder brings its own files (scripts/build-corridor-site.mjs refuses a second)', () => {
+    expect(listed.filter((path, at) => listed.indexOf(path) !== at)).toEqual([]);
+    // and what the worker keeps of a room is in the release, its styles too
+    const ofRooms = [...workerPaths].filter((path) => path.startsWith('modules/rooms/'));
+    expect(ofRooms).toContain('modules/rooms/films/films.css');
+    expect(ofRooms.filter((path) => !assembled.has(path))).toEqual([]);
   });
 
   it('"Step inside" still has its page: the Living World it opens is assembled', () => {
