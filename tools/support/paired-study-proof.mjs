@@ -1,4 +1,4 @@
-/* global window, document, location, Buffer, bunkiSharedStudy, localStorage, indexedDB, Event, TextDecoder */
+/* global window, document, location, Buffer, bunkiSharedStudy, localStorage, indexedDB, Event, TextDecoder, console */
 /** Shared steps of the paired-study browser proofs (ENGINE-ONE.3): the page-side moves a learner makes (pair in
  * Settings, open a deck, grade a card, unpair) and a second device of the same learner that is the engine's own
  * store and sync client, driven from Node with none of Bunki's host code. Used by the suite's source-tree test
@@ -434,12 +434,88 @@ const UPDATED_ELSEWHERE =
  *
  * A card that another device graded while it waited in this screen's session is not graded here. After the reveal the
  * released engine finds that the card's record moved past the open attempt and shows only "This card's record was
- * updated. Your rating was not sent." with "Next card", no grades (vendor/shared-study-engine/client/app/app.mjs:2361,
- * the panel at app.mjs:2391). A learner takes the next card, and so does this; `passedOver` counts those cards. */
+ * updated. Your rating was not sent." with "Next card", no grades (appendStudyControls and staleControls in
+ * vendor/shared-study-engine/client/app/app.mjs). A learner takes the next card, and so does this; `passedOver`
+ * counts those cards. */
 export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) {
-  const count = await frame.evaluate(
-    () => bunkiSharedStudy.backend.readProjection().reviews.length,
-  );
+  const deadline = Date.now() + timeout;
+  function remaining() {
+    const ms = deadline - Date.now();
+    assert(ms > 0, 'the Study Room did not take the grade in time');
+    return ms;
+  }
+  // verify-shared-study-browser.mjs runs a site on import. Use its roomIdle test here:
+  // app.read().busy includes typedBusy and customBusy. Never log the intent itself.
+  const readRoom = () =>
+    frame.evaluate(() => {
+      const { busy, pendingIntent, screen, current } = bunkiSharedStudy.app.read();
+      return {
+        busy,
+        pendingIntent: !!pendingIntent,
+        screen,
+        revealed: !!current?.revealed,
+        attempt: current?.attempt?.id,
+        taskKey: current?.entry?.taskKey,
+        grading: !!(current?.gradeSource || current?.requestedRating || current?.committed),
+        reviews: bunkiSharedStudy.backend.readProjection().reviews.length,
+      };
+    });
+  const count = (await readRoom()).reviews;
+  async function roomIdle(name) {
+    let state = await readRoom();
+    while (state.busy || state.pendingIntent) {
+      console.error(`Study Room deferred ${name}: ${JSON.stringify(state)}`);
+      await frame.waitForFunction(
+        () => {
+          const room = bunkiSharedStudy.app.read();
+          return !room.busy && !room.pendingIntent;
+        },
+        null,
+        { timeout: remaining() },
+      );
+      state = await readRoom();
+    }
+    return state;
+  }
+
+  // A visible button doesn't prove a click landed. Wait for the destination, or for the
+  // review itself. Retry only on the same attempt, never while a grade is being saved.
+  async function press(name, control, destination) {
+    const before = await roomIdle(name);
+    assert.equal(before.reviews, count, 'unexpected review before ' + name);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await control.click({ timeout: remaining() });
+      // Leave time for both retries and the final check even with a short caller timeout.
+      const wait = Math.min(5000, Math.ceil(remaining() / (5 - attempt)));
+      try {
+        if (destination) await destination.waitFor({ state: 'visible', timeout: wait });
+        else
+          await frame.waitForFunction(
+            (previous) => bunkiSharedStudy.backend.readProjection().reviews.length > previous,
+            count,
+            { timeout: wait },
+          );
+        return before;
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        const state = await roomIdle(name);
+        if (destination ? await destination.isVisible() : state.reviews > count) return before;
+        console.error(`Study Room dropped ${name} (try ${attempt}): ${JSON.stringify(state)}`);
+        if (
+          attempt === 3 ||
+          state.reviews !== count ||
+          state.screen !== before.screen ||
+          state.attempt !== before.attempt ||
+          state.taskKey !== before.taskKey ||
+          state.revealed !== before.revealed ||
+          state.grading ||
+          !(await control.isVisible())
+        )
+          throw error;
+      }
+    }
+  }
+
   // the screen is on a card (its answer still to be shown) or on Today (its start waiting): whichever comes up
   const reveal = frame.locator('[data-reveal]');
   const start = frame.locator('[data-start]:not(:disabled)');
@@ -447,33 +523,37 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
   const updated = frame.locator('[data-stale-attempt]');
   let passedOver = 0;
   for (;;) {
-    await reveal.or(start).first().waitFor({ state: 'visible', timeout });
-    if (!(await reveal.isVisible())) await start.click({ timeout });
-    await reveal.click({ timeout });
+    await reveal.or(start).first().waitFor({ state: 'visible', timeout: remaining() });
+    if (!(await reveal.isVisible())) await press('start', start, reveal);
     try {
-      await grade.or(updated).first().waitFor({ state: 'visible', timeout });
+      await press('reveal', reveal, grade.or(updated).first());
     } catch (error) {
-      const screen = (await frame.locator('body').innerText()).slice(0, 400);
+      const screen = (await frame.locator('body').innerText({ timeout: 1000 })).slice(0, 400);
       throw new Error(`${String(error?.message ?? error)}\nthe study screen showed: ${screen}`, {
         cause: error,
       });
     }
     if (await grade.isVisible()) break;
-    assert.match(await updated.innerText(), UPDATED_ELSEWHERE);
+    assert.match(await updated.innerText({ timeout: remaining() }), UPDATED_ELSEWHERE);
     assert(++passedOver <= 2, 'the study screen refused three cards in a row as updated elsewhere');
-    await updated.locator('[data-next-card]').click({ timeout });
+    await press('next card', updated.locator('[data-next-card]'), reveal.or(start).first());
   }
-  await grade.click({ timeout });
-  await frame.waitForFunction(
-    (expected) => bunkiSharedStudy.backend.readProjection().reviews.length === expected + 1,
-    count,
-    { timeout },
-  );
+  const card = await press(`grade ${rating}`, grade);
+  await roomIdle('grade confirmation');
   const review = await frame.evaluate(() => {
-    const last = bunkiSharedStudy.backend.readProjection().reviews.at(-1);
-    return { eventId: last.id, taskKey: last.taskKey, rating: last.rawRating };
+    const { reviews } = bunkiSharedStudy.backend.readProjection();
+    const last = reviews.at(-1);
+    return {
+      count: reviews.length,
+      eventId: last.id,
+      taskKey: last.taskKey,
+      rating: last.rawRating,
+    };
   });
-  return { ...review, passedOver };
+  assert.equal(review.count, count + 1, 'a grade must add exactly one review');
+  assert.equal(review.taskKey, card.taskKey, 'the grade must belong to the revealed card');
+  assert.equal(review.rating, rating);
+  return { eventId: review.eventId, taskKey: review.taskKey, rating, passedOver };
 }
 
 /** What a page that comes back to the front does: dispatches focus. */
