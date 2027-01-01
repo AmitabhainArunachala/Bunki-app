@@ -12031,12 +12031,8 @@ function sayPlaced(node, label, result, { saved = null, keep = null } = {}) {
     : tx(`「${shown}」を${where}に保存しました`, `Saved ${shown} in ${en}`), [tx('元に戻す', 'Undo'), undo]);
 }
 
-/* SAVE · THE ONE CHOOSER (pass 2, P2-2: "one chooser, one look"). One component, built here, wherever a Save asks where
- * a word goes: in its box, in the article bar's drawer, in a page's or a row's menu, beside the box on a wide window, and
- * in the long press's strip. Its head names the act ("Save 自動車 to") with the word's own quiet acts (Copy) apart from
- * the places, at its right; then the places as one list: Review first with its seal 復, its one line of explanation and
- * its count, then his lists the one he used last first (five, then "More lists · N"), each with its count, then New
- * list…, which asks the name and saves there in the same act. The ids of each place follow where it stands. */
+/* SAVE · The menu and long-press strip share one chooser. Review comes first, then recent lists and
+ * New list. Choosing a place saves the word there. Keep the word still while the write is pending. */
 const CHOOSER_IDS = {
   menu: { title: 'vocabulary-list-title', review: 'mini-review', more: 'save-chooser-more', fresh: 'vocabulary-list-new',
     field: 'vocabulary-list-name', create: 'vocabulary-list-create', listClass: '' },
@@ -12074,8 +12070,11 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   const places = el('div', 'save-chooser-places');
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
-  const what = el('p', 'save-chooser-what', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
-    'Every saved word becomes a card. A list is one more place for it.'));
+  const what = el('p', 'save-chooser-what');
+  const progress = el('span', 'save-chooser-progress');
+  progress.setAttribute('role', 'status');
+  what.append(progress, el('span', '', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
+    'Every saved word becomes a card. A list is one more place for it.')));
   what.id = `${ids.title}-what`;
   places.setAttribute('aria-describedby', what.id);
   head.append(what);
@@ -12174,7 +12173,6 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
-  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
@@ -12182,9 +12180,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     paint(busy, status = 'ok') {
       for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
-      clearTimeout(timer);
+      progress.textContent = busy ? tx('保存しています…', 'Saving…') : '';
       notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
-      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -14201,7 +14198,7 @@ async function restoreKept(node, label, took) {
     : tx('元に戻しました', 'Undone'));
   return true;
 }
-/** One list transaction for the strip and Save ▾'s menu. A new bundled reader word is captured with its list membership. */
+/** One list transaction for the strip and Save ▾'s menu. A first save includes the card and its list. */
 async function writeListMembership(node, label, listName, on) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return 'held';
@@ -14210,14 +14207,14 @@ async function writeListMembership(node, label, listName, on) {
   const same = sameItem(node);
   const neutral = on && bundledReaderListWord(node);
   const firstSave = on && !S.taken.some(same);
-  if (firstSave && !neutral) {
-    const kept = await keepWord(node, label);
-    if (!allowed()) return 'held';
-    if (kept.status === 'held') return 'held';
-    if (kept.status === 'failed') return 'capture-failed';
-  }
+  const key = srsKey(node.t, node.id);
+  if (firstSave && capturePending.has(key)) return 'capture-failed';
+  if (firstSave) capturePending.add(key);
+  const epoch = recordEpoch;
   let saved;
   try {
+    const context = firstSave && node.sourceContext ? await captureSourceContext(node) : null;
+    if (!recordWritable(epoch) || !allowed()) return 'not-writable';
     saved = await commitStorePatch((latest) => {
       if (!allowed()) throw new Error('personal-capture-not-allowed');
       const lists = { ...latest.lists };
@@ -14229,30 +14226,27 @@ async function writeListMembership(node, label, listName, on) {
       }
       let item = latest.taken.find(same);
       let patch = {};
-      if (neutral && !item) {
-        if (!bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
-        if (wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
+      if (firstSave && !item) {
+        if (neutral && !bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
+        if (node.t === 'word' && wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
         // M6 · on a list it is a card at once as well: the list is one more place for it, not a waiting room
-        patch = captureStorePatch(latest, node, label, Date.now(), null, { start: true });
+        patch = captureStorePatch(latest, node, label, Date.now(), context, { start: !personalHost, doorReading: !neutral });
         item = patch.taken.at(-1);
       } else {
         if (!item) throw new Error('captured-item-no-longer-available');
         if (node.t === 'word' && wordCaptureState(node, latest) !== 'taken') throw new Error('word-identity-conflict');
       }
-      setOwnRecordValue(lists, listName, members.some(same) ? members : [...members,
-        { t: node.t, id: node.id, label, kind: NODE_KIND[node.t]?.[0], kindEn: NODE_KIND[node.t]?.[1], ts: item.ts,
-          ...(item.sourceContextRef ? { sourceContextRef: item.sourceContextRef } : {}) }]);
-      // SAVE · the record remembers when he last put a word on this list: the chooser offers his recent lists first
+      if (!members.some(same)) setOwnRecordValue(lists, listName, [...members, listRowFor(node, label, item)]);
+      // Use the same write to remember the order of recent lists.
       const memory = saveMemoryWritable() ? withListUsed(latest.saveMemory, listName, Date.now()) : null;
       return { ...patch, lists, ...(memory ? { saveMemory: memory } : {}) };
     });
   } catch { saved = false; }
+  finally { if (firstSave) capturePending.delete(key); }
   if (!allowed()) return 'held';
-  // A separate keep can succeed even if its list write failed. Bundled saves commit both together.
-  if (neutral ? saved : firstSave) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
-  // When the page closes, redraw the room for either durable change.
-  if (S.stack.length && (saved || (firstSave && !neutral))) S.roomStale = true;
-  if (!saved) return neutral ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (!saved) return firstSave ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (firstSave || neutral) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
+  if (S.stack.length) S.roomStale = true;
   return 'ok';
 }
 
@@ -29464,17 +29458,17 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   if (deepWords) patch.deepWords = deepWords;
   return patch;
 }
+async function captureSourceContext(node) {
+  const context = await contextFromTeacherNode(node);
+  const resolved = await resolveTeacherSource(context);
+  const article = (resolved.capture || resolved.publisher)?.candidate.article;
+  return article ? teacherContextModule.sourceSentenceContext(context, article.body.text) : context;
+}
 async function commitCapture(node, label, now = Date.now(), options = {}) {
   const epoch = recordEpoch;
   if (!recordWritable(epoch)) return false;
   try {
-    let context = null;
-    if (node.sourceContext) {
-      context = await contextFromTeacherNode(node);
-      const resolved = await resolveTeacherSource(context);
-      const article = (resolved.capture || resolved.publisher)?.candidate.article;
-      if (article) context = await teacherContextModule.sourceSentenceContext(context, article.body.text);
-    }
+    const context = node.sourceContext ? await captureSourceContext(node) : null;
     if (!recordWritable(epoch)) return false;
     return await commitStorePatch((latest) => {
       const patch = captureStorePatch(latest, node, label, now, context, options);
@@ -32046,21 +32040,25 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
     };
     let saved;
     if (report) {
-      // the publication outcome, for the shared answer admission: a lost acknowledgment is not a refusal (review hooks)
+      // Keep a lost acknowledgment distinct from a refusal.
       const result = await commitStorePatchOutcome(producer);
       Object.assign(report, { outcome: result.outcome, reason: result.reason });
       saved = result.outcome === 'published' && result.acknowledged;
     } else saved = await commitStorePatch(producer);
+    if (!saved && failure?.code === 'producer-declined' && ['undo-grade', 'undo-rest'].includes(failure.reason)) {
+      if (recordReady(epoch) && S.review === rv && S.view === 'review') showReaderToast(failure.reason === 'undo-grade'
+        ? tx('このカードには新しい答えがあるので、前の答えは取り消せません。', 'This card has a newer answer, so you can’t undo the earlier one.')
+        : tx('カードを休ませる設定が変わったので、元に戻せません。', 'You can’t undo this rest because the card has changed.'));
+      return false;
+    }
     if (!saved && failure && item?.t === 'question' && S.review === rv) rv.questionError = assessmentQuestionError();
     if (!saved && failure && S.review === rv && rv.ix === ix && rv.queue[ix] === item &&
-        item.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
+        item?.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
       rv.sentenceSourceError = sentencePracticeError(failure);
     if (!saved || !recordReady(epoch) || S.review !== rv || rv.ix !== ix || rv.queue[ix] !== item) return false;
     advance?.();
     if (S.review === rv && !S.focus) {
-      // A real advance moves the sitting on and mints its next attempt. Same-card feedback
-      // (a question or sentence response checked before any grade) keeps this attempt, its
-      // locked prompt and its verified response; only the ephemeral record is refreshed.
+      // Same-card feedback keeps the attempt, locked prompt and verified response.
       if (rv.ix !== ix || rv.queue[rv.ix] !== item) {
         rv.sentenceSourceError = '';
         rv.sentenceSourceChecking = false;
@@ -34249,35 +34247,29 @@ function renderReviewUndo(main, rv) {
     const prevItem = last?.item || rv.queue[previousIndex];
     if (!last || !prevItem) return;
     const key = srsKey(prevItem.t, prevItem.id);
-    // the take-back is built off-side and committed as ONE envelope; only a
-    // durable undo moves the session back — a failed persist keeps the
-    // grade, the history entry, and the glass exactly as they were (P0-4)
+    // Only a durable undo moves the session back (P0-4).
     const now = Date.now();
     return commitReviewAction(rv, rv.queue[rv.ix], (latest) => {
       if (rv.history[rv.history.length - 1] !== last) throw new Error('Review history changed');
       const patch = {};
       if (last.key === 'suspend') {
-      // a rest is taken back whole: wake the card, no schedule was touched
-      if (latest.suspended[key] !== last.afterSuspended) throw new Error('Card rest changed after this action');
+      // Wake the card without rescheduling it.
+      if (latest.suspended[key] !== last.afterSuspended) throw declineWrite('undo-rest');
       const suspended = { ...latest.suspended };
       if (last.prevSuspended === undefined) delete suspended[key];
       else suspended[key] = last.prevSuspended;
       patch.suspended = suspended;
     } else if (last.drill) {
-      // a dojo drill is taken back from the observation ledger, never from
-      // FSRS state — detail 0 files the revocation beside the judgment
+      // Detail 0 revokes the drill observation without changing FSRS.
       patch.obslog = [...(latest.obslog || []), [now, 'dojo', key, 0]];
     } else {
-      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw new Error('Card changed after this grade');
+      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw declineWrite('undo-grade');
       const srs = { ...latest.srs };
       if (last.prev === undefined) delete srs[key];
       else srs[key] = last.prev;
       patch.srs = srs;
-      // the log is append-only: an undo never erases the row it takes back —
-      // it files a revocation pointing at it, so history stays whole
-      if (last.logIx != null) {
-        patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
-      }
+      // The log is append-only. Revoke the exact row by index.
+      if (last.logIx != null) patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
       const st = last.day && latest.stats?.[last.day];
       if (st) {
         const day = { ...st, n: Math.max(0, (st.n || 0) - 1) };
