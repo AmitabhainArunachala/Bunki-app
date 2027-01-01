@@ -125,6 +125,28 @@ describe('phone station names', () => {
   });
 });
 
+function append(parent, name, attrs) {
+  const child = new Element(name, attrs);
+  child.parent = parent;
+  parent.children.push(child);
+  return child;
+}
+
+// Match the actual controls against the layered rules, including nested selectors.
+function importantValues(sheet, node, property, media) {
+  const found = [];
+  sheet.walkDecls(property, (decl) => {
+    const rule = decl.parent;
+    if (!decl.important || rule.selector.includes('::')) return;
+    if (media && rule.parent.params !== media) return;
+    let selector = rule.selector;
+    for (let up = rule.parent; up && selector.includes('&'); up = up.parent)
+      if (up.selector) selector = selector.replaceAll('&', `:is(${up.selector})`);
+    if (is(node, selector)) found.push(decl.value);
+  });
+  return found;
+}
+
 describe('the head before the app is ready', () => {
   const css = read('bars.css');
 
@@ -190,12 +212,6 @@ describe('the head before the app is ready', () => {
 
   it('puts Menu and Search in flow and keeps the signs in the head even with stations', () => {
     const body = new Element('body', { 'data-view': 'drift', 'data-opening-room': '1' });
-    const append = (parent, name, attrs) => {
-      const child = new Element(name, attrs);
-      child.parent = parent;
-      parent.children.push(child);
-      return child;
-    };
     const app = append(body, 'div', { id: 'app' });
     const bar = append(app, 'div', { class: 'chrome', 'data-bar': 'room' });
     const menu = append(bar, 'button', { class: 'bar-gate', id: 'bar-gate' });
@@ -207,19 +223,7 @@ describe('the head before the app is ready', () => {
       class: 'br-rail',
     });
     const sheet = postcss.parse(css);
-    // Match the actual controls against the layered rules that override the old absolute gate.
-    const values = (node, property) => {
-      const found = [];
-      sheet.walkDecls(property, (decl) => {
-        const rule = decl.parent;
-        if (!decl.important || rule.selector.includes('::')) return;
-        let selector = rule.selector;
-        for (let up = rule.parent; up && selector.includes('&'); up = up.parent)
-          if (up.selector) selector = selector.replaceAll('&', `:is(${up.selector})`);
-        if (is(node, selector)) found.push(decl.value);
-      });
-      return found;
-    };
+    const values = (node, property) => importantValues(sheet, node, property);
     for (const ready of [false, true]) {
       if (ready) Object.assign(body.attribs, { class: 'has-primary-tabs', 'data-ready': '1' });
       for (const button of [menu, search]) expect(values(button, 'position')).toEqual(['static']);
@@ -254,6 +258,48 @@ describe('the head before the app is ready', () => {
       /html:not\(\[data-bunki-entry='stars'\]\)[^{]*body[^{]*:not\(\[data-ready='1'\]\)/u,
     );
   });
+});
+
+it('keeps the report target outside the scrolling article path', () => {
+  const html = new Element('html', { 'data-new-sky': '', 'data-weave': 'sky' });
+  const body = append(html, 'body', { 'data-view': 'reader' });
+  const app = append(body, 'div', { id: 'app' });
+  const bar = append(app, 'div', { class: 'chrome', 'data-bar': 'room' });
+  const path = append(app, 'nav', {
+    class: 'scale-thread',
+    'data-scale-room': '',
+    'data-scale': 'article',
+  });
+  const rail = append(append(body, 'div', { id: 'bunki-reports-root' }), 'div', {
+    class: 'br-rail',
+  });
+  // Padding scrolls with the stops. A border takes the sign out of clientWidth,
+  // including before the layer measures the row and while Save's drawer is open.
+  const css = read('bars.css');
+  const phone = postcss.parse(css);
+  const values = (node, prop) => importantValues(phone, node, prop, '(max-width: 429.98px)');
+  expect(values(path, 'border-inline-end')).toEqual([]);
+  append(bar, 'button', { id: 'chrome-keep' });
+  for (const drawer of [false, true]) {
+    if (drawer) {
+      html.attribs['data-save-drawer'] = 'room';
+      path.attribs['data-pl-edge'] = '';
+    }
+    expect(values(path, 'border-inline-end')).toHaveLength(1);
+    expect(values(path, 'box-sizing')).toEqual(['border-box']);
+    expect(css).toMatch(/--bars-path-sign:\s*2\.75rem;/u);
+    const [width] = values(rail, 'width');
+    expect(width).toBe('var(--bars-path-sign)');
+    expect(values(path, 'border-inline-end')).toEqual([
+      `calc(var(--bars-pad) + ${width} + env(safe-area-inset-right, 0px) + 2px) solid transparent`,
+    ]);
+  }
+  html.attribs['data-pl-ito'] = 'on';
+  expect(values(path, 'border-inline-end')).toEqual([]);
+  delete html.attribs['data-pl-ito'];
+  const sheet = append(body, 'section', { id: 'sheet' });
+  append(sheet, 'div', { class: 'sheet-bar', 'data-bar': 'sheet' });
+  expect(values(path, 'border-inline-end')).toEqual([]);
 });
 
 const MIME = {
@@ -884,6 +930,53 @@ describe.skipIf(!BROWSERS).each([
     await page.waitForTimeout(400);
     return at;
   };
+
+  it('at 320 with larger letters the last path button opens the sentence, clear of Report', async () => {
+    const { context, page } = await visitor({ ...PHONE, viewport: { width: 320, height: 568 } });
+    try {
+      await open(page, '?read=bunki-essay-n1-city&ui=bi');
+      const last = page.locator('#app > .scale-thread > [data-scale-in]:last-child');
+      const report = page.locator('#bunki-report-bug');
+      await last.waitFor();
+      await report.waitFor();
+      await page.addStyleTag({ content: 'html { font-size: 20px !important; }' });
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      // The source page has no sky. Exercise its reserved first place too, with
+      // the same switch the sky uses when Stars becomes available.
+      const edges = await last.evaluate((button) => {
+        const row = button.parentElement;
+        const door = row.querySelector('[data-scale-out]');
+        const root = document.documentElement;
+        const start = () => button.getBoundingClientRect().left;
+        root.setAttribute('data-new-sky', '');
+        const waiting = start();
+        door.setAttribute('data-night-trip', '');
+        const stars = start();
+        row.scrollLeft = row.scrollWidth;
+        return {
+          waiting,
+          stars,
+          end: row.getBoundingClientRect().left + row.clientWidth,
+          labelFits: button.scrollWidth <= button.clientWidth + 1,
+        };
+      });
+      const button = await last.boundingBox();
+      const sign = await report.boundingBox();
+      expect(edges.waiting).toBe(edges.stars);
+      expect(edges.end).toBeLessThan(sign.x);
+      expect(edges.labelFits).toBe(true);
+      expect(button.x).toBeGreaterThanOrEqual(0);
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.x + button.width).toBeLessThan(sign.x);
+      expect(Math.abs(button.y - sign.y)).toBeLessThan(2);
+      // A coordinate tap cannot scroll a covered button into view for us.
+      await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+      await page.locator('#sheet[data-node^="sent:"]').waitFor();
+      expect(await page.locator('#bunki-reports-root dialog[open]').count()).toBe(0);
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
 
   it('keeps Notes and Report still when only the linked word’s article is late', async () => {
     const { context, page } = await visitor({ ...PHONE, viewport: { width: 320, height: 568 } });

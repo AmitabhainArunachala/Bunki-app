@@ -400,16 +400,17 @@ body:not(.zen):is(:not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[d
    right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left. */
 @media (max-width: 429.98px) {
   /* Only an article ends with the sign on the path. A linked word keeps it beside Notes. */
+  html { --bars-path-sign: 2.75rem; }
   body[data-opening-bar='reader'][data-view='drift']:not([data-ready]) {
     --bars-w-bug: 0rem;
     & > #bunki-reports-root > .br-rail {
-      --bars-w-bug: 2.75rem;
+      --bars-w-bug: var(--bars-path-sign);
       --bars-report-top: calc(45px + env(safe-area-inset-top, 0px));
     }
   }
   body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
-    inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
+    inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: var(--bars-path-sign) !important;
   }
   /* The path is present even while a linked word waits. Keep this below the waiting
      word rule in specificity so the path alone cannot pull Report down a row. */
@@ -424,7 +425,9 @@ body:not(.zen):is(:not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[d
     box-sizing: border-box !important; max-height: max(0px, calc(100dvh - var(--drawer-top, 45px) - var(--primary-tabs-height, 62px) - 48px)) !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) #app > .scale-thread {
-    padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
+    /* Padding scrolls away. A border keeps the sign and a small gap outside the path's clientWidth at every stop. */
+    box-sizing: border-box !important;
+    border-inline-end: calc(var(--bars-pad) + var(--bars-path-sign) + env(safe-area-inset-right, 0px) + 2px) solid transparent !important;
   }
 }
 
@@ -505,6 +508,28 @@ body:not(.zen):is(:not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[d
     & > :is(.scale-bead, .scale-current, .scale-in) {
       flex-basis: calc((100% - var(--bars-out) - var(--bars-root)) / var(--ws-stops, 1)) !important; font-size: var(--bars-step) !important;
     }
+  }
+}
+/* On a phone the article title shortens first. At large type even Stars and Sky together can fill the strip,
+   so let the whole path scroll. Leave the sentence its place while the article's tokens are on their way. */
+@media (max-width: 599px) {
+  body[data-view='reader'] { --bars-sentence: max(44px, 2rem); }
+  body[data-view='reader'].ui-bi { --bars-sentence: max(44px, 4.25rem); }
+  /* Leave the start of the next action in sight even with Stars reserved on a narrow phone. */
+  html[data-new-sky] body[data-view='reader'] #app > .scale-thread[data-scale='article'] {
+    --bars-out-pad: 4px; --bars-out: calc(4px + 3.625rem); --bars-root-pad: 0px; --bars-root: max(44px, 2.375rem);
+  }
+  html:not([data-pl-ito='on']) body[data-view='reader']:not(.zen) #app > .scale-thread[data-scale-room][data-scale='article'] {
+    gap: 2px !important; scroll-padding-inline-start: 0 !important;
+    & > :is([data-scale-out], [data-scale-home]) { position: static !important; scroll-snap-align: start !important; }
+    & > :is(.scale-bead, .scale-in) { flex: none !important; max-width: none !important; padding-inline: 0 !important; }
+    & > .scale-bead { min-width: max(44px, 2.25rem) !important; }
+    & > .scale-current {
+      flex: 0 1 100px !important; min-width: max(44px, 2.25rem) !important; max-width: 100px !important;
+      padding-inline: 0 !important; clip-path: none !important;
+    }
+    & > .scale-in { min-width: var(--bars-sentence) !important; scroll-snap-align: end !important; }
+    &:not(:has(> .scale-in))::after { content: '' !important; flex: 0 0 var(--bars-sentence) !important; }
   }
 }
 /* a wider window has room for a title */
