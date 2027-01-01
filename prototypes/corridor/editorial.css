@@ -5773,15 +5773,17 @@ body.ginga #app > .scale-thread { position: fixed; left: 0; top: calc(56px + env
   height: max(100%, 46px);
   transform: translateX(-50%);
 }
-/* The detail reading clips long text in its dd. Anchor the press region to its
-   existing cell instead, with the same inset and no reach into adjacent cells. */
+/* The dd clips long readings, so size the press area from the cell. It grows
+   with the type. A single kana needs 7px of the left gutter. The 8px right
+   and 12px top insets keep targets apart. Stay above the next row's padding. */
 .ww-marks > div:has(> dd > .ww-reading-door) { position: relative; }
 .ww-marks > div > dd > .ww-reading-door { position: static; }
 .ww-marks > div > dd > .ww-reading-door::before {
-  left: 8px;
+  z-index: 1;
+  left: -7px;
   right: 8px;
-  bottom: 2px;
-  height: 46px;
+  top: 12px;
+  bottom: -4px;
 }
 .ww-reading-choices { margin-block: 1rem; }
 .ww-reading-choices .ww-reading-choice { display: block; max-width: 100%; margin-block: .5rem; white-space: normal; text-align: start; }
