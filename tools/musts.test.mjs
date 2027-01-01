@@ -6,14 +6,16 @@
  * folder that gate runs. A change that undoes a must fails under that must's own name. What is not met yet is written as
  * a `todo` under its must, so the list always says plainly what is still open. */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { URL } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
+import { readAuthoredCorridor } from '../prototypes/corridor/tools/authored-corridor-source.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
 import { reviewCard } from './support/review-card.mjs';
 import { voicePage } from './support/voice-layer-page.mjs';
 
@@ -433,6 +435,111 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     for (const { id, mEn, mJa, note } of list)
       expect([mEn, mJa, note].every(Boolean), id).toBe(true);
   });
+  describe('the twenty grammar points that join the list from data/original', () => {
+    const { entries } = json('data/original/grammar-v11.json');
+    const authored = readAuthoredCorridor(fileURLToPath(CORRIDOR)).source;
+    const lifted = (name, end) => {
+      const at = authored.indexOf(`const ${name} = `);
+      return at < 0 ? '' : authored.slice(at, authored.indexOf(`\n${end}`, at) + end.length + 1);
+    };
+    const { own, all } = vm.runInNewContext(
+      `${lifted('GRAMMAR', '];')}\n${lifted('GRAMMAR_NOTES', '};')}\n${body(authored, 'mergeGrammar')}
+      ({ own: GRAMMAR, all: mergeGrammar(entries) })`,
+      { entries },
+    );
+    const joined = all.filter((point) => !own.includes(point));
+
+    it('each has an English meaning, a Japanese sentence and an explanation, and keeps the rest as it was', () => {
+      expect(joined).toHaveLength(20);
+      for (const { mJa, note, ...rest } of joined) {
+        const was = entries.find(({ id }) => id === rest.id);
+        expect(mJa, rest.p).toMatch(
+          /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々、。「」①②]{15,60}。$/u,
+        );
+        expect(note, rest.p).toMatch(/^[A-Z].{80,210}[.)]$/u);
+        expect({ ...rest, mJa: '' }).toEqual(was);
+        expect(rest.mEn, rest.p).toBeTruthy();
+      }
+      expect(new Set(joined.map(({ mJa }) => mJa)).size).toBe(20);
+      expect(new Set(joined.map(({ note }) => note)).size).toBe(20);
+    });
+    it('the app’s own points and the order of the list stay as they were', () => {
+      const order = ['N5', 'N4', 'N3', 'N2', 'N1'];
+      const levels = all.map(({ lv }) => order.indexOf(lv));
+      expect(levels).toEqual([...levels].sort());
+      expect(all.filter((point) => own.includes(point))).toEqual(
+        [...own].sort((a, b) => order.indexOf(a.lv) - order.indexOf(b.lv)),
+      );
+    });
+    it('a point the Study Room has too is defined there in the same Japanese words', () => {
+      const study = new Map(
+        Object.values(json('data/grammar-definitions-ja.json').rows).map(({ pattern, text }) => [
+          pattern,
+          text.map(([surface]) => surface).join(''),
+        ]),
+      );
+      const shared = joined.filter(({ p }) => study.has(p));
+      expect(shared).toHaveLength(14);
+      for (const { p, mJa } of shared) expect(mJa, p).toBe(study.get(p));
+    });
+    it('a change of state, a plain fact and a noun of doubt are named where the pattern covers them', () => {
+      const point = (id) => joined.find((row) => row.id === id);
+      expect(point('n4-you-ni-naru').mJa).toContain('前とは違う状態');
+      expect(point('n1-tari-tomo').note).toMatch(/fact: 一日たりとも忘れたことはない.*何人/u);
+      expect(point('n1-o-kinji-enai').note).toContain('doubt such as 疑問');
+    });
+    it('each stands whole in the list and on its page, in both languages', () => {
+      for (const english of [true, false]) {
+        const { el } = fakeDocument();
+        const S = { grammarLevel: 'all', grammarShown: 999 };
+        const room = vm.runInNewContext(
+          `const secEyebrow = (node) => node;\n${body(app, 'renderGrammar')}\n${body(source('modules/worlds.mjs'), 'renderGrammarNode')}
+          ({ renderGrammar, renderGrammarNode })`,
+          {
+            S,
+            el,
+            GRAMMAR_PAGE: 20,
+            GRAMMARS: () => all,
+            ROOM_NAMES: { rooms: { grammar: ['文法', 'Grammar'] } },
+            bi: () => english,
+            tx: (ja, en) => (english ? en : ja),
+            withEn: (node) => node,
+            learnerLevel: () => null,
+            comparisonDoors: () => {},
+          },
+        );
+        const list = el('main');
+        room.renderGrammar(list);
+        for (const { id, mEn, mJa, note } of joined) {
+          const row = list.querySelector(`[data-grammar="${id}"] .row-gloss`);
+          expect(row.textContent, id).toBe(english ? mEn : mJa);
+          const page = el('section');
+          room.renderGrammarNode(page, { id });
+          expect(page.querySelector('.grammar-meaning').textContent, id).toBe(
+            english ? `${mEn} — ${mJa}` : mJa,
+          );
+          expect(page.querySelector('.grammar-note')?.textContent, id).toBe(note);
+        }
+      }
+    });
+    it('each turns over as a saved card with all three, and a wrong answer stays wrong', async () => {
+      for (const { id, p, mEn, mJa, note, ex } of joined) {
+        for (const english of [true, false]) {
+          const card = await reviewCard({ kind: 'grammar', word: id, grammars: all, english });
+          const lines = [mEn, mJa, note, ex[0].en];
+          expect(lines.every(Boolean), p).toBe(true);
+          for (const line of lines)
+            expect(card.find('.review-face').textContent, p).not.toContain(line);
+          card.turn();
+          const back = card.find('.review-face').textContent;
+          for (const line of lines) expect(back.split(line).length, `${p}: ${line}`).toBe(2);
+          expect(card.find('.review-note').lang, p).toBe('en');
+          card.touch(card.find('.review-notes'), 20);
+          expect(card.answers, p).toEqual(['again']);
+        }
+      }
+    });
+  });
   const rain = [
     { s: '雨', b: '雨', r: 'あめ', c: true },
     { s: 'だ', b: 'だ', r: 'だ' },
@@ -498,7 +605,7 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     }
   });
   it.todo(
-    'an explanation on saved sentences, saved kanji and the 20 grammar points of data/original; for these kanji and points a Japanese definition too',
+    'an explanation on saved sentences and saved kanji; for these kanji a Japanese definition too',
   );
 });
 
