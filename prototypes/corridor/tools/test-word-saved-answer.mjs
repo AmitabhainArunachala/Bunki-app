@@ -26,12 +26,8 @@
  *     FakeElement, document.querySelectorAll → [], document.body.append no-op, fixed
  *     getBoundingClientRect, a 400 × 800 layout viewport. removeMini is a no-op; syncReaderTakeSeal only
  *     counts, so a test sees the handler reach its end.
- *   - The suppression host runs the host's 'remove' transition on the actual modules, staged by the
- *     repository's own builder (as verify-assessment-learning.mjs stages them): the command through
- *     parseAssessmentSuppressionInput, the root through parseAssessmentLearning before and after, and
- *     the suppression through suppressAssessmentLearning. The composition — the taken filter and the
- *     v:2 stamp of assessment-finalization.mjs:163–167 and :176 — is mirrored in three lines. Revision,
- *     receipt and sync-operation handling are not exercised.
+ *   - The suppression host prepares the actual record, receipt and sync intent on a synthetic snapshot.
+ *     The test publishes the proposed record in memory, without disk or a second device.
  *   - No browser, IndexedDB, service worker, native export/restore or ACK ordering. The D11 reader
  *     hold stays on.
  *   - D23 search stand-in rows (X, S, N, V, P3). The page search (searchResults, renderSearchResults),
@@ -366,18 +362,22 @@ function defineRows() {
           ? producer({ revision: 7, identity: SCOPE, record: roundTrip(context.latest) })
           : producer;
         if (!authority) throw new Error('this case has no suppression authority');
-        // the host's 'remove' transition on the actual modules; the three composing lines mirror
-        // assessment-finalization.mjs:163–167 and :176
-        const command = authority.finalization.parseAssessmentSuppressionInput(roundTrip(input));
-        const record = roundTrip(context.latest);
-        authority.learning.parseAssessmentLearning(record.assessmentLearning, SCOPE);
-        const patch = { ...authority.learning.suppressAssessmentLearning(record, command.key, Date.parse(meta.occurredAt)),
-          taken: record.taken.filter((entry) => `${entry.t}:${entry.id}` !== command.key) };
-        const next = roundTrip({ ...record, v: 2, ...patch });
+        const snapshot = {
+          policy: { binding: SCOPE, schemaEpoch: 1, deletionEpoch: 0, mergePolicy: 'kairo-conservative-merge/1' },
+          revision: 7, actor: { deviceId: 'device:test', incarnationId: 'install:test', sequence: 0, predecessor: null },
+          documents: [
+            { collection: 'learner-record', id: 'current', value: roundTrip(context.latest) },
+            { collection: 'learner-archive', id: 'current', value: {} },
+          ],
+        };
+        const request = authority.finalization.prepareAssessmentSuppression({ binding: SCOPE, snapshot, meta: roundTrip(meta), input: roundTrip(input) });
+        assert.equal(request.operations.length, 1);
+        const next = request.mutations.find((change) => change.collection === 'learner-record').value;
         authority.learning.parseAssessmentLearning(next.assessmentLearning, SCOPE);
-        context.latest = next;
+        context.latest = roundTrip(next);
         context.suppressions.push(roundTrip(input));
-        return { status: 'active', learningSuppression: { remaining: 0 } };
+        context.suppressedRecord = roundTrip(next);
+        return { status: 'active', learningSuppression: { remaining: 0 }, suppressionIds: [request.operations[0].payload.suppressionId] };
       } },
     });
     vm.runInContext(PROGRAM, context, { filename: 'corridor-d23-lifted.js' });
@@ -945,6 +945,7 @@ function defineRows() {
     const { v, ...rest } = roundTrip(ctx.latest);
     assert.equal(v, 2, 'the host transition stamps the record version');
     // SAVE (2026-11-11): the box's Remove takes the word out everywhere (the lead's ruling of 2026-10-18), its lists too
+    assert.deepEqual(roundTrip(ctx.suppressedRecord.lists), { 読んだ: [] }, 'the suppression itself takes the word off its lists');
     assert.deepEqual(rest.lists, { 読んだ: [] }, 'Remove takes the word off the list it was on');
     assert.deepEqual({ ...rest, taken: prior.taken, assessmentLearning: prior.assessmentLearning, lists: prior.lists }, prior,
       'the suppression changes only taken, assessmentLearning, the lists that held the word and the record version');

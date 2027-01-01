@@ -11733,6 +11733,10 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
   for (const row of patch.taken) {
     const key = srsKey(row.t, row.id);
     if (row === restoringCapture) continue;
+    if (restoringCapture instanceof Set && restoringCapture.has(row)) {
+      if (present.has(key) || !sameItem(restoringCapture.values().next().value)(row)) return false;
+      continue;
+    }
     const prior = present.get(key);
     if (row.started !== prior?.started) return false;
     if (!prior && record.srs?.[key] && !owns(next, key)) next[key] = row.ts;
@@ -11840,30 +11844,37 @@ function showReaderToast(message, action = null) {
     toast.setAttribute('role', 'status');
     toast.setAttribute('aria-live', 'polite');
     const hold = () => clearTimeout(readerToastTimer);
-    const resume = () => { clearTimeout(readerToastTimer); readerToastTimer = setTimeout(hideReaderToast, READER_TOAST_MS / 2); };
+    const resume = () => { hold(); if (!toast.dataset.retry) readerToastTimer = setTimeout(hideReaderToast, READER_TOAST_MS / 2); };
     toast.addEventListener('pointerenter', hold);
     toast.addEventListener('focusin', hold);
     toast.addEventListener('pointerleave', resume);
     toast.addEventListener('focusout', resume);
     document.body.append(toast);
   }
+  toast.dataset.retry = action?.[2] ? 'true' : '';
   toast.replaceChildren(el('span', 'reader-toast-text', message));
   if (action) {
     const [label, run] = action;
     const button = el('button', 'reader-toast-action', label);
     button.type = 'button';
     button.id = 'reader-toast-action';
-    button.addEventListener('click', (event) => {
+    button.addEventListener('click', async (event) => {
       event.stopPropagation();
       if (toast.hidden || !toast.contains(button)) return;
-      hideReaderToast();
-      void run();
+      if (!toast.dataset.retry) { hideReaderToast(); return run(); }
+      if (await run() && toast.contains(button)) hideReaderToast();
     });
     toast.append(button);
+    if (toast.dataset.retry) {
+      const dismiss = el('button', 'reader-toast-action', action[2]);
+      dismiss.type = 'button';
+      dismiss.addEventListener('click', () => { if (toast.contains(dismiss)) hideReaderToast(); });
+      toast.append(dismiss);
+    }
   }
   toast.hidden = false;
   clearTimeout(readerToastTimer);
-  readerToastTimer = setTimeout(hideReaderToast, READER_TOAST_MS);
+  if (!toast.dataset.retry) readerToastTimer = setTimeout(hideReaderToast, READER_TOAST_MS);
   return toast;
 }
 
@@ -14130,22 +14141,17 @@ async function removeKept(node, label) {
   const took = await unsaveEverywhere(node);
   if (recordEpoch !== epoch || !allowed()) return false;
   if (!took) {
-    showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save the change. Please try again.'));
+    showReaderToast(tx(`「${label}」を外せませんでした。もう一度試してください。`, `Could not remove ${label}. Please try again.`));
     return false;
   }
   refreshWordSaveControls(node, label, { refreshSheet: true });
   refreshSavedCounts();
-  // SAVE · said in the bar's row (it covers no text and no play bar), with its Undo
-  saySaveNews(tx(`「${label}」を外しました`, `Removed ${label}`), [tx('元に戻す', 'Undo'), () => allowed() && recordWritable(epoch) && restoreKept(node, label, took)]);
+  took.undo = () => allowed() && recordWritable(epoch) && restoreKept(node, label, took);
+  saySaveNews(tx(`「${label}」を外しました`, `Removed ${label}`), [tx('元に戻す', 'Undo'), took.undo]);
   return true;
 }
-/* Remove un-saves the word everywhere (lead's ruling, 2026-10-18): out of taken and off every list he put it on, so Today
- * shows it nowhere, in one durable write; its review history stays. What it took out — the card's row and each list
- * row, with their places — comes back with Undo, in one write. A record that keeps assessment learning removes its card
- * through that root's own suppression (the host's command), then its lists in a second write. */
 const sameItem = (node) => (row) => !!row && row.t === node.t && row.id === node.id;
-/** Undo of a Remove: the card's row and every list row it took out, back in their places, in one write (a row the word
- * already has again is not doubled). */
+/** Restore the removed rows together, keeping later saves and list deletions. */
 async function restoreKept(node, label, took) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!took || took.restored || !allowed() || !recordWritable()) return false;
@@ -14153,35 +14159,27 @@ async function restoreKept(node, label, took) {
   if (capturePending.has(key)) return false;
   const same = sameItem(node);
   const putAt = (rows, index, row) => { const next = [...rows]; next.splice(Math.min(index, next.length), 0, row); return next; };
+  const epoch = recordEpoch;
+  let ok, deleted = false, changed = false;
   const listsBack = (latest) => {
     const before = latest.lists || {};
     const lists = { ...before };
     for (const { name, index, row } of took.memberships) {
-      // A later save wins. Rows restored earlier in this Undo belong to the same original list.
-      if (owns(before, name) && before[name].some(same)) continue;
-      const rows = owns(lists, name) && Array.isArray(lists[name]) ? lists[name] : [];
-      setOwnRecordValue(lists, name, putAt(rows, index, row));
+      if (!owns(before, name)) { deleted = true; continue; }
+      if (!Array.isArray(before[name]) || before[name].some(same)) continue;
+      setOwnRecordValue(lists, name, putAt(lists[name], index, row));
     }
     return lists;
   };
-  let ok;
   capturePending.add(key);
   const restoringSuppression = took.removedSuppression
     ? { suppression: took.removedSuppression, hadPriorSuppression: Boolean(took.hadPriorSuppression) }
     : null;
   try {
-    // Restore the exact removed card row (preserving original ts, started, entrySeq,
-    // cueReading, assessmentRef, and prior schedule without injecting any suspension),
-    // any list memberships removed alongside it, AND undo ONLY the specific `removed`
-    // suppression created by Remove so received-assessment reconciliation keeps the card.
     ok = await commitStorePatch((latest) => {
-      if (latest.taken.some(same)) {
-        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
-      }
-      if (node.t === 'word' && took.answer != null &&
-          canonicalRecordJson(latest.deepWords?.[node.id] ?? null) !== took.answer) {
-        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
-      }
+      changed = latest.taken.some(same) || (node.t === 'word' && took.answer != null &&
+        canonicalRecordJson(latest.deepWords?.[node.id] ?? null) !== took.answer);
+      if (changed) throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
       let taken = latest.taken;
       for (const { row, index } of took.rows) taken = putAt(taken, index, row);
       const clearPatch =
@@ -14199,20 +14197,22 @@ async function restoreKept(node, label, took) {
         ...clearPatch,
       };
     }, [], {
-      restoringCapture: took.rows.length === 1 ? took.rows[0].row : null,
+      restoringCapture: new Set(took.rows.map(({ row }) => row)),
       restoringSuppression,
     });
   } catch { ok = false; }
   finally { capturePending.delete(key); }
-  if (!allowed()) return false;
+  if (recordEpoch !== epoch || !allowed()) return false;
   if (!ok) {
-    showReaderToast(tx('元に戻せませんでした。もう一度試してください。', 'Could not undo. Please try again.'));
+    if (changed) showReaderToast(tx('新しい変更を残しました。', 'Kept your newer changes.'));
+    else showReaderToast(tx('元に戻せませんでした。', 'Could not undo.'), [tx('元に戻す', 'Undo'), took.undo, tx('閉じる', 'Dismiss')]);
     return false;
   }
   took.restored = true;
   refreshWordSaveControls(node, label, { refreshSheet: true });
   refreshSavedCounts();
-  saySaveNews(tx('元に戻しました', 'Undone'));
+  saySaveNews(deleted ? tx('復習に戻しました。削除したリストは元に戻していません。', 'Restored to Review. Deleted lists stayed deleted.')
+    : tx('元に戻しました', 'Undone'));
   return true;
 }
 /** One list transaction for the strip and Save ▾'s menu. A new bundled reader word is captured with its list membership. */
@@ -21865,7 +21865,7 @@ async function performAssessmentSuppression(command, guard = null, access = null
           }
         }
       }
-      const outcome = await recordApp.suppressAssessmentLearning(request.meta, !access && request.input && !isUndo ? request.input : (snapshot => {
+      const outcome = await recordApp.suppressAssessmentLearning(request.meta, !access && request.input && !isUndo && !command.removeFromLists ? request.input : (snapshot => {
         if (!recordWritable(epoch)) throw new Error('record-owner-changed');
         if (!allowed()) throw new Error('personal-capture-not-allowed');
         // Retries keep their exact command identity while rechecking this overlay visit.
@@ -21873,8 +21873,8 @@ async function performAssessmentSuppression(command, guard = null, access = null
         if (isUndo && retainedScope &&
             (snapshot.identity.accountId !== retainedScope.accountId ||
              snapshot.identity.learnerId !== retainedScope.learnerId)) throw new Error('record-owner-changed');
+        if (!request.input || command.removeFromLists) guard?.(snapshot.record || {});
         if (request.input) return request.input;
-        guard?.(snapshot.record || {});
         request.input = { expectedRevision: snapshot.revision, scope: snapshot.identity, ...command };
         assessmentSuppressionRetries.set(retryKey, request);
         return request.input;

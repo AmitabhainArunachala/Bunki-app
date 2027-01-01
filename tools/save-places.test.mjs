@@ -267,6 +267,9 @@ describe('Saved and the deck menu share Remove and Undo', () => {
         'sameItem',
         'removeKept',
         'restoreKept',
+        'personalCapturePatchAllowed',
+        'showReaderToast',
+        'hideReaderToast',
         'refreshSavedCounts',
         'plainRecord',
         'canonicalRecordJson',
@@ -279,6 +282,296 @@ describe('Saved and the deck menu share Remove and Undo', () => {
       'listsWithout',
     ]),
   ].join('\n');
+  function removal({ personal = false, assessment = false, ja = false } = {}) {
+    const cat = word('猫', { started: 7 });
+    const second = { ...cat, ts: 8, started: 9 };
+    const dog = word('犬');
+    const S = {
+      taken: [cat, dog, second],
+      lists: { Trip: [dog, cat, second], Work: [cat] },
+      srs: { 'word:猫': { due: 42, state: 2 } },
+      suspended: {},
+      revlog: [{ rating: 3 }],
+      ...(assessment ? { assessmentLearning: { suppressions: [] } } : {}),
+    };
+    const initial = JSON.stringify(S);
+    const toast = {
+      hidden: true,
+      dataset: {},
+      children: [],
+      listeners: {},
+      setAttribute() {},
+      addEventListener(type, fn) {
+        this.listeners[type] = fn;
+      },
+      replaceChildren(...nodes) {
+        this.children = nodes;
+      },
+      append(node) {
+        this.children.push(node);
+      },
+      contains(node) {
+        return this.children.includes(node);
+      },
+    };
+    const timers = new Set();
+    const writes = [];
+    const notices = [];
+    const ctx = {
+      S,
+      Set,
+      recordEpoch: 1,
+      fail: false,
+      recordWritable: (epoch = ctx.recordEpoch) => epoch === ctx.recordEpoch,
+      personalHost: personal ? { captureAccess: () => () => true } : null,
+      srsKey: (kind, id) => `${kind}:${id}`,
+      capturePending: new Set(),
+      wordCaptureState: () => (S.taken.some((r) => r.id === cat.id) ? 'taken' : 'take'),
+      wordNodeIdentity: (node) => node.id,
+      wordCardIdentity: (record, id) => record.taken.find((r) => r.id === id)?.id,
+      sameWordIdentity: (a, b) => a === b,
+      owns: Object.hasOwn,
+      setOwnRecordValue: (map, key, value) => {
+        map[key] = value;
+      },
+      tx: (jp, en) => (ja ? jp : en),
+      refreshWordSaveControls() {},
+      saySaveNews: (text, action) => notices.push({ text, action }),
+      document: { getElementById: () => (toast.id ? toast : null), body: { append() {} } },
+      el: (tag, cls, textContent) =>
+        tag === 'div'
+          ? toast
+          : {
+              tag,
+              cls,
+              textContent,
+              listeners: {},
+              addEventListener(type, fn) {
+                this.listeners[type] = fn;
+              },
+            },
+      readerToastTimer: null,
+      READER_TOAST_MS: 4000,
+      setTimeout(fn) {
+        timers.add(fn);
+        return fn;
+      },
+      clearTimeout(fn) {
+        timers.delete(fn);
+      },
+      async commitStorePatch(produce, _archive, options = {}) {
+        writes.push('patch');
+        try {
+          const patch = produce(S);
+          if (
+            personal &&
+            !api.personalCapturePatchAllowed(
+              S,
+              patch,
+              options.restoringCapture,
+              options.undoingCapture,
+              options.restoringSuppression,
+            )
+          )
+            return false;
+          if (ctx.fail) return false;
+          Object.assign(S, patch);
+          return true;
+        } catch (error) {
+          if (error.code !== 'stale-ui-patch') throw error;
+          return false;
+        }
+      },
+      async suppressAssessmentCards(command, guard, committed) {
+        writes.push('suppress');
+        guard(S);
+        // Refuse the write that includes lists. A preceding card-only write would leak.
+        if (command.removeFromLists && ctx.fail) return false;
+        const suppression = { key: command.key, reason: 'removed', at: 12 };
+        S.assessmentLearning.suppressions.push(suppression);
+        S.taken = S.taken.filter((row) => row.id !== cat.id);
+        if (command.removeFromLists) S.lists = moveLists(S.lists, cat, { kind: 'review' });
+        committed(suppression);
+        return true;
+      },
+    };
+    const api = runInNewContext(
+      source + '\n({removeKept,personalCapturePatchAllowed,showReaderToast})',
+      ctx,
+    );
+    const remove = () => api.removeKept(cat, cat.id);
+    const undo = () => notices[0].action[1]();
+    const click = (button) => button.listeners.click({ stopPropagation() {} });
+    return { S, ctx, initial, remove, undo, toast, notices, writes, timers, api, click };
+  }
+
+  it.each([false, true])(
+    'Undo skips a deleted list and explains what returned (Japanese %s)',
+    async (ja) => {
+      const h = removal({ ja });
+      expect(await h.remove()).toBe(true);
+      delete h.S.lists.Work;
+      expect(await h.undo()).toBe(true);
+      const original = JSON.parse(h.initial);
+      delete original.lists.Work;
+      expect(h.S).toEqual(original);
+      expect(h.notices.at(-1).text).toBe(
+        ja
+          ? '復習に戻しました。削除したリストは元に戻していません。'
+          : 'Restored to Review. Deleted lists stayed deleted.',
+      );
+    },
+  );
+
+  it('removes an assessment card and its lists in one write or leaves both intact', async () => {
+    const h = removal({ assessment: true });
+    h.ctx.fail = true;
+    expect(await h.remove()).toBe(false);
+    expect(JSON.stringify(h.S)).toBe(h.initial);
+    expect(h.toast.children[0].textContent).toContain('Could not remove');
+    h.ctx.fail = false;
+    expect(await h.remove()).toBe(true);
+    expect(h.S.taken).toEqual([word('犬')]);
+    expect(h.S.lists).toEqual({ Trip: [word('犬')], Work: [] });
+    expect(h.writes).toEqual(['suppress', 'suppress']);
+  });
+
+  it('keeps Undo available after failed writes until success or dismissal', async () => {
+    const h = removal();
+    expect(await h.remove()).toBe(true);
+    const { text, action } = h.notices[0];
+    h.api.showReaderToast(text, action);
+    h.ctx.fail = true;
+    const button = () => h.toast.children.find((n) => n.id === 'reader-toast-action');
+    const first = button();
+    h.click(first);
+    await vi.waitFor(() => expect(h.toast.hidden).toBe(false));
+    expect(button()?.textContent).toBe('Undo');
+    h.toast.listeners.pointerleave();
+    h.toast.listeners.focusout();
+    expect(h.timers.size).toBe(0);
+    h.click(first);
+    h.ctx.fail = false;
+    await h.click(button());
+    await vi.waitFor(() => expect(JSON.stringify(h.S)).toBe(h.initial));
+    expect(h.writes).toHaveLength(3);
+    expect(h.toast.hidden).toBe(true);
+  });
+
+  it('keeps the retry button while writes are paused or the retry is still pending', async () => {
+    const h = removal();
+    await h.remove();
+    h.ctx.fail = true;
+    expect(await h.undo()).toBe(false);
+    const retry = h.toast.children.find((n) => n.id === 'reader-toast-action');
+    const writable = h.ctx.recordWritable;
+    h.ctx.recordWritable = () => false;
+    await h.click(retry);
+    expect(h.toast.hidden).toBe(false);
+    expect(h.writes).toHaveLength(2);
+    h.ctx.recordWritable = writable;
+    const save = h.ctx.commitStorePatch;
+    const pending = Promise.withResolvers();
+    h.ctx.commitStorePatch = async (...args) => {
+      await pending.promise;
+      return save(...args);
+    };
+    h.ctx.fail = false;
+    const done = h.click(retry);
+    expect(h.toast.hidden).toBe(false);
+    pending.resolve();
+    await done;
+    expect(h.toast.hidden).toBe(true);
+    expect(JSON.stringify(h.S)).toBe(h.initial);
+  });
+
+  it('a personal Undo grants no exception to other cards or an existing schedule', () => {
+    const { S, api } = removal({ personal: true });
+    const cat = S.taken[0];
+    const bird = word('鳥', { started: 40 });
+    const permit = new Set([cat, bird]);
+    const record = { ...S, taken: [] };
+    expect(api.personalCapturePatchAllowed(record, { taken: [cat, bird] }, permit)).toBe(false);
+    expect(
+      api.personalCapturePatchAllowed(
+        { ...record, taken: [{ ...cat, started: 99 }] },
+        { taken: [cat] },
+        permit,
+      ),
+    ).toBe(false);
+  });
+
+  it('lets the learner dismiss a failed Undo without writing', async () => {
+    const h = removal();
+    await h.remove();
+    h.ctx.fail = true;
+    expect(await h.undo()).toBe(false);
+    const close = h.toast.children.find((n) => n.textContent === 'Dismiss');
+    expect(close).toBeDefined();
+    h.click(close);
+    expect(h.toast.hidden).toBe(true);
+    expect(h.writes).toHaveLength(2);
+  });
+
+  it('restores both started rows on a personal host without changing grades or dates', async () => {
+    const h = removal({ personal: true });
+    expect(await h.remove()).toBe(true);
+    expect(await h.undo()).toBe(true);
+    expect(JSON.stringify(h.S)).toBe(h.initial);
+  });
+
+  it('rechecks the latest rows on retry of the same assessment Remove command', async () => {
+    const h = removal({ assessment: true });
+    const attempts = [];
+    const ctx = {
+      ...h.ctx,
+      assessmentSuppressionRetries: new Map(),
+      practiceIdentity: () => 'synthetic',
+      queueAssessmentWork: (work) => work(),
+      recordApp: {
+        async suppressAssessmentLearning(meta, produce) {
+          const input =
+            typeof produce === 'function'
+              ? produce({ revision: 7, identity: { accountId: 'a', learnerId: 'b' }, record: h.S })
+              : produce;
+          attempts.push({ meta, input });
+          if (attempts.length === 1) throw new Error('synthetic refusal');
+          return { status: 'active', learningSuppression: { remaining: 0 } };
+        },
+      },
+    };
+    const suppress = runInNewContext(
+      corridorDeclarations('corridor.js', [
+        'suppressAssessmentCards',
+        'performAssessmentSuppression',
+      ]) + '\nsuppressAssessmentCards',
+      ctx,
+    );
+    const guard = vi.fn();
+    const remove = () => suppress({ kind: 'remove', key: 'word:猫', removeFromLists: true }, guard);
+    expect(await remove()).toBe(false);
+    expect(await remove()).toBe(true);
+    expect(attempts[0]).toEqual(attempts[1]);
+    expect(guard).toHaveBeenCalledTimes(2);
+  });
+
+  it('Undo refuses a newer save of the same word in the latest record', async () => {
+    const h = removal();
+    await h.remove();
+    h.S.taken.push(word('猫', { ts: 90 }));
+    const newer = JSON.stringify(h.S);
+    expect(await h.undo()).toBe(false);
+    expect(JSON.stringify(h.S)).toBe(newer);
+  });
+
+  it('Undo cannot write into a new writable record epoch', async () => {
+    const h = removal();
+    await h.remove();
+    h.ctx.recordEpoch++;
+    expect(await h.undo()).toBe(false);
+    expect(h.writes).toEqual(['patch']);
+  });
+
   it.each(['saved', 'deck'])(
     '%s restores every list position including repeated rows and refreshes the counts',
     async (route) => {
