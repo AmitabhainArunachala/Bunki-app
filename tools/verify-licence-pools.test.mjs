@@ -445,9 +445,10 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
     );
     // 125 from the room's line + 114 from the second encounter (shelf-links x96, example-links x17, shape-tails.mjs)
     // and one for the words' other readings (other-readings.mjs), so that a question has one right answer;
-    // and one for what a kanji means in everyday words (kanji-labels.mjs)
-    expect(distributedPoolFiles).toBe(241);
-    expect(distributedPoolFiles + 2).toBe(243);
+    // and one for what a kanji means in everyday words (kanji-labels.mjs);
+    // plus radical-strokes.json and radical-alikes.json for the one radical page
+    expect(distributedPoolFiles).toBe(243);
+    expect(distributedPoolFiles + 2).toBe(245);
   });
 });
 
@@ -1273,9 +1274,9 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         expectedDistributed.set(siteRel, manifest.poolFileDigests[pool][rel].sha256);
       }
     }
-    expect(expectedDistributed.size).toBe(243); // 241 distributed pool files (kanji-labels.mjs + other-readings.mjs + 108 prior + 16 guide shards + examples/s-23 + the second encounter's 114 shelf, example-link and shape-tail files) + data/manifest.json + data/jmdict-pin.json
+    expect(expectedDistributed.size).toBe(245); // 243 distributed pool files (kanji-labels.mjs + other-readings.mjs + radical-strokes.json + radical-alikes.json + 108 prior + 16 guide shards + examples/s-23 + the second encounter's 114 shelf, example-link and shape-tail files) + data/manifest.json + data/jmdict-pin.json
 
-    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 243 distributed files
+    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 245 distributed files
     const sourceAssets = new Set(
       corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
     );
@@ -1501,7 +1502,7 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         filter: ['**/*'],
       });
       const poolSummary = verifyPackagedLicencePools(stagedSite.directory);
-      expect(poolSummary.verifiedDistributedFiles).toBe(243);
+      expect(poolSummary.verifiedDistributedFiles).toBe(245);
       assertCompletePackagedSite(stagedSite.directory, 'Desktop-staged');
 
       // Negative fail-closed proofs on Bunki.app/Contents/Resources/site/corridor:
