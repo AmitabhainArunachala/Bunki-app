@@ -34342,12 +34342,12 @@ function renderBrowse(main) {
   const facts = new Map(S.taken.map((item) => {
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
     const shown = answer?.status === 'available' ? answer : null;
-    // what the search reads: every meaning of a word, and for every other kind the card back
-    // (reviewBack) — 海 answers "sea" and "うみ" — never the no-record placeholder; a grammar or
-    // particle back carries an example after its meaning, which is not searched
+    // what the search reads: every meaning of a word, both of a grammar point, else the card
+    // back (reviewBack) — 海 answers "sea" and "うみ" — never the no-record placeholder or an example
     const back = item.t === 'word' ? null : reviewBack(item);
     const known = back && !back.unrecorded ? back : null;
-    const senses = known ? (['grammar', 'particle'].includes(item.t) ? known.senses.slice(0, 1) : known.senses) : [];
+    const g = item.t === 'grammar' && GRAMMARS().find((row) => row.id === item.id);
+    const senses = g ? [g.mEn, g.mJa] : item.t === 'particle' ? [known?.senses[0]] : known?.senses || [];
     return [item, {
       reading: shown?.reading || '',
       meaning: shown?.meanings?.[0] || '',
