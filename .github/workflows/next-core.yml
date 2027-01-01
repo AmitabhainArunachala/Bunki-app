@@ -1,19 +1,21 @@
 # The entry gate for `next`, the prototype line: what a change must pass before it joins.
 #
 # Branch protection requires one name, `next / core`. Since 2026-12-21 that is a last job which
-# passes only when every part passes. Each part builds the site with the production builder. Four
-# parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
-# verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
-# 29 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
-# on its own runner, so no second browser competes with the shared-study browser verifier. The unit
-# test files are split by their measured time
+# passes only when every part passes. Each part builds the site with the production builder. Sixteen
+# parts run a share of the unit tests each with CI set. One runs the three shared-study verifiers that
+# `npm test` starts with. The last runs the learner walk (scripts/prototype/learner-walk.mjs,
+# 29 checks), the lint and one request for every packaged path (scripts/ci/smoke.sh) on its own
+# runner, so no second browser competes with the walk or with a verifier. The unit test files are
+# split by their measured time
 # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
-# not the sum, sets the time. Part 4 holds the few files that measure real seconds and runs them one
-# at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
+# not the sum, sets the time. Parts 13 to 16 hold the few files that measure real seconds and run them
+# one at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
+# Each part checks that it ran its own files, all of them and no other (scripts/prototype/core-report.mjs).
 #
-# The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
-# old main file only gets shorter, four counts don't rise (scripts/ci/four-walls.mjs), the test
-# inventory and release match the checkout, and the types hold.
+# The walls are a short job of their own and answer first: no key in what the change adds
+# (scripts/ci/keys.toml), the old main file only gets shorter, the app's modules join into one source,
+# every file is as Prettier writes it, the workflow asks for every part, four counts don't rise
+# (scripts/ci/four-walls.mjs), the test inventory and release match the checkout, and the types hold.
 # PRs into next run core instead of the full battery. Audit findings warn there only.
 # Manual runs, full CI and both Pages paths still require a successful audit.
 name: next core
@@ -39,15 +41,41 @@ jobs:
       matrix:
         include:
           - part: 1
-            label: unit tests 1 of 4
+            label: unit tests 1 of 16
           - part: 2
-            label: unit tests 2 of 4
+            label: unit tests 2 of 16
           - part: 3
-            label: unit tests 3 of 4
+            label: unit tests 3 of 16
           - part: 4
-            label: unit tests 4 of 4, the timed ones
+            label: unit tests 4 of 16
+          - part: 5
+            label: unit tests 5 of 16
+          - part: 6
+            label: unit tests 6 of 16
+          - part: 7
+            label: unit tests 7 of 16
+          - part: 8
+            label: unit tests 8 of 16
+          - part: 9
+            label: unit tests 9 of 16
+          - part: 10
+            label: unit tests 10 of 16
+          - part: 11
+            label: unit tests 11 of 16
+          - part: 12
+            label: unit tests 12 of 16
+          - part: 13
+            label: unit tests 13 of 16, the timed ones
+          - part: 14
+            label: unit tests 14 of 16, the timed ones
+          - part: 15
+            label: unit tests 15 of 16, the timed ones
+          - part: 16
+            label: unit tests 16 of 16, the timed ones
+          - part: verifiers
+            label: shared-study verifiers
           - part: walk
-            label: learner walk, lint and format
+            label: learner walk and lint
     # First run (42767964278): 17 minutes, of which 6 were the runner's package download; the
     # setup step took 15 to 148 seconds on twelve other runners at the same commit. With a usual
     # setup the job is about 13 minutes. The cap leaves room for a slow one.
@@ -87,40 +115,53 @@ jobs:
           test -n "$digest"
           echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
           echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
-      # The walk, the lint and the format check have this runner to themselves.
-      - name: Start the learner walk, the lint and the format check
+      # The walk and the lint have this runner to themselves.
+      - name: Start the learner walk and the lint
         if: ${{ matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh start walk node scripts/prototype/learner-walk.mjs --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk"
           bash scripts/prototype/core-step.sh start lint npm run lint
-          bash scripts/prototype/core-step.sh start format npm run format:check
-      # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
+      # `npm test` runs these three before the unit tests and stops at the first that breaks, which on
+      # 2027-01-01 (run 53143304811) left a quarter of the test files without an answer. Here they have a
+      # runner of their own, and each answers for itself. tools/core-sequencer.test.mjs holds that they
+      # are the ones `npm test` names.
+      - name: Shared study, its files
+        if: ${{ !cancelled() && matrix.part == 'verifiers' }}
+        env: &unit-env
+          KAIRO_BROWSER: chromium
+          KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/next-core/unit-evidence
+        run: |
+          bash scripts/prototype/core-step.sh run verify-shared-study 'Shared study, its files' '^[A-Za-z]*Error|^[A-Za-z.]+: ' node scripts/verify-shared-study.mjs
+      - name: Shared study, its release
+        if: ${{ !cancelled() && matrix.part == 'verifiers' }}
+        env: *unit-env
+        run: |
+          bash scripts/prototype/core-step.sh run verify-shared-study-release 'Shared study, its release' '^[A-Za-z]*Error|^[A-Za-z.]+: ' node scripts/verify-shared-study-release.mjs
+      - name: Shared study, in the browser
+        if: ${{ !cancelled() && matrix.part == 'verifiers' }}
+        env: *unit-env
+        run: |
+          bash scripts/prototype/core-step.sh run verify-shared-study-browser 'Shared study, in the browser' '^[A-Za-z]*Error|^[A-Za-z.]+: ' node scripts/verify-shared-study-browser.mjs --if-ci
       # Two files at a time, not three: the longest files come first, so three browsers drawing at once on
       # four cores made waits of 5 seconds run out though nothing was wrong (runs 51882825240, 51886407043
       # and 51889343652 on 2026-12-26, two different tests).
-      - name: Unit tests, part ${{ matrix.part }} of 4, with CI set
-        if: ${{ matrix.part != 'walk' }}
+      - name: Unit tests, part ${{ matrix.part }} of 16, with CI set
+        if: ${{ matrix.part != 'walk' && matrix.part != 'verifiers' }}
         env:
           KAIRO_BROWSER: chromium
           KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/next-core/unit-evidence
           PART: ${{ matrix.part }}
         run: |
-          command=(npx vitest run)
           workers=--maxWorkers=2
-          if [ "$PART" = 1 ]; then command=(npm test --); fi
-          if [ "$PART" = 4 ]; then workers=--no-file-parallelism; fi
+          if [ "$PART" -gt 12 ]; then workers=--no-file-parallelism; fi
           bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' \
-            "${command[@]}" --shard="$PART/4" "$workers" \
+            npx vitest run --shard="$PART/16" "$workers" \
             --reporter=default --reporter=./scripts/prototype/core-report.mjs
           node scripts/prototype/core-report.mjs "$PART" "$CORE_OUT/unit.json"
       - name: Lint
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report lint 'Lint' ' error |^✖'
-      - name: Format check
-        if: ${{ !cancelled() && matrix.part == 'walk' }}
-        run: |
-          bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
       - name: Learner walk, 29 checks against the built site
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
@@ -197,6 +238,21 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           browsers: ''
+      # Tests read the app as one source (authored-corridor-source.mjs), which refuses a name that two
+      # modules declare. On 2027-01-01 a second `sha256` turned seven test files red, the first of them
+      # after 16 minutes (run 53144187852), and the format check took 6 (run 53145592841).
+      - name: The app and its modules join into one source, no name twice
+        if: ${{ !cancelled() }}
+        run: |
+          node -e "import('./prototypes/corridor/tools/authored-corridor-source.mjs').then((m) => m.readAuthoredCorridor('prototypes/corridor'))"
+      - name: Every file as Prettier writes it
+        if: ${{ !cancelled() }}
+        run: npm run format:check
+      # This test holds that the workflow asks for every part. It also runs in one of the parts, and with
+      # that part gone nobody would miss its files: the remaining parts are green. So it runs here too.
+      - name: The workflow asks for every part, each once
+        if: ${{ !cancelled() }}
+        run: npx vitest run tools/core-sequencer.test.mjs
       - name: 'The four walls: no new judge of the learner, store outside the copy, word page or own colour'
         if: ${{ !cancelled() }}
         env:
