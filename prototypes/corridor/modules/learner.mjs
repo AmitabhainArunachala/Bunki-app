@@ -1,6 +1,6 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { GRAMMAR_NOTES } from './grammar-notes.mjs';
 import { articleReadChars } from './library.mjs';
@@ -779,9 +779,26 @@ function meHorizonRow(h, { quiet = false } = {}) {
   return row;
 }
 
-/** The test this learner is working toward: its level, its sitting, the days left, then that level's own deck. */
+/** A study level alone never implies a test. Only a chosen sitting gets a date and a countdown. */
 function meGoalPlate(goal, levelRow, redraw) {
   const plate = el('div', 'me-n1');
+  if (!Number.isInteger(goal.year)) {
+    const line = el('div', 'me-n1-head');
+    if (goal.level) line.append(el('span', 'me-n1-seal', goal.level), el('span', '', tx('選んだレベル', 'Chosen level')));
+    else line.append(el('span', '', tx('レベルは未設定。「試験」で選べます。', 'No level chosen yet. Choose one in Tests.')));
+    const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
+    set.type = 'button';
+    set.id = 'me-goal-change';
+    set.addEventListener('click', () => {
+      meGoalEditing = true;
+      meGoalDraft = goal.level ? { level: goal.level } : null;
+      redraw();
+    });
+    plate.append(line);
+    if (goal.none) plate.append(el('p', 'me-hz-sub is-sentence', tx('試験の予定なし', 'No test planned')));
+    plate.append(set);
+    return plate;
+  }
   plate.dataset.goal = goal.level;
   const month = tx(`${goal.year}年${goal.month + 1}月`, `${ME_MONTHS_EN[goal.month]} ${goal.year}`);
   const head = el('div', 'me-n1-head');
@@ -870,13 +887,14 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   const rows = meHorizons(decks).filter(h => !h.unread && !waiting.has(h.id) &&
     !(h.field && waiting.has('senmon')) && !(h.id === 'kanken' && waiting.size));
   const storedGoal = meGoal();
-  // M10 · no goal chosen yet: the plate shows the learner's level (the slider's), else N1
-  const goal = storedGoal || { level: learnerLevel() || 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
-  const asking = meGoalEditing;
-  // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
-  const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
-  if (asking) sec.append(meGoalAsk(storedGoal || goal, redraw));
-  else if (!goal.none) sec.append(meGoalPlate(goal, levelRow, redraw));
+  const level = learnerLevel();
+  const goal = storedGoal?.level ? storedGoal : { level, none: storedGoal?.none };
+  const levelRow = !meGoalEditing && storedGoal?.level
+    ? rows.find((h) => h.deck && h.level === storedGoal.level) : null;
+  sec.append(meGoalEditing ? meGoalAsk(goal, redraw) : meGoalPlate(goal, levelRow, redraw));
+  if (!meGoalEditing && level && storedGoal?.level && level !== storedGoal.level) {
+    sec.append(el('p', 'me-hz-sub is-sentence', tx(`学習レベルは${level}`, `Study level · ${level}`)));
+  }
   const group = (ja, en, list, { quiet = false, note = null } = {}) => {
     if (!list.length) return;
     sec.append(el('h3', 'me-hz-group', tx(ja, en)));
@@ -887,7 +905,7 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
     }
     for (const h of list) sec.append(meHorizonRow(h, { quiet }));
   };
-  group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
+  group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h.begun && h !== levelRow));
   const fields = rows.filter((h) => h.field);
   const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
   group('あなたの分野', 'Your fields', fields, {
@@ -901,15 +919,6 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
     again.type = 'button';
     again.addEventListener('click', retry);
     line.append(again);
-    sec.append(line);
-  }
-  if (!asking && goal.none) {
-    const line = el('p', 'me-goal-foot');
-    const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
-    set.type = 'button';
-    set.id = 'me-goal-change';
-    set.addEventListener('click', () => { meGoalEditing = true; meGoalDraft = null; redraw(); });
-    line.append(set);
     sec.append(line);
   }
   return sec;

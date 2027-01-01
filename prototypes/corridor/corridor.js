@@ -1529,44 +1529,28 @@ let storeAlertNode = null;
 const recordHint = { active: false, token: 0, generation: 0, epoch: 0, outstanding: null, timer: null, timerAt: 0, lastStart: 0,
   visibleSince: 0, suspended: false, advisoryUntil: 0, deadlineTimer: null, free: false, channel: null, query: null, failure: '' };
 
-function positionStoreAlert(node) {
-  // G1 · no layout is read for an alert that is not shown (every render paid a forced whole-document layout here)
-  if (!node || typeof document === 'undefined' || node.hidden) return;
-  let lowerEdge = 0;
-  // K · the record band stands flush under the bar; the alert's reason hangs below it
-  for (const blocker of document.querySelectorAll(
-    '.chrome, .nav-symbol, .zen-exit, .zen-more, .focus-hud, #record-band:not([hidden])',
-  )) {
-    const rect = blocker.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) lowerEdge = Math.max(lowerEdge, rect.bottom);
-  }
-  node.style.setProperty('--store-alert-top', `${Math.ceil(lowerEdge + 8)}px`);
-}
-
-/* K · 記録の帯 — the record band. While his learning is not being saved (the store went read-only, or the record
- * is too large for one more save), one opaque line stands flush under the top bar in every room: what it means,
- * and the one thing that keeps his years — Export now. It cannot be dismissed while the condition holds and it
- * leaves the moment a save is confirmed again. The reason and the reload stay in the store alert below it (one
- * carrier for the reason); the band carries the consequence and the copy. Outside #app like the alert, so no
- * render replaces it and no inert pass hides it. */
+// Close keeps saving paused and leaves the reason and reload in Details.
 let recordBandNode = null;
+let recordStatus = null;
+let closedStoreError = '';
 function recordNotSaving() {
   return !!(S.storeReadOnly || S.storeFull);
 }
-function positionRecordBand(node) {
+function positionStoreAlert(node) {
   if (!node || node.hidden) return;
+  const alert = node === storeAlertNode;
+  const bar = '.chrome, .nav-symbol, .zen-exit, .zen-more, .focus-hud';
   let lowerEdge = 0;
-  for (const blocker of document.querySelectorAll('.chrome, .nav-symbol, .zen-exit, .zen-more, .focus-hud')) {
+  for (const blocker of document.querySelectorAll(alert ? bar + ', #record-band:not([hidden])' : bar)) {
     const rect = blocker.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) lowerEdge = Math.max(lowerEdge, rect.bottom);
   }
-  node.style.setProperty('--record-band-top', `${Math.ceil(lowerEdge)}px`);
+  node.style.setProperty(alert ? '--store-alert-top' : '--record-band-top', `${Math.ceil(lowerEdge + (alert ? 8 : 0))}px`);
 }
-/** While the band stands, the room starts below the frame it completes — the band and, when shown, the alert's
- * reason under it (editorial.css: the bar's margin below) — so no field or tool of the room hides beneath them. */
+/** Reserve only what is visible under the bar (editorial.css). */
 function reserveRecordFrame() {
-  const band = recordBandNode;
-  if (!band?.isConnected || band.hidden) return;
+  const band = closedStoreError ? recordStatus : recordBandNode;
+  if (!band?.isConnected || band.hidden) return document.body.style.removeProperty('--record-band-h');
   const top = band.getBoundingClientRect();
   let bottom = top.bottom;
   const alert = storeAlertNode;
@@ -1576,16 +1560,14 @@ function reserveRecordFrame() {
 }
 function syncRecordBand() {
   if (typeof document === 'undefined' || !document.body) return null;
-  const on = recordNotSaving();
-  // Export works while saving is paused (it only reads the confirmed record); where this window cannot read a
-  // complete copy (another window owns the record, an import is crossing) the alert's reload is the way on
+  const on = recordNotSaving() && !closedStoreError;
+  // Export needs a complete confirmed copy.
   const exportable = on && recordExportable() && !!recordApp;
   if (!recordBandNode?.isConnected) {
     recordBandNode = document.getElementById('record-band');
     if (!recordBandNode) {
-      recordBandNode = document.createElement('div');
+      recordBandNode = el('div', 'record-band');
       recordBandNode.id = 'record-band';
-      recordBandNode.className = 'record-band';
       recordBandNode.hidden = true;
       document.body.append(recordBandNode);
     }
@@ -1613,8 +1595,22 @@ function syncRecordBand() {
     }
   }
   if (recordBandNode.hidden === on) recordBandNode.hidden = !on;
-  document.body.classList.toggle('record-not-saving', on);
-  positionRecordBand(recordBandNode);
+  if (closedStoreError && !recordStatus?.isConnected) {
+    recordStatus = el('button', 'record-status');
+    recordStatus.type = 'button';
+    recordStatus.setAttribute('aria-controls', 'store-alert');
+    recordStatus.addEventListener('click', () => {
+      safelySyncStoreAlert({ reopen: true });
+      document.getElementById('record-close')?.focus({ preventScroll: true });
+    });
+    document.body.append(recordStatus);
+  }
+  if (recordStatus) {
+    recordStatus.hidden = !closedStoreError;
+    if (closedStoreError) recordStatus.textContent = tx('保存停止中・詳細', 'Not saving · Details');
+  }
+  document.body.classList.toggle('record-not-saving', recordNotSaving());
+  positionStoreAlert(closedStoreError ? recordStatus : recordBandNode);
   return recordBandNode;
 }
 /** Export now, from the band: the one export — the backup row's own button, pressed in the room that holds it
@@ -1801,9 +1797,8 @@ function syncStoreAlert() {
   if (!storeAlertNode?.isConnected) {
     storeAlertNode = document.getElementById('store-alert');
     if (!storeAlertNode) {
-      storeAlertNode = document.createElement('p');
+      storeAlertNode = el('p', 'store-warning store-warning-live');
       storeAlertNode.id = 'store-alert';
-      storeAlertNode.className = 'store-warning store-warning-live';
       storeAlertNode.setAttribute('role', 'alert');
       storeAlertNode.setAttribute('aria-atomic', 'true');
       storeAlertNode.hidden = true;
@@ -1811,37 +1806,42 @@ function syncStoreAlert() {
     }
   }
   const message = S.storeError || '';
-  if (message) {
-    if (storeAlertNode.hidden) storeAlertNode.hidden = false;
-    if (storeAlertNode.dataset.message !== message) {
-      storeAlertNode.dataset.message = message;
-      storeAlertNode.textContent = message;
-      if (!recordWritable()) {
-        const reload = document.createElement('button');
-        reload.type = 'button'; reload.id = 'record-reload'; reload.className = 'chip';
-        reload.style.pointerEvents = 'auto';
-        reload.textContent = tx('再読み込み', 'reload');
-        reload.addEventListener('click', () => { if (preserveVisibleDrafts()) location.reload(); });
-        storeAlertNode.append(' ', reload);
-      }
+  if (!S.storeReadOnly || closedStoreError !== message) closedStoreError = '';
+  const show = !!message && !closedStoreError;
+  const data = storeAlertNode.dataset;
+  if (storeAlertNode.hidden === show) storeAlertNode.hidden = !show;
+  if (message && (data.message !== message || data.lang !== S.lang)) {
+    data.message = message; data.lang = S.lang;
+    storeAlertNode.textContent = message;
+    if (!recordWritable()) {
+      const reload = el('button', 'chip', tx('再読み込み', 'reload'));
+      reload.type = 'button'; reload.id = 'record-reload';
+      reload.addEventListener('click', () => { if (preserveVisibleDrafts()) location.reload(); });
+      storeAlertNode.append(' ', reload);
     }
-  } else {
-    if (!storeAlertNode.hidden) storeAlertNode.hidden = true;
-    if (storeAlertNode.textContent) storeAlertNode.textContent = '';
-    delete storeAlertNode.dataset.message;
+    if (S.storeReadOnly) {
+      const close = el('button', 'chip', tx('閉じる', 'Close'));
+      close.type = 'button'; close.id = 'record-close';
+      close.addEventListener('click', () => {
+        closedStoreError = message;
+        safelySyncStoreAlert();
+        recordStatus?.focus({ preventScroll: true });
+      });
+      storeAlertNode.append(' ', close);
+    }
+  } else if (!message && data.message) {
+    storeAlertNode.textContent = '';
+    delete data.message;
   }
   const sheet = document.getElementById('sheet');
   if (sheet) {
-    const describedBy = new Set(
-      (sheet.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean),
-    );
-    if (message) describedBy.add('store-alert');
+    const describedBy = new Set((sheet.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    if (show) describedBy.add('store-alert');
     else describedBy.delete('store-alert');
     if (describedBy.size) sheet.setAttribute('aria-describedby', [...describedBy].join(' '));
     else sheet.removeAttribute('aria-describedby');
   }
-  // K · the band first: the alert's reason is placed beneath it. A band that cannot draw never costs the alert
-  // (retried on the next sync, like the alert's own layout)
+  // Position the band first, then its reason.
   try { syncRecordBand(); } catch { /* presentation never decides storage truth */ }
   positionStoreAlert(storeAlertNode);
   try { reserveRecordFrame(); } catch { /* the same: retried on the next sync */ }
@@ -1854,13 +1854,11 @@ function syncStoreAlert() {
  * deliberately swallowed at this seam and remain retryable on the next sync. */
 function safelySyncStoreAlert() {
   reviewExitUi(protectOpenStudy);
+  // A new refusal or a tap on Details reopens the reason. Routine syncs leave it closed.
+  if (arguments[0]?.reopen) closedStoreError = '';
   reviewExitUi(syncReviewExitNotice);
   reviewExitUi(readerTicketSync);
-  try {
-    return syncStoreAlert();
-  } catch {
-    return null;
-  }
+  try { return syncStoreAlert(); } catch { return null; }
 }
 
 function protectStore(messageJa, messageEn) {
@@ -2330,7 +2328,7 @@ function recordFailure(reason, protectedState = false, protectedMessage = '') {
       'Your study record could not be verified. Check the browser and profile you used before. Keep this site’s data.');
   if (protectedState && protectedMessage) S.storeError = protectedMessage;
   S.lastRecordFailure = { message: S.storeError };
-  safelySyncStoreAlert();
+  safelySyncStoreAlert({ reopen: true });
 }
 
 async function openAppRecord() {
@@ -2848,7 +2846,7 @@ function rememberRecordDraft(input) {
   } catch {
     S.storeError = tx('下書きを保存できない。この窓を閉じる前に書いた文をコピーする。',
       'This window could not preserve its draft. Copy your text before reloading or closing it.');
-    safelySyncStoreAlert();
+    safelySyncStoreAlert({ reopen: true });
     return false;
   }
 }
@@ -3330,7 +3328,7 @@ async function commitStorePatchOutcome(patch, appendArchive = [], { restoringCap
   const allowed = host?.captureAccess?.() || (() => !host || host.allowed());
   if (!allowed() || (host && appendArchive.length)) return { outcome: 'not-published', acknowledged: false };
   const epoch = recordEpoch;
-  if (!recordWritable(epoch) || !recordApp) { safelySyncStoreAlert(); return { outcome: 'not-published', acknowledged: false }; }
+  if (!recordWritable(epoch) || !recordApp) { safelySyncStoreAlert({ reopen: true }); return { outcome: 'not-published', acknowledged: false }; }
   // An older object-style caller may only replace roots it actually saw.
   // Producers are preferred: they compute from the latest queued authority.
   const baseline = publishedRecord;
@@ -11649,7 +11647,8 @@ async function toggleWordSave(node, label) {
   const key = srsKey(node.t, node.id);
   if (capturePending.has(key)) return false;
   if (!recordWritable()) {
-    showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
+    if (S.storeReadOnly && S.storeError) safelySyncStoreAlert({ reopen: true });
+    else showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
     return false;
   }
   const state = wordCaptureState(node);
@@ -12697,6 +12696,7 @@ function openVocabularyListPopover(node, label, invoker, { menu = false, more = 
   const setMembership = async (listName, on, typed = false) => {
     if (busy || !allowed()) return;
     if (!recordWritable()) {
+      if (S.storeReadOnly) safelySyncStoreAlert({ reopen: true });
       notice.textContent = tx('記録を読み込んでから、もう一度試してください。', 'Your record is not ready to save. Please try again once it is available.');
       paint();
       return;
@@ -14023,7 +14023,8 @@ async function saveWord(node, label) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return false;
   if (!recordWritable()) {
-    showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
+    if (S.storeReadOnly && S.storeError) safelySyncStoreAlert({ reopen: true });
+    else showReaderToast(tx('記録の準備ができていません。少し待ってから、もう一度試してください。', 'Your record is not ready yet. Please try again in a moment.'));
     return false;
   }
   const marker = S.lastRecordFailure;
@@ -17424,7 +17425,7 @@ function rememberRecordNoteEdit(editor) {
   } catch {
     S.storeError = tx('下書きを保存できない。この窓を閉じる前に書いた文をコピーする。',
       'This window could not preserve its draft. Copy your text before reloading or closing it.');
-    safelySyncStoreAlert();
+    safelySyncStoreAlert({ reopen: true });
     return false;
   }
 }
@@ -45480,11 +45481,7 @@ const ME_DECKS = [
   { id: 'kotoba-mcd' },
   { id: 'kotoba-mine' },
 ];
-/* His horizons (D5, 2026-10-08, in his words): the N1 he sits in July 2027 and his three fields.
- * The JLPT is held on the first Sunday of July, so the sitting is a date this code derives, and it
- * is labelled expected until jlpt.jp announces it. Each field counts only what he holds by recall
- * from the fields deck's own group for it (deck.json words[].group). */
-const ME_N1_SITTING = { year: 2027, month: 6 };
+/* Each field counts recall in its own group of the fields deck. */
 const ME_FIELDS = [
   { id: 'mind', ja: '学習心理学', en: 'Learning psychology',
     noteJa: '神経可塑性・学ぶことを学ぶ・人間の可能性', noteEn: 'Neuroplasticity, learning about learning, human potential' },
@@ -45516,7 +45513,6 @@ function fieldsDeckHome(ja = '専門デッキ', en = 'The fields deck is') {
   const [roomJa, roomEn] = placesLayout() ? ['復習', 'Review'] : ['学ぶ', 'Learn'];
   return tx(`まだ始めていない。${ja}は「${roomJa}」にある。`, `Not started yet. ${en} in ${roomEn}.`);
 }
-/** The lead horizon: N1 in July 2027, the days to the July sitting from today, then N1 vocabulary. */
 // Me and Progress share the same source validation and reversible reader visit.
 export function attachMeSource(section, context) {
   if (!context || !['bundled-passage', 'personal-reading', 'publisher-reading'].includes(context.sourceKind)) return;
@@ -46987,4 +46983,4 @@ function deckHost() {
   return deckHostAdapter;
 }
 
-export { ensureBankExamples, scheduler, startReview, articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, pageLightDoor, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow, removeKept, setUiLang, keepDoorReturn };
+export { ensureBankExamples, scheduler, startReview, articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, pageLightDoor, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow, removeKept, setUiLang, keepDoorReturn };
