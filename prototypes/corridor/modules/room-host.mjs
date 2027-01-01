@@ -64,6 +64,11 @@ export function pageLightHost(read) {
       visit.active = choice;
       visit.state = state;
     },
+    openWord(actual, invoker) {
+      const { D, readerEntryNode, go } = read();
+      const article = D.passages.find(row => row.id === actual.passage);
+      go(readerEntryNode(article.tokens[actual.index], actual.index, article), { invoker });
+    },
     openOccurrence(visit, actual, focusId) {
       const { learningSourceCaller, openPassage } = read();
       const caller = learningSourceCaller(focusId);
