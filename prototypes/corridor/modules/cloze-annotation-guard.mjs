@@ -560,6 +560,11 @@ export function planSafeClozePrompt(tokens, maskedOrPredicate, answers = [], opt
     return { safe: false, withhold: true, cells: null, proven, suspected, residual, suppressedAnnotationIndices, annotationIndices };
   }
 
+  // Selecting a question needs a clue. Drawing an already selected mask still preserves punctuation.
+  if (blankTarget && opts.requireClue !== false && !cells.some((cell) => cell.some((text) => text && /[\p{L}\p{N}]/u.test(text)))) {
+    return { safe: false, withhold: true, printWord: true, cells: null, proven, suspected, residual, suppressedAnnotationIndices, annotationIndices };
+  }
+
   // When blankTarget is false (reading probe), each target token's planned surface stays visible.
   // Withhold if any rendered target surface lacks kanji (printed in kana) or directly exposes an asked reading.
   if (!blankTarget) {

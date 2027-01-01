@@ -110,7 +110,9 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 62 since the learning loop (2026-12-29): modules/study-host.mjs reads modules/learning-{loop,map,room}.mjs
     // 63 since the kanji labels of the lessons (2026-12-30): modules/study-host.mjs reads data/share_alike/kanji-labels.mjs
     // 64 since a backup holds what stands beside the record (2026-12-30): corridor.js reads modules/device-copy.mjs
-    assert.equal(Object.keys(report.pins.before).length, 64);
+    // 65 since the words for the harvested grammar points (2027-01-01): modules/learner.mjs reads modules/grammar-notes.mjs
+    // 66 since a saved sentence is found by its checksum (2027-01-01): corridor.js reads the voice's event.mjs
+    assert.equal(Object.keys(report.pins.before).length, 66);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -135,6 +137,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/drift.mjs',
       'modules/entry-words.mjs',
       'modules/further-english.mjs',
+      'modules/grammar-notes.mjs',
       'modules/host.mjs',
       'modules/kanji-context.mjs',
       'modules/kanji-example-words.mjs',
@@ -148,6 +151,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/lexical-relations.mjs',
       'modules/library.mjs',
       'modules/lookup-rows.mjs',
+      'modules/nihongo-speech/schema/event.mjs',
       'modules/pinned-word-study.mjs',
       'modules/public-examples.mjs',
       'modules/radical-index.mjs',

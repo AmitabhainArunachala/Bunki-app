@@ -2,6 +2,7 @@
 import { readingTitle } from './reader-english.mjs';
 import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
+import { GRAMMAR_NOTES } from './grammar-notes.mjs';
 import { articleReadChars } from './library.mjs';
 import { studyDayKey } from './study-day.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -9,7 +10,10 @@ import { VOICE_WORDS } from './voice-lines.mjs';
 function mergeGrammar(harvested) {
   const norm = (p) => p.replace(/[〜～\s（）()]/g, '');
   const have = new Set(GRAMMAR.map((g) => norm(g.p)));
-  const extra = (harvested || []).filter((g) => !have.has(norm(g.p)));
+  const extra = (harvested || []).filter((g) => !have.has(norm(g.p))).map((g) => {
+    const [mJa, note] = GRAMMAR_NOTES[g.id] || [];
+    return mJa ? { ...g, mJa: g.mJa || mJa, note: g.note || note } : g;
+  });
   const order = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   return [...GRAMMAR, ...extra].sort((a, b) => (order[a.lv] ?? 9) - (order[b.lv] ?? 9));
 }
