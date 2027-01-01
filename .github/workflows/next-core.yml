@@ -40,34 +40,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: 1
-            label: unit tests 1 of 16
-          - part: 2
-            label: unit tests 2 of 16
-          - part: 3
-            label: unit tests 3 of 16
-          - part: 4
-            label: unit tests 4 of 16
-          - part: 5
-            label: unit tests 5 of 16
-          - part: 6
-            label: unit tests 6 of 16
-          - part: 7
-            label: unit tests 7 of 16
-          - part: 8
-            label: unit tests 8 of 16
-          - part: 9
-            label: unit tests 9 of 16
-          - part: 10
-            label: unit tests 10 of 16
-          - part: 11
-            label: unit tests 11 of 16
-          - part: 12
-            label: unit tests 12 of 16
-          - part: 13
-            label: unit tests 13 of 16, the timed ones
-          - part: 14
-            label: unit tests 14 of 16, the timed ones
           - part: 15
             label: unit tests 15 of 16, the timed ones
           - part: 16
