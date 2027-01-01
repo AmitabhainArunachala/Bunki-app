@@ -10,7 +10,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
+import { listsByRecency, moveLists, placeOf, savedBetween, savedCards, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
@@ -19,7 +19,7 @@ import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
-import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
+import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore, studyDayRange } from './modules/study-day.mjs';
 import { followUpdates } from './modules/app-update.mjs';
 import { owns, loadForPage, bindHostRoutes, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
@@ -11858,6 +11858,7 @@ function showReaderToast(message, action = null) {
     button.id = 'reader-toast-action';
     button.addEventListener('click', (event) => {
       event.stopPropagation();
+      if (toast.hidden || !toast.contains(button)) return;
       hideReaderToast();
       void run();
     });
@@ -12029,7 +12030,7 @@ function sayPlaced(node, label, result, { saved = null, keep = null } = {}) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   const undo = result.from
     ? () => allowed() && placeWord(node, label, result.from, { saved, keep }).then((back) => {
-      if (back.status === 'ok') paintPlacedSave(null, node, label, saved);
+      if (back.status === 'ok') { paintPlacedSave(null, node, label, saved); refreshSavedCounts(); }
     })
     : () => allowed() && removeKept(node, label);
   const [ja, en] = placeWords(result.place);
@@ -12111,19 +12112,19 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     return button;
   };
   // P4-2 · Review keeps the card on its own. A list gives the saved word a named place.
-  places.append(choice({ kind: 'review' }, { id: ids.review, count: S.taken.length,
+  places.append(choice({ kind: 'review' }, { id: ids.review, count: savedCards(S.taken).length,
     sub: tx('カードだけ', 'Card only') }));
   const order = listsByRecency(S.lists, S.saveMemory);
   const shownNames = order.slice(0, CHOOSER_LISTS_SHOWN);
   // the list it is on now stays in sight among the first ones, whatever its age
   if (current?.kind === 'list' && !shownNames.includes(current.name) && order.includes(current.name)) shownNames.splice(CHOOSER_LISTS_SHOWN - 1, 1, current.name);
-  for (const name of shownNames) places.append(choice({ kind: 'list', name }, { count: S.lists[name].length }));
+  for (const name of shownNames) places.append(choice({ kind: 'list', name }, { count: savedCards(S.lists[name]).length }));
   const restNames = order.filter((name) => !shownNames.includes(name));
   // the lists past the first ones wait behind "More lists · N"; a seat too short for them all folds more of them there
   // (fold, below), so every place it shows stands whole and none scrolls inside a small box (P2-6)
   const rest = el('div', 'save-chooser-rest');
   rest.hidden = true;
-  for (const name of restNames) rest.append(choice({ kind: 'list', name }, { count: S.lists[name].length }));
+  for (const name of restNames) rest.append(choice({ kind: 'list', name }, { count: savedCards(S.lists[name]).length }));
   const all = el('button', 'save-place save-place-all');
   const allName = el('span', 'save-place-name');
   all.append(allName);
@@ -12419,9 +12420,9 @@ function keepFieldAboveKeyboard(field) {
  * Escape, Close) puts him back exactly where he was. The same panel answers the small mark above the bottom bar,
  * "Saved today": today's saved words, each with the place it went. */
 function placeItems(place) {
-  if (place?.kind === 'today') return savedBetween(S, startOfDay(new Date()), startOfDay(new Date()) + 86400000);
+  if (place?.kind === 'today') return savedBetween(S, ...studyDayRange(new Date()));
   const rows = place?.kind === 'list' ? (owns(S.lists, place.name) ? S.lists[place.name] : []) : S.taken;
-  return rows.map((item, index) => ({ item, index })).sort((a, b) => ((b.item.ts || 0) - (a.item.ts || 0)) || (b.index - a.index))
+  return savedCards(rows).map((item, index) => ({ item, index })).sort((a, b) => ((b.item.ts || 0) - (a.item.ts || 0)) || (b.index - a.index))
     .map(({ item }) => ({ item, place: null }));
 }
 function closeSavePlace({ restoreFocus = false } = {}) {
@@ -12576,10 +12577,10 @@ function renderSavedShelf(main) {
     button.addEventListener('click', () => openSavedPlacePage(place, button));
     return button;
   };
-  if (S.taken.length) row.append(slip({ kind: 'review' }, S.taken.length, { id: 'saved-shelf-review' }));
+  if (S.taken.length) row.append(slip({ kind: 'review' }, savedCards(S.taken).length, { id: 'saved-shelf-review' }));
   // the lists are rows of one sheet under the one primary, Review
   const lists = el('div', 'saved-shelf-lists');
-  for (const name of listsByRecency(S.lists, S.saveMemory)) lists.append(slip({ kind: 'list', name }, S.lists[name].length));
+  for (const name of listsByRecency(S.lists, S.saveMemory)) lists.append(slip({ kind: 'list', name }, savedCards(S.lists[name]).length));
   if (lists.childElementCount) row.append(lists);
   shelf.append(row);
   if (!S.taken.length) shelf.append(el('p', 'saved-shelf-note', tx('読みながら保存した語は、ここに残る。',
@@ -12680,7 +12681,7 @@ function openVocabularyListPopover(node, label, invoker, { menu = false, more = 
       // Q · the keyboard stays on the box the hand just ticked, in every engine: WebKit (Safari) never focuses a checkbox
       // on a click, so the repaint lost the menu's place and the keyboard left the menu (verify-personal-host, WebKit)
       box.addEventListener('change', () => { focusList = listName; void setMembership(listName, box.checked); });
-      row.append(box, el('span', 'vocabulary-list-name', listName), el('span', 'vocabulary-list-count', String(S.lists[listName].length)));
+      row.append(box, el('span', 'vocabulary-list-name', listName), el('span', 'vocabulary-list-count', String(savedCards(S.lists[listName]).length)));
       choices.append(row);
     }
     create.disabled = busy || !recordWritable();
@@ -14061,8 +14062,7 @@ async function saveWord(node, label) {
       if (!recordReady(epoch) || !allowed()) return false;
       if (ok) {
         refreshWordSaveControls(node, label, { refreshSheet: true });
-        if (S.stack?.length) S.roomStale = true;
-        else if (S.view === 'tray') render();
+        refreshSavedCounts();
         saySaveNews(tx('元に戻しました', 'Undone'));
       } else {
         showReaderToast(tx('変更を元に戻せませんでした。', 'Could not undo the change.'));
@@ -14123,22 +14123,26 @@ async function keepStudyRoomWord({ surface = '', lemma = '', reading = '', sente
     undoAddedCapture(outcome.addition, 'current');
   return { status: 'created', undo, canUndo };
 }
-/** Remove: the one way a kept word goes out — the strip's Remove, a Save's toast Undo. Explicit only; its review history
- * stays whole (toggleTaken's removal), so keeping it again resumes the schedule. */
+function refreshSavedCounts() {
+  if (S.stack?.length) S.roomStale = true;
+  else if (['saved', 'tray', 'list', 'browse', 'search', 'dojo', 'me', 'srs-stats'].includes(S.view)) render();
+}
+/** Remove the card and its memberships together. Retain review history and the exact inverse. */
 async function removeKept(node, label) {
   if (keptState(node) !== 'taken') return true;
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return false;
+  const epoch = recordEpoch;
   const took = await unsaveEverywhere(node);
+  if (recordEpoch !== epoch || !allowed()) return false;
   if (!took) {
     showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save the change. Please try again.'));
     return false;
   }
   refreshWordSaveControls(node, label, { refreshSheet: true });
-  if (S.stack?.length) S.roomStale = true;
-  else if (S.view === 'tray') render();
+  refreshSavedCounts();
   // SAVE · said in the bar's row (it covers no text and no play bar), with its Undo
-  saySaveNews(tx(`「${label}」を外しました`, `Removed ${label}`), [tx('元に戻す', 'Undo'), () => allowed() && restoreKept(node, label, took)]);
+  saySaveNews(tx(`「${label}」を外しました`, `Removed ${label}`), [tx('元に戻す', 'Undo'), () => allowed() && recordWritable(epoch) && restoreKept(node, label, took)]);
   return true;
 }
 /* Remove un-saves the word everywhere (lead's ruling, 2026-10-18): out of taken and off every list he put it on, so Today
@@ -14156,10 +14160,13 @@ async function restoreKept(node, label, took) {
   const same = sameItem(node);
   const putAt = (rows, index, row) => { const next = [...rows]; next.splice(Math.min(index, next.length), 0, row); return next; };
   const listsBack = (latest) => {
-    const lists = { ...latest.lists };
+    const before = latest.lists || {};
+    const lists = { ...before };
     for (const { name, index, row } of took.memberships) {
+      // A later save wins. Rows restored earlier in this Undo belong to the same original list.
+      if (owns(before, name) && before[name].some(same)) continue;
       const rows = owns(lists, name) && Array.isArray(lists[name]) ? lists[name] : [];
-      if (!rows.some(same)) setOwnRecordValue(lists, name, putAt(rows, index, row));
+      setOwnRecordValue(lists, name, putAt(rows, index, row));
     }
     return lists;
   };
@@ -14210,8 +14217,7 @@ async function restoreKept(node, label, took) {
   }
   took.restored = true;
   refreshWordSaveControls(node, label, { refreshSheet: true });
-  if (S.stack.length) S.roomStale = true;
-  else if (S.view === 'tray') render();
+  refreshSavedCounts();
   saySaveNews(tx('元に戻しました', 'Undone'));
   return true;
 }
@@ -18752,18 +18758,10 @@ function renderTray(main) {
     qrow.append(qb, drop);
     main.append(qrow);
   }
-  if (!S.taken.length) {
-    main.append(
-      el(
-        'div',
-        'sem-empty',
-        tx(
-          `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
-          `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`,
-        ),
-      ),
-    );
-  } else renderSavedLists(main);
+  if (!S.taken.length) main.append(el('div', 'sem-empty', tx(
+    `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
+    `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`)));
+  renderSavedLists(main);
   // the record drawer closes the page (tighten pass): bookmarks, notes and sync, the backup (a fresh device brings a
   // record back from here), and the note door; the lists above are Saved words & lists' own, drawn by its function
   record.append(renderReadingPlaces(), renderRecordNotes());
@@ -18903,11 +18901,10 @@ function renderSaved(main) {
     }
     main.append(cards);
   }
-  if (!S.taken.length) {
-    main.append(el('div', 'sem-empty', tx(
-      `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
-      `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`)));
-  } else renderSavedLists(main);
+  if (!S.taken.length) main.append(el('div', 'sem-empty', tx(
+    `語・漢字・熟語のページで「${sheetTakeLabel()}」を押すと、あとで見返せる。`,
+    `Tap ${sheetTakeLabel()} on a word, kanji or idiom to find it again later.`)));
+  renderSavedLists(main);
   renderSentencePracticeLibrary(main);
   main.append(renderRecordNotes({ sync: false }));
 }
@@ -18918,14 +18915,14 @@ function renderSavedLists(main) {
   // month buckets fill themselves; named lists sit above them
   const buckets = new Map();
   const takenByKey = new Map();
-  for (const item of S.taken) {
+  for (const item of savedCards(S.taken)) {
     takenByKey.set(srsKey(item.t, item.id), item);
     const key = monthKey(item.ts || 0);
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(item);
   }
   const sections = [
-    ...Object.entries(S.lists).map(([name, items]) => ({ name, items, manual: true })),
+    ...Object.entries(S.lists).map(([name, items]) => ({ name, items: savedCards(items), manual: true })),
     ...[...buckets.entries()].map(([name, items]) => ({ name, items, manual: false })),
   ];
   // つくる — a list is born HERE on the lists surface, with a quiet inline
@@ -18987,7 +18984,6 @@ function renderSavedLists(main) {
   // the maker used to stand ABOVE the learner's own words — admin furniture
   // before the daily object (operator, 2026-08-20). It now waits below the
   // lists it makes; the sections loop appends it after the last row.
-  const dueKeys = new Set(srsDueItems().map((i) => srsKey(i.t, i.id)));
   for (const sec of sections) {
     const label = sec.manual ? sec.name : monthLabel(sec.name);
     const head = el('p', 'eyebrow list-head');
@@ -19013,6 +19009,7 @@ function renderSavedLists(main) {
     if (bi()) head.append(el('span', 'en-inline', sec.manual ? 'your list' : 'words saved that month'));
     // the filtered deck, one tap wide: review only what today serves in this list
     const dueHere = scheduler ? todayQueue(new Date(), sec.items).order : [];
+    const dueKeys = new Set(dueHere.map((i) => srsKey(i.t, i.id)));
     if (dueHere.length && scheduler) {
       const only = el('button', 'chip list-review', tx(`このリストを復習 ${dueHere.length}`, `Review this list · ${dueHere.length}`));
       only.type = 'button';
@@ -19163,16 +19160,16 @@ function renderListPage(main) {
   const open = S.listOpen;
   // SAVE · Review is a place too: every saved word, newest first
   // SAVE · and Saved today: today's words, newest first, each with the place it went
-  const todayRows = open?.today ? savedBetween(S, startOfDay(new Date()), startOfDay(new Date()) + 86400000) : null;
+  const todayRows = open?.today ? savedBetween(S, ...studyDayRange(new Date())) : null;
   const items = open
     ? open.review
-      ? S.taken.map((item, index) => ({ item, index })).sort((a, b) => ((b.item.ts || 0) - (a.item.ts || 0)) || (b.index - a.index)).map(({ item }) => item)
+      ? savedCards(S.taken).map((item, index) => ({ item, index })).sort((a, b) => ((b.item.ts || 0) - (a.item.ts || 0)) || (b.index - a.index)).map(({ item }) => item)
       : todayRows ? todayRows.map((row) => row.item)
       : open.manual
       ? owns(S.lists, open.name)
-        ? S.lists[open.name]
+        ? savedCards(S.lists[open.name])
         : null
-      : S.taken.filter((t) => monthKey(t.ts || 0) === open.name)
+      : savedCards(S.taken).filter((t) => monthKey(t.ts || 0) === open.name)
     : null;
   const inWords = S.view === 'search' && S.wordsList;
   if (!open || !items) {
@@ -19206,9 +19203,9 @@ function renderListPage(main) {
         : tx(`${open.name} — ${items.length} 件`, `${open.manual ? open.name : monthLabel(open.name)} — ${items.length} item${items.length === 1 ? '' : 's'}`),
     ),
   );
-  const dueKeys = new Set(srsDueItems().map((i) => srsKey(i.t, i.id)));
   const ops = el('div', 'list-page-ops');
   const dueHere = scheduler ? todayQueue(new Date(), items).order : [];
+  const dueKeys = new Set(dueHere.map((i) => srsKey(i.t, i.id)));
   if (dueHere.length && scheduler) {
     const only = el('button', 'chip list-review', tx(`このリストを復習 ${dueHere.length}`, `Review this list · ${dueHere.length}`));
     only.type = 'button';
@@ -19244,7 +19241,7 @@ function renderListPage(main) {
     return;
   }
   // SAVE · on Saved today each word says where it went: Review, or its list
-  const takenByKey = new Map(S.taken.map((item) => [srsKey(item.t, item.id), item]));
+  const takenByKey = new Map(savedCards(S.taken).map((item) => [srsKey(item.t, item.id), item]));
   for (const item of items) {
     const line = trayLine(item, dueKeys, takenByKey.get(srsKey(item.t, item.id)));
     const at = todayRows?.find((row) => row.item === item)?.place;
@@ -34025,13 +34022,14 @@ function srsRoomBack(main) {
  * same door and rest/wake toggle the lists page uses. */
 const BROWSE_FILTERS = [
   ['all', 'すべて', 'all'], ['due', 'いま', 'due now'], ['new', '新規', 'new'], ['learn', '学習中', 'learning'],
-  ['review', '復習', 'review'], ['rest', '休み中', 'resting'], ['leech', '苦手', 'struggling'],
+  ['review', '復習', 'review'], ['unstarted', '未着手', 'not started'], ['rest', '休み中', 'resting'], ['leech', '苦手', 'struggling'],
 ];
 const BROWSE_SORTS = [['due', '期日', 'due date'], ['added', '追加順', 'newest added'], ['interval', '間隔', 'interval'], ['lapses', '忘れた回数', 'lapses'], ['word', '語順', 'word']];
 function renderBrowse(main) {
+  const cards = savedCards(S.taken);
   srsRoomBack(main);
   main.append(withEn(el('p', 'eyebrow', '札を探す'), 'browse', 'en-inline'));
-  main.append(el('h1', 'view-title', tx(`すべての札 — ${S.taken.length} 件`, `All cards — ${S.taken.length}`)));
+  main.append(el('h1', 'view-title', tx(`すべての札 — ${cards.length} 件`, `All cards — ${cards.length}`)));
   const b = S.browse || (S.browse = { q: '', filter: 'all', sort: 'due', limit: 200 });
   const q = el('input', 'browse-q');
   q.type = 'search';
@@ -34052,8 +34050,8 @@ function renderBrowse(main) {
   const count = el('p', 'fine browse-count');
   count.setAttribute('role', 'status');
   const list = el('div', 'browse-list');
-  const dueKeys = new Set(srsDueItems().map((i) => srsKey(i.t, i.id)));
-  const facts = new Map(S.taken.map((item) => {
+  const dueKeys = new Set((scheduler ? todayQueue().order : []).map((i) => srsKey(i.t, i.id)));
+  const facts = new Map(cards.map((item) => {
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
     const shown = answer?.status === 'available' ? answer : null;
     // what the search reads: every meaning of a word, both of a grammar point, else the card
@@ -34073,10 +34071,8 @@ function renderBrowse(main) {
     const rec = S.srs[key];
     const f = b.filter;
     if (f === 'due' && !dueKeys.has(key)) return false;
-    if (f === 'new' && (srsCardKind(item) !== 'new' || S.suspended[key])) return false;
-    if (f === 'learn' && !(rec && (rec.state === 1 || rec.state === 3))) return false;
-    if (f === 'review' && !(rec && rec.state === 2)) return false;
-    if (f === 'rest' && !S.suspended[key]) return false;
+    const kind = S.suspended[key] ? 'rest' : rec?.state === 2 ? 'review' : rec?.state ? 'learn' : finiteNumber(item.started) ? 'new' : 'unstarted';
+    if (['new', 'learn', 'review', 'rest', 'unstarted'].includes(f) && kind !== f) return false;
     if (f === 'leech' && !isLeech(item)) return false;
     const needle = b.q.trim().toLowerCase();
     if (!needle) return true;
@@ -34091,7 +34087,7 @@ function renderBrowse(main) {
     word: null,
   };
   const paint = () => {
-    const hits = S.taken.filter(matches);
+    const hits = cards.filter(matches);
     const keyOf = sortKey[b.sort];
     if (keyOf) hits.sort((x, y) => keyOf(x) - keyOf(y));
     else hits.sort((x, y) => String(x.label).localeCompare(String(y.label), 'ja'));
@@ -35129,7 +35125,8 @@ function renderReviewHall(main) {
 
   const cards = el('section', 'learn-section learn-more');
   cards.dataset.learnSection = 'cards';
-  cards.append(learnHead('03', '保存した語', 'Your saved words', S.taken.length ? tx(`${S.taken.length} 語`, `${S.taken.length}`) : ''));
+  const saved = savedCards(S.taken).length;
+  cards.append(learnHead('03', '保存した語', 'Your saved words', saved ? tx(`${saved} 語`, `${saved}`) : ''));
   const list = el('div', 'learn-more-list');
   for (const [id, ja, en, sub, view] of [
     ['review-saved', '保存した語とリスト', 'Saved words & lists', tx('月ごと・リストごとの語、メモ', 'by month and by list, and your notes'), 'saved'],
@@ -35431,6 +35428,7 @@ function renderDojoDecks(main, n = '02') {
     render();
     window.scrollTo(0, 0);
   });
+  const mineToday = S.taken.length && scheduler ? todayQueue().order.length : 0;
   const openMineOrSaved = (event) => {
     const viewBefore = S.view;
     startReview();
@@ -35445,19 +35443,15 @@ function renderDojoDecks(main, n = '02') {
     });
   };
   if (placesLayout()) {
-    // the same number the stage's Begin and the tab's badge read (todayQueue), never a second count
-    const mineToday = S.taken.length && scheduler ? todayQueue().order.length : 0;
     row('mine', tx('保存した語', 'Saved words'), mineToday ? tx(`今日 ${mineToday} 枚`, `${mineToday} to review today`) : '', openMineOrSaved, null, !mineToday);
   } else {
-    const forecast = srsForecast();
-    const waiting = forecast.today + forecast.fresh;
+    const waiting = mineToday;
     row('mine', tx('保存した語', 'Saved words'), waiting ? tx(`復習 ${waiting} 枚`, `${waiting} to review`) : '', openMineOrSaved, null, !waiting);
   }
   for (const name of Object.keys(S.lists || {})) {
-    const items = S.lists[name];
+    const items = savedCards(S.lists[name]);
     if (!items.length) continue;
-    const keys = new Set(items.map((x) => srsKey(x.t, x.id)));
-    const waiting = srsDueItems().filter((i) => keys.has(srsKey(i.t, i.id))).length;
+    const waiting = scheduler ? todayQueue(new Date(), items).order.length : 0;
     row(`list:${name}`, name, tx(`リスト ・ ${items.length} 語${waiting ? ` ・ ${waiting} 枚 待っている` : ''}`, `List · ${items.length} words${waiting ? ` · ${waiting} waiting` : ''}`), () => startReview(items), null, !waiting);
   }
   if (fold.querySelector('.dojo-deck')) {
@@ -35658,8 +35652,7 @@ function renderDeckPlay(main) {
 
 /** 03 · the focus sitting: choose a length and what to drill, then begin. */
 function renderFocusSitting(focus, n = '03', asRow = false) {
-  const forecast = srsForecast();
-  const due = forecast.today + forecast.fresh;
+  const due = focusPool('due').length;
   S.focusMin = S.focusMin || 20;
   S.focusMode = S.focusMode || 'due';
   if (asRow) {
@@ -45262,9 +45255,6 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
   if (tabs.length > 5) bar.style.setProperty('--station-basis', `${(100 / Math.ceil(tabs.length / 2)).toFixed(3)}%`);
   const at = tabs.findIndex((tab) => tab.views.includes(S.view));
   bar.dataset.station = at < 0 ? '' : tabs[at].id;
-  // Today's live due count: the same truth the galaxy bar's 復習 N reads (todayQueue), never a guess
-  const due = !personal && S.taken.length && scheduler ? todayQueue().order.length : 0;
-  // the station that carries it: Today in the current layout, Review in the layout under test
   const dueTab = placesLayout() ? 'review' : 'today';
   for (const tab of tabs) {
     const button = el('button', 'primary-tab');
@@ -45275,15 +45265,7 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
     const node = el('i', 'station-node');
     node.setAttribute('aria-hidden', 'true');
     button.append(node);
-    if (tab.id === dueTab && due) {
-      const count = el('i', 'station-due');
-      count.dataset.due = String(due);
-      count.setAttribute('aria-hidden', 'true');
-      button.append(count);
-      button.setAttribute('aria-label', tx(`${tab.ja} · ${due}枚`, `${tab.en} · ${due} card${due === 1 ? '' : 's'}`));
-    }
-    // the bookmark's count, once the bar's bookmark stands aside for this tab (frame, 2026-11-10)
-    if (tab.id === 'today' && !sky && !personal) paintKeptCount(button);
+    if (tab.id === dueTab && !personal) paintKeptCount(button);
     if (tab.views.includes(S.view)) button.setAttribute('aria-current', 'page');
     // A finished sitting is still Today's current station. Its explicit return above the
     // dock owns the exit; the active station remains visible without repeating that action.
@@ -45319,17 +45301,21 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
   if (!sky && !personal) paintSavedToday();
 }
 
-/** The Today tab's name says both of Today's numbers (its cards, the saved words); a save repaints it in place
- * (syncTrayCount). SAVE · the small mark John could not read ("口1": "still don't know where it went?") is gone from the
- * station's shoulder: what he saved today now stands on the bar's edge in plain words, "Saved today · 1"
- * (paintSavedToday), and opens today's saved words with the place each one went. */
-function paintKeptCount(tab = document.getElementById('tab-today')) {
-  paintSavedToday();
-  if (!tab) return;
-  const saved = S.taken.length;
-  tab.querySelector('.station-kept')?.remove();
-  const due = Number(tab.querySelector('.station-due')?.dataset.due) || 0;
-  const name = [tx(...ROOM_NAMES.line.tray), due && tx(`${due}枚`, `${due} card${due === 1 ? '' : 's'}`),
+function paintKeptCount(tab = null) {
+  if (!tab) {
+    paintSavedToday();
+    tab = document.getElementById('tab-review') || document.getElementById('tab-today');
+    if (!tab || personalHost) return;
+  }
+  const due = scheduler && S.taken.length ? todayQueue().order.length : 0;
+  const saved = tab.id === 'tab-today' ? savedCards(S.taken).length : 0;
+  let count = tab.querySelector('.station-due');
+  if (!due) count?.remove();
+  else {
+    if (!count) { count = el('i', 'station-due'); count.setAttribute('aria-hidden', 'true'); tab.append(count); }
+    count.dataset.due = String(due);
+  }
+  const name = [tab.querySelector('.primary-tab-label').textContent, due && tx(`${due}枚`, `${due} card${due === 1 ? '' : 's'}`),
     saved && tx(`保存した語 ${saved}`, `${saved} saved word${saved === 1 ? '' : 's'}`)].filter(Boolean).join(' · ');
   if (due || saved) tab.setAttribute('aria-label', name);
   else tab.removeAttribute('aria-label');
@@ -45347,8 +45333,7 @@ const SAVE_NEWS_MS = 6000;
 let saveNews = null; // { text, action: [label, run], until }
 let saveNewsTimer = null;
 function savedTodayCount() {
-  const from = startOfDay(new Date());
-  return S.taken.filter((item) => Number.isFinite(item?.ts) && item.ts >= from && item.ts < from + 86400000).length;
+  return savedCards(S.taken, studyDayRange(new Date())).length;
 }
 /** Where a save's news is said: in the bar's row while the bar stands, else in the page's toast (a screen with no bar). */
 function saySaveNews(text, action = null) {
@@ -45421,6 +45406,8 @@ function paintSavedToday() {
         undo.id = 'saved-news-action';
         undo.addEventListener('click', (event) => {
           event.stopPropagation();
+          if (saveNews !== news || !undo.isConnected || news.until <= Date.now()) return;
+          if (document.activeElement === undo) bar.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
           saveNews = null;
           clearTimeout(saveNewsTimer);
           paintSavedToday();
@@ -46146,7 +46133,7 @@ function render() {
   // for a same-view re-render of either reading surface — every view CHANGE
   // keeps its existing behaviour (callers set their own scroll, and cards
   // like review want the top of each new face).
-  const restoreY = lastRenderedView === S.view && ['reader', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'contextdeck'].includes(S.view) ? window.scrollY : null;
+  const restoreY = lastRenderedView === S.view && ['reader', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'contextdeck', 'saved', 'tray', 'list', 'browse', 'search', 'dojo', 'me', 'srs-stats'].includes(S.view) ? window.scrollY : null;
   // The same rebuild that clamps the scroll also throws focus back to
   // <body>, so a keyboard walker lost their place on EVERY state-changing
   // press — a dial, a grade, a capture (E3 round-A, a11y lens). Controls
@@ -46365,18 +46352,18 @@ function render() {
   if (S.view === 'reader' && passage()) chrome.append(chromeKeep());
   // Today: a quiet bookmark and its saved-word count. The on-screen bookmark stays quiet; its
   // name states the room it opens and that the number is saved words, not today's cards.
-  const trayBtn = biLabel('button', null, `今日 ${S.taken.length}`, `Today ${S.taken.length}`);
+  const saved = S.taken.length && savedCards(S.taken).length;
+  const trayBtn = biLabel('button', null, `今日 ${saved}`, `Today ${saved}`);
   trayBtn.type = 'button';
   trayBtn.id = 'tray';
   {
-    const saved = S.taken.length;
     const name = tx(`今日 · 保存した語 ${saved}`, `Today · ${saved} saved word${saved === 1 ? '' : 's'}`);
     trayBtn.setAttribute('aria-label', name);
     trayBtn.title = name;
     const label = trayBtn.querySelector('.l-ja');
     const word = el('span', 'tray-word', tx('今日', 'Today'));
-    label.replaceChildren(word, document.createTextNode(' '), el('span', 'tray-count', String(S.taken.length)));
-    trayBtn.dataset.count = String(S.taken.length);
+    label.replaceChildren(word, document.createTextNode(' '), el('span', 'tray-count', String(saved)));
+    trayBtn.dataset.count = String(saved);
     // D7: the bookmark marks its own room, and its count appears only once there is something saved
     if (S.view === 'tray') trayBtn.dataset.here = '';
   }
@@ -46962,7 +46949,7 @@ function deckHost() {
       addToList: (node, label, invoker, { menu = false, onChange = null, seal = false, created = false, keyboard = false } = {}) => seal
         ? sealHostedWord(node, label, invoker, { created, keyboard }) : openVocabularyListPopover(node, label, invoker, menu ? { menu: true, more: [
         { id: 'kp-take-copy', label: tx('コピー', 'Copy'), run: () => copyReaderText(label) },
-        { id: 'kp-take-unsave', label: tx('復習から外す', 'Remove from review'), run: async () => { await toggleWordSave(node, label); onChange?.(); } },
+        { id: 'kp-take-unsave', label: tx('復習から外す', 'Remove from review'), run: async () => { if (await removeKept(node, label)) onChange?.(); } },
       ] } : {}),
     });
   }

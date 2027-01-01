@@ -702,7 +702,11 @@ async function unsaveEverywhere(node) {
     const same = sameItem(node);
     // D23: the removal names the card this control stood for when it was painted; another entry's card is never touched
     const expected = node.t === 'word' ? wordNodeIdentity(node, S) : null;
+    const expectedRows = canonicalRecordJson(S.taken.filter(same));
     const holds = (record) => {
+      if (canonicalRecordJson(record.taken.filter(same)) !== expectedRows) {
+        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+      }
       if (expected && !sameWordIdentity(expected, wordCardIdentity(record, node.id))) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
@@ -715,7 +719,7 @@ async function unsaveEverywhere(node) {
       if (
         !(await suppressAssessmentCards(
           { kind: 'remove', key },
-          expected ? holds : null,
+          holds,
           (committed) => {
             removedSuppression = committed;
           },

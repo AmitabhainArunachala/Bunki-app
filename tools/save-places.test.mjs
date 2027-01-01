@@ -159,6 +159,12 @@ describe("today's saved words, each with its place", () => {
       ['犬', { kind: 'review' }],
     ]);
   });
+  it('counts a repeated card once and keeps a different kind with the same label', () => {
+    const cat = word('猫', { ts: day(1) });
+    const taken = [cat, { ...cat }, { ...cat, t: 'kanji' }];
+    expect(savedBetween({ taken }, day(0), day(24))).toHaveLength(2);
+    expect(taken).toHaveLength(3);
+  });
   it('nothing outside the day', () => {
     expect(savedBetween(record, day(24), day(48))).toEqual([]);
   });
@@ -251,14 +257,132 @@ describe('backup preview digest agrees with the host digest', () => {
   it('green control: editing a word invalidates the original digest', editInvalidates, 30000);
 });
 
+describe('Saved and the deck menu share Remove and Undo', () => {
+  const source = [
+    // Let the previous implementation run too, so the count assertions catch its stale view.
+    corridorDeclarations(
+      'corridor.js',
+      [
+        'deckHost',
+        'sameItem',
+        'removeKept',
+        'restoreKept',
+        'refreshSavedCounts',
+        'plainRecord',
+        'canonicalRecordJson',
+      ],
+      ['refreshSavedCounts'],
+    ),
+    corridorDeclarations('modules/word-entry.mjs', [
+      'keptState',
+      'unsaveEverywhere',
+      'listsWithout',
+    ]),
+  ].join('\n');
+  it.each(['saved', 'deck'])(
+    '%s restores every list position including repeated rows and refreshes the counts',
+    async (route) => {
+      const [dog, cat, bird] = ['犬', '猫', '鳥'].map((id) => word(id));
+      const S = {
+        view: 'saved',
+        stack: [],
+        taken: [dog, cat, bird],
+        lists: { Trip: [dog, cat], Hard: [cat, bird], Older: [cat, dog, { ...cat, ts: 2 }] },
+      };
+      const before = JSON.stringify(S);
+      const counts = [];
+      let remove, undo;
+      const { deckHost, removeKept } = runInNewContext(source + '\n({deckHost, removeKept})', {
+        S,
+        personalHost: null,
+        recordEpoch: 1,
+        recordWritable: () => true,
+        deckHostModule: { createHost: (callbacks) => callbacks },
+        deckHostAdapter: null,
+        tokenReading: () => {},
+        readyTokenReading: () => {},
+        openVocabularyListPopover: (_node, _label, _button, options) => {
+          remove = options.more.find((row) => row.id === 'kp-take-unsave').run;
+        },
+        srsKey: (kind, id) => `${kind}:${id}`,
+        capturePending: new Set(),
+        wordCaptureState: () => (S.taken.includes(cat) ? 'taken' : 'take'),
+        wordNodeIdentity: (node) => node.id,
+        wordCardIdentity: (record, id) => record.taken.find((row) => row.id === id)?.id,
+        sameWordIdentity: (a, b) => a === b,
+        owns: Object.hasOwn,
+        setOwnRecordValue: (map, key, value) => {
+          map[key] = value;
+        },
+        commitStorePatch: async (produce) => {
+          Object.assign(S, produce(S));
+          return true;
+        },
+        tx: (_ja, en) => en,
+        refreshWordSaveControls: () => {},
+        render: () => counts.push([S.taken.length, S.lists.Trip.length, S.lists.Hard.length]),
+        saySaveNews: (_text, action) => {
+          if (action) undo = action[1];
+        },
+      });
+      if (route === 'deck') deckHost().addToList(cat, cat.id, null, { menu: true });
+      else remove = () => removeKept(cat, cat.id);
+      await remove();
+      expect(S.lists).toEqual({ Trip: [dog], Hard: [bird], Older: [dog] });
+      await undo();
+      expect(JSON.stringify(S)).toBe(before);
+      expect(counts).toEqual([
+        [2, 1, 1],
+        [3, 2, 2],
+      ]);
+    },
+  );
+
+  it('refuses to remove a newer copy of the same word during the write', async () => {
+    const cat = word('猫');
+    const newer = word('猫', { ts: cat.ts + 1 });
+    const latest = { taken: [newer], lists: { Trip: [newer] } };
+    const pending = new Set();
+    let refusal;
+    const remove = runInNewContext(source + '\nunsaveEverywhere', {
+      S: { taken: [cat] },
+      capturePending: pending,
+      srsKey: (kind, id) => `${kind}:${id}`,
+      recordWritable: () => true,
+      wordNodeIdentity: (node) => node.id,
+      wordCardIdentity: (_record, id) => id,
+      sameWordIdentity: (a, b) => a === b,
+      setOwnRecordValue: (map, key, value) => {
+        map[key] = value;
+      },
+      commitStorePatch: async (produce) => {
+        try {
+          Object.assign(latest, produce(latest));
+          return true;
+        } catch (error) {
+          refusal = error.code;
+          return false;
+        }
+      },
+    });
+    expect(await remove(cat)).toBeNull();
+    expect(refusal).toBe('stale-ui-patch');
+    expect(latest).toEqual({ taken: [newer], lists: { Trip: [newer] } });
+    expect(pending.size).toBe(0);
+  });
+});
+
 describe('a word is not saved until the write finishes', () => {
-  const source = corridorDeclarations('corridor.js', [
-    'CHOOSER_IDS',
-    'CHOOSER_LISTS_SHOWN',
-    'placeWords',
-    'placeFailureWords',
-    'buildPlaceChooser',
-  ]);
+  const source =
+    corridorDeclarations('modules/save-places.mjs', ['savedCards'], ['savedCards']) +
+    '\n' +
+    corridorDeclarations('corridor.js', [
+      'CHOOSER_IDS',
+      'CHOOSER_LISTS_SHOWN',
+      'placeWords',
+      'placeFailureWords',
+      'buildPlaceChooser',
+    ]);
 
   afterEach(() => {
     vi.useRealTimers();

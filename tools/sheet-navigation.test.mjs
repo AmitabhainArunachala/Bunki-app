@@ -170,6 +170,7 @@ const listActions = corridorDeclarations('corridor.js', [
   'writeListMembership',
   'refreshWordSaveControls',
   'saveWord',
+  'refreshSavedCounts',
 ]);
 test('The open word follows a first list save and direct Save undo, leaving other pages alone', async () => {
   const states = await host.page.evaluate(`(async () => {
