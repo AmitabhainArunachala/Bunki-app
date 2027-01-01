@@ -269,30 +269,36 @@ function scaleThread() {
   return thread;
 }
 
-function threadRest(thread, target = thread.scrollLeft) {
+function threadRest(thread, target = thread.scrollLeft, measured = {}) {
   const outside = thread.querySelector(':scope > [data-scale-out]');
   if (!outside || !thread.isConnected) return target;
-  const port = thread.getBoundingClientRect().left + thread.clientLeft;
-  const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
+  const style = measured.style || getComputedStyle(thread);
+  const port = measured.port ?? thread.getBoundingClientRect().left + thread.clientLeft;
+  const gap = parseFloat(style.columnGap) || 0;
   const home = thread.querySelector(':scope > [data-scale-home]');
-  const reserve = Math.round((home || outside).getBoundingClientRect().right - port + gap);
-  if (thread.style.getPropertyValue('--thread-reserve') !== `${reserve}px`) thread.style.setProperty('--thread-reserve', `${reserve}px`);
-  // the rail's own end padding, read once before any room is added to it
-  thread.dataset.threadPad ??= String(parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0);
-  const pad = Number(thread.dataset.threadPad), added = Math.max(0, (parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0) - pad);
-  if (thread.scrollWidth <= thread.clientWidth + 1) return 0;
-  const beads = [...thread.children].filter((node) => node !== outside && node !== home && node.getClientRects().length);
-  const rests = beads.map((node) => node.getBoundingClientRect().left - port + thread.scrollLeft - reserve).filter((x) => x >= -0.5);
-  const end = thread.scrollWidth - thread.clientWidth - added;
-  const furthest = rests.filter((x) => x >= end - 0.5).sort((a, b) => a - b)[0];
-  // a rest a fraction past the end is no rest in either engine (they snap back to the start): a pixel's slack
-  const room = furthest > end - 0.5 ? Math.ceil(furthest - end + 1) : 0;
-  if (room !== Math.round(added)) {
-    thread.style.paddingInlineEnd = room ? `${pad + room}px` : '';
-    // laid out now, so the snap positions a scroll set in this task is measured against include the new end
-    void thread.scrollWidth;
+  const edge = measured.edge || (home || outside).getBoundingClientRect();
+  const reserve = Math.round(edge.right - port + gap);
+  const padding = parseFloat(style.paddingInlineEnd) || 0;
+  const pad = Number(thread.dataset.threadPad ?? padding);
+  const added = Math.max(0, padding - pad);
+  const overflow = measured.overflow ?? thread.scrollWidth - thread.clientWidth;
+  let next = 0, room = Math.round(added);
+  if (overflow > 1) {
+    const left = measured.left ?? thread.scrollLeft;
+    const beads = [...thread.children].filter(node => node !== outside && node !== home && node.getClientRects().length);
+    const rests = beads.map(node => (node === measured.current ? measured.bead : node.getBoundingClientRect()).left - port + left - reserve)
+      .filter(x => x >= -0.5).sort((a, b) => a - b);
+    const end = overflow - added;
+    const furthest = rests.find(x => x >= end - 0.5);
+    // A snap position on the very last fraction of a pixel needs a pixel's slack.
+    room = furthest > end - 0.5 ? Math.ceil(furthest - end + 1) : 0;
+    next = Math.max(0, Math.ceil(rests.find(x => x >= target - 0.5) ?? furthest ?? target));
   }
-  return Math.max(0, Math.ceil(rests.filter((x) => x >= target - 0.5).sort((a, b) => a - b)[0] ?? furthest ?? target));
+  // Setting scrollLeft below uses the new padding. No intermediate layout probe.
+  if (thread.style.getPropertyValue('--thread-reserve') !== `${reserve}px`) thread.style.setProperty('--thread-reserve', `${reserve}px`);
+  thread.dataset.threadPad ??= String(pad);
+  if (room !== Math.round(added)) thread.style.paddingInlineEnd = room ? `${pad + room}px` : '';
+  return next;
 }
 
 // One window listener for all visits. It holds no references to replaced sheets.
@@ -311,7 +317,7 @@ function revealMountedScaleCurrent(thread, refit = false) {
   const track = parent.id === 'sheet' && ['kanji', 'part'].includes(thread.dataset.scale);
   if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
   // the offset this code last left the rail at: any other move is the learner's, and the rail is then theirs
-  let initialLeft = thread.scrollLeft;
+  let initialLeft = parent.sheetFrame?.left ?? thread.scrollLeft;
   let cancelled = false, observer = null, queued = false;
   // Give the reader control as soon as a finger, wheel or key takes the rail.
   // Late fonts, chrome reservations and width changes may otherwise finish
@@ -329,7 +335,7 @@ function revealMountedScaleCurrent(thread, refit = false) {
     if (!observer) cleanup();
     // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
     // the offset before they are set (setting them may re-snap the rail)
-    const left0 = thread.scrollLeft;
+    let left0 = thread.scrollLeft;
     const attached = thread.isConnected && thread.parentElement === parent && current.parentElement === thread &&
       current.getAttribute('aria-current') === 'step';
     const untouched = !cancelled && attached && left0 === initialLeft && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
@@ -343,70 +349,63 @@ function revealMountedScaleCurrent(thread, refit = false) {
       // Discard the previous width's extra room. The sheet can also have a new CSS gutter.
       thread.style.paddingInlineEnd = '';
       delete thread.dataset.threadPad;
+      left0 = thread.scrollLeft; // the old end may have clamped on reset
     }
     // The scrollport can shrink after a late-arriving tool claims its cell.
-    if (untouched && getComputedStyle(thread).flexDirection === 'column') {
+    if (!attached) return;
+    const style = getComputedStyle(thread);
+    if (untouched && style.flexDirection === 'column') {
       if (thread.dataset.threadPad != null) {
         thread.style.paddingInlineEnd = '';
         delete thread.dataset.threadPad;
       }
       return;
     }
-    if (track) thread.dataset.threadWidth = String(thread.clientWidth);
-    const rest = thread.isConnected ? threadRest(thread, thread.scrollLeft) : thread.scrollLeft;
-    initialLeft = thread.scrollLeft;
     const focus = document.activeElement;
     const other = thread.contains(focus) && focus !== outside && focus !== current;
-    if (!untouched || (other && !refit)) return;
-    const rect = thread.getBoundingClientRect(), bead = (other ? focus : current).getBoundingClientRect();
-    if (!rect.width || !rect.height || !bead.width || !bead.height || thread.scrollWidth <= thread.clientWidth) return;
-    let left = Math.max(0, rect.left + thread.clientLeft);
-    let right = Math.min(document.documentElement.clientWidth, rect.left + thread.clientLeft + thread.clientWidth);
-    // Reserve the sticky control's actual occupied edge, without assuming a
-    // positive scrollLeft or a particular inline direction.
+    const item = other ? focus : current;
+    const rect = thread.getBoundingClientRect(), bead = item.getBoundingClientRect();
+    const port = rect.left + thread.clientLeft, width = thread.clientWidth;
+    const overflow = thread.scrollWidth - width;
+    let left = Math.max(0, port);
+    let right = Math.min(document.documentElement.clientWidth, port + width);
+    // Match the rail's actual sticky edge, including the gap to the first rest.
     const inner = thread.querySelector(':scope > [data-scale-home]') || outside;
-    const out = inner?.getBoundingClientRect();
-    if (out?.width && out.right > left && out.left < right) {
-      // The centre of the second button can be beyond half of a 320px
-      // phone's available space. The first button tells us which side.
-      const first = outside?.getBoundingClientRect() || out;
-      // Match the same measured stop used by threadRest. Stopping at the
-      // button's edge alone asks for a point inside the gap and snaps the
-      // active label behind both sticky controls on the reverse journey.
-      const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
-      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, out.right + gap);
-      else right = Math.min(right, out.left - gap);
+    const edge = inner?.getBoundingClientRect();
+    if (edge?.width && edge.right > left && edge.left < right) {
+      const first = inner === outside ? edge : outside?.getBoundingClientRect() || edge;
+      const gap = parseFloat(style.columnGap) || 0;
+      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, edge.right + gap);
+      else right = Math.min(right, edge.left - gap);
     }
-    if (bead.width > right - left) return;
-    // Browsers clamp scrollLeft to the old end as a rail widens. Even a fully visible
-    // current bead can then leave the preceding label halfway under 宙.
-    if (refit) {
-      thread.scrollLeft = threadRest(thread, Math.max(0, thread.scrollLeft + bead.right - right));
-      initialLeft = thread.scrollLeft;
-      return;
-    }
+    const move = untouched && (!other || refit) && rect.width && rect.height && bead.width && bead.height &&
+      overflow > 0 && bead.width <= right - left;
     const delta = bead.right > right ? Math.ceil(bead.right - right)
       : bead.left < left ? Math.floor(bead.left - left) : 0;
-    // Hfix-1A · the least move that shows the current bead, carried on to the next rest: no bead left half under 宙
-    if (delta) thread.scrollLeft = threadRest(thread, thread.scrollLeft + delta);
-    else if (rest > thread.scrollLeft + 1 && bead.left - (rest - thread.scrollLeft) >= left - 1)
+    // A wider rail can clamp the old end, leaving the label before this one half hidden.
+    const target = !move ? left0 : refit ? Math.max(0, left0 + bead.right - right) : left0 + delta;
+    const rest = threadRest(thread, target, { port, edge, style, left: left0, overflow, current: item, bead });
+    if (track) thread.dataset.threadWidth = String(width);
+    if (!move) return;
+    if (refit || delta || (rest > left0 + 1 && bead.left - (rest - left0) >= left - 1)) {
       thread.scrollLeft = rest;
-    initialLeft = thread.scrollLeft;
+      initialLeft = rest;
+    }
   };
   const schedule = () => {
     if (queued || cancelled) return;
     queued = true;
     requestAnimationFrame(reveal);
   };
-  // The actual sheet is untransformed; only its separate cut-word animates.
-  // Read this mount's layout once, after layer law and before any later use.
-  schedule();
   if (!track && !refit && typeof ResizeObserver === 'function') {
     observer = new ResizeObserver(schedule);
     observer.observe(thread);
     // Preceding label widths can move the current one without changing its size.
     for (const bead of thread.children) observer.observe(bead);
   }
+  // A rail that fits needs no scroll before first paint. The observer's initial
+  // delivery sets its snap rests. A new reservation may already have narrowed it.
+  if (!observer || !parent.sheetFrame?.fits || parseFloat(thread.style.getPropertyValue('--pl-edge'))) schedule();
 }
 
 function paintRoomScaleThread(root) {
