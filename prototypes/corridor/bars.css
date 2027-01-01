@@ -8,9 +8,34 @@
    handlers stay. Rule of this file: it never sets `display` to show a bar or a bar's own child, so whatever the app
    hides (a focus room, a disabled Back, the night reader) stays hidden. */
 
+/* The bars' face. Like every face of the app it is `swap`: the words stand at once and take their face when it
+   arrives. index.html asks for the file before any stylesheet, so on most visits it is there before the bars are. */
 @font-face {
-  font-family: GM; font-weight: 400 800; font-style: normal; font-display: block;
+  font-family: GM; font-weight: 400 800; font-style: normal; font-display: swap;
   src: url("fonts/eb-garamond-88603384163d301a.woff2") format("woff2");
+}
+/* Until then: a serif the device has, Latin only, set to GM's measure (the bars' own words, measured in both
+   engines, tools/bars-first-words.test.mjs), so that no word goes elsewhere when GM takes its place. GM grows wider
+   with its weight and the device's bold does not: one face for each weight the bars use. Japanese never falls to it. */
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 400 549; font-style: normal;
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos");
+  size-adjust: 96%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 550 649; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 95.3%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 650 749; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 97.2%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 750 800; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 98.6%; unicode-range: U+0020-024F, U+2010-2027;
 }
 
 /* ── each look's ground, ink, line and stamp ──────────────────────────── */
@@ -19,7 +44,7 @@ html {
   --bars-line: color-mix(in srgb, var(--bars-ink) 85%, transparent);
   --bars-seal: var(--bars-ink); --bars-seal-ink: var(--bars-ground);
   --bars-dim: color-mix(in srgb, var(--bars-ink) 76%, var(--bars-ground));
-  --bars-font: GM, "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
+  --bars-font: GM, "GM stand-in", "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
   --bars-ja: "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", serif;
   --bars-ease: cubic-bezier(.32, .72, 0, 1);
   --bars-word: 1rem; --bars-step: 1rem; --bars-weight: 700; --bars-pad: 2px; --bars-in: 8px;
@@ -45,9 +70,17 @@ html[data-tint='akane'] { --bars-seal: #d98a75; --bars-line: #8f5a4c; }
 
 /* a phone: the narrower it is, the closer the words stand; never under 44 wide each */
 @media (max-width: 479.98px) { html { --bars-in: 6px; } }
-@media (max-width: 344.98px) { html { --bars-in: 3px; --bars-w-notes: 3rem; } }
 @media (min-width: 900px) {
   html { --bars-word: 1.125rem; --bars-step: 1.0625rem; --bars-weight: 600; --bars-pad: 1.25rem; --bars-in: .8125rem; --bars-w-notes: 4.625rem; --bars-w-look: 5.75rem; --bars-edge: calc(var(--bars-pad) + var(--bars-in)); }
+}
+
+/* Seven 44px targets plus the two gutters leave 8px at 320. Keep those pixels for the
+   captions when the reader enlarges the type. A larger report glyph needs no wider target. */
+@media (width < 430px) {
+  html { --bars-w-bug: 44px; --bars-w-notes: clamp(50px, 3rem, 58px); --bars-in: 2px; }
+}
+@media (max-width: 374.98px) {
+  html { --bars-w-notes: 50px; --bars-in: 0px; }
 }
 
 /* a station's type size: outside the layer and not important, so a reader's larger type still enlarges it */
@@ -193,7 +226,8 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
     & > .lang-switch > button[data-lang='bi']::before, & > .lang-switch > button:not([data-lang='bi'])::after { border-bottom-color: transparent !important; }
   }
   /* the narrowest phones: Home is its sign */
-  @media (max-width: 344.98px) {
+  @media (max-width: 374.98px) {
+    & > .bar-gate { width: 46px !important; }
     & > .bar-home > .bar-home-word { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
     & > .bar-home > .bar-home-mark { display: inline !important; position: static !important; margin: 0 !important; color: inherit !important; opacity: 1 !important; font: 800 1.0625rem/44px var(--bars-ja) !important; }
   }
@@ -290,6 +324,13 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+  }
+  /* Only the article's sign follows the open drawer. Reserve 44px for it and 4px before the tabs. */
+  html[data-save-drawer='room']:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+    inset: calc(45px + env(safe-area-inset-top, 0px) + max(0px, min(var(--save-drawer-push, 0px), max(0px, calc(100dvh - env(safe-area-inset-top, 0px) - var(--primary-tabs-height, 62px) - 93px))))) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+  }
+  html[data-save-drawer='room'] body :is(.vocabulary-list-popover.is-drawer, #save-place-panel.is-drawer)[data-drawer-for='room'] {
+    box-sizing: border-box !important; max-height: max(0px, calc(100dvh - var(--drawer-top, 45px) - var(--primary-tabs-height, 62px) - 48px)) !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) #app > .scale-thread {
     padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
