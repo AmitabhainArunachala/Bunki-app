@@ -269,6 +269,16 @@ export function createPageLightRoom(port, platform = globalThis) {
               port.playNarratedExcerpt(displayAnchor(actual).quote, button, actual.passage);
             })();
           },
+          openWord(anchor, button) {
+            void (async () => {
+              if (!live() || port.covered) return;
+              const serial = ++actionSerial;
+              const actual = await checkAnchor(anchor);
+              if (serial !== actionSerial || !button.isConnected || port.covered || !live()) return;
+              if (!actual || !Number.isInteger(actual.index) || !usable(visit.active)) { unavailable(); return; }
+              port.openWord(actual, button);
+            })();
+          },
           openOccurrence(anchor, focusId) {
             void (async () => {
               const serial = ++actionSerial;

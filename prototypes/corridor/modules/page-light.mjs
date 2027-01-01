@@ -62,7 +62,7 @@ export function mountPageLight(host, options = {}) {
   const doc = host?.ownerDocument ?? globalThis.document;
   if (!host || !doc || typeof doc.createElement !== 'function') return { destroy() {}, syncListen() {} };
   const { language, leaves: rawLeaves, intent: rawIntent, state, focusId } = options ?? {};
-  const { onChange, listen, stop, openOccurrence, onClose } = options ?? {};
+  const { onChange, listen, stop, openOccurrence, openWord, onClose } = options ?? {};
   const english = language === 'en';
   const text = COPY[english ? 'en' : 'ja'];
   const intent = INTENTS.has(rawIntent) ? rawIntent : 'fresh';
@@ -137,15 +137,23 @@ export function mountPageLight(host, options = {}) {
   };
   const leafBlock = (anchor, title, side, actual = anchor) => {
     const block = make('section', 'pl-leaf');
-    const cite = make('p', 'pl-cite', title);
-    cite.setAttribute('id', 'page-light-cite-' + side);
+    const passageButton = (id, label, cls) => button(id, label, () => {
+      safe(stop); if (alive) safe(openOccurrence, actual, id);
+    }, cls);
+    const citeId = 'page-light-cite-' + side;
+    const cite = typeof openOccurrence === 'function'
+      ? passageButton(citeId, title, 'pl-cite') : make('p', 'pl-cite', title);
+    cite.setAttribute('id', citeId);
     cite.setAttribute('lang', 'ja');
     const order = make('span', 'pl-visually-hidden', text[side]);
     order.setAttribute('id', 'page-light-order-' + side);
-    const description = 'page-light-order-' + side + ' page-light-cite-' + side;
+    const description = 'page-light-order-' + side + ' ' + citeId;
     block.setAttribute('aria-labelledby', description);
-    const gloss = make('p', 'pl-gloss');
+    const gloss = typeof openWord === 'function'
+      ? button('page-light-word-' + side, '', () => safe(openWord, actual, gloss), 'pl-gloss')
+      : make('p', 'pl-gloss');
     gloss.setAttribute('lang', 'ja');
+    if (typeof openWord === 'function') gloss.setAttribute('aria-describedby', description);
     gloss.append(make('span', 'pl-word', anchor.surface), make('span', 'pl-reading', '（' + anchor.reading + '）'));
     const source = make('div', 'pl-source');
     source.append(order, cite, gloss);
@@ -156,12 +164,7 @@ export function mountPageLight(host, options = {}) {
       node.setAttribute('aria-describedby', description);
       row.appendChild(node);
     };
-    if (typeof openOccurrence === 'function') {
-      const id = 'page-light-read-' + side;
-      add(button(id, text.open, () => {
-        safe(stop); if (alive) safe(openOccurrence, actual, id);
-      }));
-    }
+    if (typeof openOccurrence === 'function') add(passageButton('page-light-read-' + side, text.open));
     if (typeof listen === 'function') {
       listenSlots.push({ anchor: actual, id: 'page-light-listen-' + side, row, block, description, node: null, unbind: null });
     }

@@ -4065,3 +4065,13 @@ test('a pending Study undo wins the lookup race unless its write fails', async (
     }
   }
 });
+
+test('a detached sentence cannot choose 居る on spelling alone', async () => {
+  const { rows } = draw([verb('いる', 'いる')], {
+    lead: () => 'to be (of animate objects)',
+    door: (t) => ({ ...t, unfit: true, seq: '1577980', sense: { entries: 6, why: [] } }),
+  });
+  await Promise.resolve();
+  assert.equal(rows[0].tag, 'div');
+  assert.ok(!rows[0].textContent.includes('to be (of animate objects)'));
+});

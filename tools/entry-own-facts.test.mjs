@@ -5,6 +5,8 @@
 // level from the short list's row of the same spelling, and the short list's いる is 要る, "to be needed".
 // The real dictionary files are read here, and the app's own functions run on them.
 import { readFileSync } from 'node:fs';
+import { setTimeout, clearTimeout } from 'node:timers';
+import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fakeDocument } from './support/fake-dom.mjs';
@@ -160,6 +162,819 @@ describe('a word opened by its entry', () => {
     'いらせる',
     'いれ',
   ];
+
+  const resolution = [
+    corridorDeclarations('corridor.js', ['resolveReaderChoice']),
+    corridorDeclarations('modules/library.mjs', [
+      'readerChoicePassage',
+      'readerChoiceToken',
+      'readerChoiceRows',
+      'readerChoiceNamed',
+      'readerChoiceTokenHolds',
+    ]),
+    'resolveReaderChoice',
+  ].join('\n');
+  // The index can name 居る before the sentence has had its say. Open the very same page
+  // while one answer is missing, then let the card and page share the answer.
+  it.each(['index', 'senses', '09', '08', '0c', '06', '00', '07'])(
+    'keeps the meaning of 注意がいる when %s arrives last',
+    async (last) => {
+      const id = 'bunki-graded-n3-feel-jingu-forest';
+      const at = 545;
+      const { D, reader, net } = places;
+      const { token } = places.rowAt(id, at);
+      const { dictionaryIndex, senseSidecar, dictionaryDetails } = D;
+      const before = { ...net };
+      const S = { view: 'reader', passageId: id, stack: [] };
+      const paints = [];
+      const resolve = runInNewContext(resolution, {
+        ...reader,
+        D,
+        S,
+        refreshWordSheet: (node) => paints.push(node.seq),
+      });
+      const { promise, resolve: release } = Promise.withResolvers();
+      const rows = D.dictionaryByForm.get('いる');
+      try {
+        if (last === 'index') D.dictionaryIndex = null;
+        else if (last === 'senses') D.senseSidecar = undefined;
+        else {
+          D.dictionaryDetails = new Map(
+            rows
+              .filter((row) => reader.dictionaryShardId(row[0]) !== last)
+              .map(([seq]) => [String(seq), dictionaryDetails.get(String(seq))]),
+          );
+          expect(D.dictionaryDetails.size).toBe(rows.length - 1);
+        }
+        net.index = async () => {
+          if (last === 'index') await promise;
+          D.dictionaryIndex = dictionaryIndex;
+        };
+        net.senses = async () => {
+          if (last === 'senses') await promise;
+          D.senseSidecar = senseSidecar;
+        };
+        net.shard = async (shard) => {
+          expect(shard).toBe(last);
+          await promise;
+          D.dictionaryDetails = dictionaryDetails;
+        };
+        const ahead = async () => {
+          await reader.readyTokenReading(token);
+          await reader.ensureSense(token, reader.readingTokenEntry(token));
+        };
+        const card = ahead();
+        await setImmediate();
+        const node = places.opens(id, at);
+        S.stack.push(node);
+        resolve(node);
+        resolve(node);
+        await setImmediate();
+        const early = node.seq;
+        release();
+        await card;
+        await setImmediate();
+        expect(page(node.id, node.seq)).toEqual({
+          mean: 'to be needed',
+          class: 'Godan verb',
+          level: 'N5',
+          forms: NEED,
+        });
+        expect(early).toBeUndefined();
+        expect(node.seq).toBe('1546640');
+        expect(node.readerChoice).toBeUndefined();
+        expect(paints).toEqual(['1546640']);
+      } finally {
+        release();
+        Object.assign(D, { dictionaryIndex, senseSidecar, dictionaryDetails });
+        for (const key of ['index', 'shard', 'senses']) delete net[key];
+        Object.assign(net, before);
+      }
+    },
+  );
+
+  // Real article and reader code. Leave the response outstanding until after the page
+  // has opened, as on a connection that comes back while the learner is reading.
+  const retrySource = [
+    corridorDeclarations('corridor.js', [
+      'senseSidecarPromise',
+      'ensureSenseSidecar',
+      'SENSE_GAVE_UP',
+      'wireTokenGestures',
+      'keepWord',
+      'saveWord',
+      'undoAddedCapture',
+      'removeKept',
+      'restoreKept',
+      'refreshSavedCounts',
+      'canonicalRecordJson',
+      'reviewVoiceTarget',
+      'keepInFlight',
+      'listRowFor',
+      'writeListMembership',
+      'bundledReaderListWord',
+      'sameItem',
+      'setOwnRecordValue',
+      'commitCapture',
+      'captureSourceContext',
+      'captureStorePatch',
+      'wordCapturePlan',
+      'wordStudied',
+      'wordCardIdentity',
+      'wordNodeIdentity',
+      'sameWordIdentity',
+      'wordAnswerIdentity',
+      'savedAnswerFor',
+      'wordSelection',
+      'nonBlankMeanings',
+      'nonEmptyString',
+      'explicitWordSnapshot',
+      'dictionaryRowBySeq',
+      'readerReadingFits',
+      'entryKanaIndex',
+      'readerSummaryFor',
+      'KANA_VOWEL_ROWS',
+      'kanaReadingKey',
+      'kataToHira',
+      'KATA_TO_HIRA_OFFSET',
+      'dictionaryReadingSummaries',
+      'writtenGlosses',
+      'WRITTEN_GLOSS_INDEX',
+    ]),
+    ...['readerSaveToken', 'readerSaveEntry', 'prepareReaderSave', 'warmReaderCards'].map((name) =>
+      corridorDeclarations('modules/library.mjs', [name], [name]),
+    ),
+    corridorDeclarations('modules/library.mjs', ['restoreReaderSense']),
+    corridorDeclarations('modules/word-entry.mjs', [
+      'roomContextSpread',
+      'listsWithout',
+      'unsaveEverywhere',
+      'wordSaveFacts',
+      'wordCaptureState',
+      'entryCueReading',
+      'captureAddition',
+      'keptState',
+    ]),
+    corridorDeclarations('modules/capture.mjs', ['readerQuickRecord']),
+    corridorDeclarations('modules/study-host.mjs', [
+      'learningItemNode',
+      'reviewCardBack',
+      'reviewAnswerAvailable',
+    ]),
+    corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense', 'teFormRecord']),
+    '({keepWord, saveWord, removeKept, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
+  ].join('\n');
+  const retryReader = (fetchData, extra = {}) => {
+    const id = 'bunki-graded-n3-feel-jingu-forest';
+    const at = 545;
+    const { D, reader } = places;
+    const passage = places.article(id).passage;
+    const { token } = places.rowAt(id, at);
+    const S = { view: 'reader', passageId: id, stack: [] };
+    const paints = [];
+    const none = () => {};
+    Object.assign(S, { taken: [], srs: {}, deepWords: {}, revlog: [] });
+    const writes = [];
+    const events = { addEventListener: none, removeEventListener: none };
+    const api = runInNewContext(retrySource, {
+      ...reader,
+      D,
+      S,
+      window: events,
+      fetchData,
+      refreshWordSheet: (node) => paints.push(node.seq),
+      srsKey: (t, id) => t + ':' + id,
+      recordEpoch: 1,
+      recordWritable: () => true,
+      personalHost: null,
+      capturePending: new Set(),
+      NODE_KIND: { word: ['語', 'word'] },
+      owns: Object.hasOwn,
+      recordFailure: (error) => {
+        throw new Error(error);
+      },
+      plainRecord: (value) => !!value && typeof value === 'object',
+      learningContextRef: none,
+      ensureArticle: async (p) => p,
+      saveMemoryWritable: () => false,
+      refreshWordSaveControls: none,
+      setTimeout,
+      clearTimeout,
+      commitStorePatch: async (change) => {
+        const patch = change(S);
+        writes.push(patch);
+        Object.assign(S, patch);
+        return true;
+      },
+      wireReaderWordMenu: none,
+      setReaderTake: none,
+      glossReaderToken: none,
+      readerTokenPainters: new Map(),
+      readerTokenDoors: new WeakMap(),
+      displayPairs: (t) => [{ t: t.s }],
+      activateWordLadder: (_, options) => options.gloss(),
+      senseChoice: () => null,
+      ...extra,
+    });
+    const { quickLook: touch, save: menu } = api.wireTokenGestures(events, token, at, passage);
+    const open = () => {
+      const node = places.opens(id, at);
+      S.stack.push(node);
+      return node;
+    };
+    return { ...api, S, token, touch, open, paints, events, menu, writes };
+  };
+
+  it('a dictionary card and its new list survive the first write together', async () => {
+    const node = { t: 'word', id: 'いる', seq: '1546640', reading: 'いる' };
+    const app = retryReader(nothing, {
+      saveMemoryWritable: () => true,
+      withListUsed: savePlaces.withListUsed,
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    const [first] = app.writes;
+    expect(first.taken).toHaveLength(1);
+    expect(first.taken[0]).toMatchObject({ entrySeq: node.seq, started: expect.any(Number) });
+    expect(first.lists?.Forest).toEqual([
+      expect.objectContaining({ id: node.id, ts: first.taken[0].ts }),
+    ]);
+    expect(first.saveMemory).toBeDefined();
+    expect(app.writes).toHaveLength(1);
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.S.taken).toHaveLength(1);
+    expect(app.S.lists.Forest).toHaveLength(1);
+  });
+
+  it('a refused list save leaves neither half behind', async () => {
+    const node = { t: 'word', id: 'いる' };
+    const app = retryReader(nothing, {
+      commitStorePatch: async (change) => {
+        const patch = change(app.S);
+        if (patch.lists) return false;
+        Object.assign(app.S, patch);
+        return true;
+      },
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).not.toBe('ok');
+    expect(app.S.taken).toEqual([]);
+    expect(app.S.lists).toBeUndefined();
+    expect(app.S.roomStale).toBeFalsy();
+  });
+
+  it('a list keeps the source of a sentence in the same write', async () => {
+    const context = { id: 'sentence' };
+    const node = { t: 'word', id: 'いる', sourceContext: context };
+    const app = retryReader(nothing, {
+      contextFromTeacherNode: (word) => word.sourceContext,
+      resolveTeacherSource: () => ({}),
+      assertLearningSource: nothing,
+      teacherContextModule: { selectTeacherContext: (_, entry) => ({ entries: [entry] }) },
+    });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.writes).toHaveLength(1);
+    expect(app.S.teacherContexts.entries).toEqual([context]);
+    expect(app.S.taken[0].sourceContextRef).toBe(context.id);
+    expect(app.S.lists.Forest[0].sourceContextRef).toBe(context.id);
+  });
+
+  it('a private dictionary list keeps the card unstarted', async () => {
+    const node = { t: 'word', id: 'いる' };
+    const app = retryReader(nothing, { personalHost: { captureAccess: () => () => true } });
+    expect(await app.writeListMembership(node, node.id, 'Forest', true)).toBe('ok');
+    expect(app.writes).toHaveLength(1);
+    expect(app.S.taken[0].started).toBeUndefined();
+    expect(app.S.lists.Forest[0].id).toBe(node.id);
+  });
+
+  it('the waiting reader slip keeps Save active without borrowing a meaning', () => {
+    const id = 'bunki-graded-n3-feel-jingu-forest';
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let button;
+    const at = openPage(
+      { t: 'word', id: 'いる', seq: '1546640', reading: 'いる' },
+      {
+        articleVocabulary: () => ({ allows: () => true }),
+        readerQuickRecord: () => ({ r: 'いる', m: ['to be'] }),
+        reserveSenseRoom: nothing,
+        saveOne: (options) => {
+          button = options;
+          return at.context.el('button', 'save-one');
+        },
+      },
+    );
+    try {
+      D.senseSidecar = undefined;
+      const door = places.door(id, 545);
+      at.context.showMini(
+        at.sheet().querySelector('.headword'),
+        { ...door, sensePending: true },
+        nothing,
+        {
+          reader: true,
+          from: { passage: id, index: 545 },
+          entryNode: places.opens(id, 545),
+        },
+      );
+      expect(at.text('.mini-gloss')).toBe('…');
+      expect(button.held).toBe(false);
+      expect(button.node.seq).toBeUndefined();
+      expect(button.node.from).toEqual({ passage: id, index: 545 });
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it.each(['menu', 'list'])(
+    'a %s press reaches storage before close with the file still outstanding',
+    async (via) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const gate = Promise.withResolvers();
+      let open = true;
+      const app = retryReader(
+        async () => {
+          await gate.promise;
+          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+        },
+        { recordWritable: () => open },
+      );
+      D.senseSidecar = undefined;
+      const load = app.ensureSenseSidecar();
+      try {
+        const { node } = app.menu();
+        const press =
+          via === 'list'
+            ? app.writeListMembership(node, 'いる', 'Forest', true)
+            : app.keepWord(node, 'いる');
+        // No timer or file completion between the press and handing it to the store.
+        const stored = JSON.parse(JSON.stringify(app.S.taken));
+        open = false;
+        gate.resolve();
+        await load;
+        await press;
+        expect(stored).toHaveLength(1);
+        expect(stored[0]).toMatchObject({
+          id: 'いる',
+          ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
+          readerPending: { b: 'いる' },
+        });
+        expect(stored[0].entrySeq).toBeUndefined();
+        if (via === 'list') expect(app.S.lists.Forest).toHaveLength(1);
+        expect(app.writes).toHaveLength(1);
+        expect(app.S.taken).toEqual(stored);
+        expect(app.savedAnswerFor(stored[0], { taken: stored }).seq).toBe('1546640');
+      } finally {
+        gate.resolve();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it.each(['before', 'after'])(
+    'Save says it once and Undo %s the answer leaves no card',
+    async (when) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const messages = [];
+      const gate = Promise.withResolvers();
+      const app = retryReader(
+        async () => {
+          await gate.promise;
+          return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+        },
+        {
+          saveNewsQuiet: false,
+          recordReady: () => true,
+          tx: (_, en) => en,
+          saySaveNews: (message, action) => messages.push({ message, action }),
+        },
+      );
+      try {
+        D.senseSidecar = null;
+        const { node } = app.menu();
+        const save = app.saveWord(node, 'いる');
+        expect(app.writes).toHaveLength(1);
+        expect(await save).toBe(true);
+        expect(app.savedAnswerFor(app.S.taken[0]).status).toBe('unavailable');
+        if (when === 'after') {
+          gate.resolve();
+          await app.ensureSenseSidecar();
+          expect(app.savedAnswerFor(app.S.taken[0]).seq).toBe('1546640');
+        }
+        expect(messages.map((row) => row.message)).toEqual(['Saved in Review']);
+        expect(await messages[0].action[1]()).toBe(true);
+        gate.resolve();
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(app.S.taken).toEqual([]);
+        expect(app.S.deepWords).toEqual({});
+        expect(app.writes).toHaveLength(2);
+        expect(messages.map((row) => row.message)).toEqual(['Saved in Review', 'Undone']);
+      } finally {
+        gate.resolve();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it('a long press without a prior tap fetches missing details without delaying Save', async () => {
+    const { D } = places;
+    const all = D.dictionaryDetails;
+    const gate = Promise.withResolvers();
+    const requests = [];
+    const app = retryReader(undefined, {
+      senseChoice: () =>
+        D.dictionaryDetails.has('1546640') ? null : { need: { forms: [], shards: ['09'] } },
+      ensureDictionaryShard: async (shard) => {
+        requests.push(shard);
+        await gate.promise;
+        D.dictionaryDetails = all;
+      },
+    });
+    try {
+      D.dictionaryDetails = new Map(all);
+      D.dictionaryDetails.delete('1546640');
+      const press = app.keepWord(app.menu().node, 'いる');
+      expect(app.writes).toHaveLength(1);
+      expect((await press).status).toBe('created');
+      const card = app.S.taken[0];
+      expect(app.savedAnswerFor(card).status).toBe('unavailable');
+      expect(requests).toEqual(['09']);
+      gate.resolve();
+      await setImmediate();
+      expect(app.savedAnswerFor(card).seq).toBe('1546640');
+      expect(app.writes).toHaveLength(1);
+    } finally {
+      gate.resolve();
+      D.dictionaryDetails = all;
+    }
+  });
+
+  it('a menu opened while waiting saves the confirmed number if it arrived before the press', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    const app = retryReader(async () => ({
+      ok: true,
+      json: async () => ({ schemaVersion: 1, articles }),
+    }));
+    try {
+      D.senseSidecar = null;
+      const { node } = app.menu();
+      expect(node.readerPending).toBeDefined();
+      await setImmediate();
+      expect(D.senseSidecar).toBe(articles);
+      const press = app.keepWord(node, 'いる');
+      expect(app.S.taken[0]?.entrySeq).toBe('1546640');
+      expect((await press).status).toBe('created');
+      expect(app.S.taken[0].readerPending).toBeUndefined();
+      expect(app.S.deepWords['いる'].seq).toBe('1546640');
+      expect(app.writes).toHaveLength(1);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('menu Save follows the pressed sentence even after leaving for another いる', async () => {
+    const { D, net } = places;
+    const articles = D.senseSidecar;
+    const gate = Promise.withResolvers();
+    const app = retryReader(async () => {
+      await gate.promise;
+      return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+    });
+    try {
+      D.senseSidecar = undefined;
+      net.senses = app.ensureSenseSidecar;
+      const loading = app.ensureSenseSidecar();
+      const facts = app.menu();
+      expect(facts.held).toBe(false);
+      expect(facts.node.seq).toBeUndefined();
+      facts.node.contextSentence = '注意がいる。';
+      const pressed = app.keepWord(facts.node, 'いる');
+      const again = app.keepWord(facts.node, 'いる');
+      expect(app.writes).toHaveLength(1);
+      app.S.passageId = 'wikinews:1403';
+      app.S.stack = [places.opens(app.S.passageId, 350)];
+      gate.resolve();
+      await loading;
+      expect((await pressed).status).toBe('created');
+      expect((await again).status).toBe('already-kept');
+      expect(app.writes).toHaveLength(1);
+      expect(app.S.taken).toMatchObject([
+        {
+          id: 'いる',
+          readerPending: { b: 'いる' },
+          contextSentence: '注意がいる。',
+          ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
+        },
+      ]);
+      expect(app.S.taken[0].entrySeq).toBeUndefined();
+      expect(app.savedAnswerFor(app.S.taken[0]).seq).toBe('1546640');
+      expect(app.savedAnswerFor(app.S.taken[0]).meanings[0]).toBe('to be needed');
+      expect(places.opens(app.S.passageId, 350).seq).toBe('1577980');
+      expect(app.open().seq).toBe('1546640');
+    } finally {
+      gate.resolve();
+      D.senseSidecar = articles;
+      delete net.senses;
+    }
+  });
+
+  it.each(['503', 'delayed response'])(
+    'a page Save after %s keeps the sentence and resolves without a second write',
+    async (failure) => {
+      const { D, net } = places;
+      const articles = D.senseSidecar;
+      const gate = Promise.withResolvers();
+      let offline = true;
+      const app = retryReader(async () => {
+        if (failure === 'delayed response') await gate.promise;
+        if (offline) return { ok: false, status: 503 };
+        return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+      });
+      try {
+        D.senseSidecar = undefined;
+        net.senses = app.ensureSenseSidecar;
+        const load = app.ensureSenseSidecar();
+        if (failure === '503') await load;
+        const node = app.open();
+        if (failure === '503') {
+          net.index = nothing;
+          const resolve = runInNewContext(resolution, {
+            ...places.reader,
+            D,
+            S: app.S,
+            refreshWordSheet: nothing,
+          });
+          resolve(node);
+          await setImmediate();
+          expect(node.readerChoice?.state).toBe('waiting');
+        }
+        expect(node.seq).toBeUndefined();
+        expect(app.wordCaptureState(node)).toBe('take');
+        node.contextSentence = '注意がいる。';
+        const save = app.keepWord(node, 'いる');
+        expect(app.writes).toHaveLength(1);
+        if (failure === 'delayed response') {
+          app.S.stack = [];
+          app.S.view = 'tray';
+        }
+        expect((await save).status).toBe('created');
+        const card = app.S.taken[0];
+        expect(app.learningItemNode(card)).toMatchObject({
+          contextSentence: '注意がいる。',
+          keptAnswer: { status: 'unavailable' },
+        });
+        expect(card.from).toMatchObject({
+          passage: 'bunki-graded-n3-feel-jingu-forest',
+          index: 545,
+        });
+        expect(card.ctx).toMatchObject({ p: card.from.passage, i: 545, scope: 'sent' });
+        expect(card.entrySeq).toBeUndefined();
+        expect(app.savedAnswerFor(card).status).toBe('unavailable');
+        expect(app.reviewAnswerAvailable(card)).toBe(false);
+        expect(app.reviewCardBack(card)).toBeNull();
+        const originalCaption = D.wordCaption;
+        try {
+          D.wordCaption = () => ({ first: '居る', speech: 'ちがう' });
+          expect(app.reviewVoiceTarget(card)).toBeNull();
+        } finally {
+          D.wordCaption = originalCaption;
+        }
+        const before = JSON.stringify(app.S.taken);
+        offline = false;
+        gate.resolve();
+        await load;
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(app.savedAnswerFor(card)).toMatchObject({ seq: '1546640', status: 'available' });
+        expect(app.learningItemNode(card)).toMatchObject({
+          seq: '1546640',
+          reading: 'いる',
+          contextSentence: '注意がいる。',
+        });
+        expect(app.reviewAnswerAvailable(card)).toBe(true);
+        const back = app.reviewCardBack(card);
+        expect(back.senses[0]).toBe('to be needed');
+        expect(app.reviewVoiceTarget(card, back).entrySeq).toBe('1546640');
+        try {
+          D.wordCaption = () => ({ first: 'いる', speech: 'ちがう' });
+          expect(app.reviewVoiceTarget(card, back)).toMatchObject({
+            text: 'いる',
+            entrySeq: '1546640',
+          });
+          expect(app.reviewVoiceTarget({ t: 'word', id: '別' }).text).toBe('ちがう');
+        } finally {
+          D.wordCaption = originalCaption;
+        }
+        if (failure === '503') expect(node.seq).toBe('1546640');
+        else expect(app.paints).toEqual([]);
+        expect(app.wordCaptureState(app.open())).toBe('taken');
+        const restored = { ...app.S, taken: JSON.parse(before) };
+        expect(app.savedAnswerFor(card, restored).seq).toBe('1546640');
+        restored.taken[0].readerPending.s = 'いた';
+        expect(app.savedAnswerFor(card, restored).status).toBe('unavailable');
+        expect(JSON.stringify(app.S.taken)).toBe(before);
+        expect(app.S.revlog).toEqual([]);
+        expect(app.S.srs).toEqual({});
+        expect(app.writes).toHaveLength(1);
+      } finally {
+        offline = false;
+        gate.resolve();
+        D.senseSidecar = articles;
+        delete net.index;
+        delete net.senses;
+      }
+    },
+  );
+
+  it('Undo restores the waiting card and its list even if the sentence answered meanwhile', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let undo;
+    const app = retryReader(
+      async () => {
+        throw new Error('offline');
+      },
+      {
+        tx: (_, en) => en,
+        saySaveNews: (_, action) => {
+          if (action) undo = action[1];
+        },
+      },
+    );
+    try {
+      D.senseSidecar = null;
+      const { node } = app.menu();
+      expect(await app.writeListMembership(node, 'いる', 'Forest', true)).toBe('ok');
+      const member = app.S.lists.Forest[0];
+      expect(app.savedAnswerFor(member).status).toBe('unavailable');
+      expect(app.S.taken).toHaveLength(1);
+      expect(app.writes).toHaveLength(1);
+      const before = JSON.stringify(app.S.taken);
+      expect(await app.removeKept(node, 'いる')).toBe(true);
+      expect(app.S.taken).toHaveLength(0);
+      expect(app.S.lists.Forest).toHaveLength(0);
+      D.senseSidecar = articles;
+      expect(await undo()).toBe(true);
+      expect(JSON.stringify(app.S.taken)).toBe(before);
+      expect(app.S.lists.Forest).toEqual([member]);
+      expect(app.savedAnswerFor(member).seq).toBe('1546640');
+      expect(app.writes).toHaveLength(3);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('three offline touches retry once each and leave an older numbered card alone', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let calls = 0;
+    const app = retryReader(async () => {
+      calls++;
+      return { ok: false, status: 503 };
+    });
+    const row = {
+      t: 'word',
+      id: 'いる',
+      entrySeq: '1577980',
+      ts: 1,
+      started: 2,
+      from: { passage: 'bunki-graded-n3-feel-jingu-forest', index: 545 },
+    };
+    app.S.taken.push(row);
+    app.S.deepWords['いる'] = { seq: row.entrySeq, r: 'いる', m: ['to be'] };
+    app.S.srs['word:いる'] = { due: 7 };
+    const before = JSON.stringify(app.S);
+    try {
+      D.senseSidecar = null;
+      for (let i = 0; i < 3; i++) {
+        app.touch();
+        await setImmediate();
+      }
+      expect(calls).toBe(3);
+      expect(app.menu().node.seq).toBeUndefined();
+      await setImmediate();
+      expect(calls).toBe(4);
+      D.senseSidecar = articles;
+      expect(app.savedAnswerFor(row).seq).toBe('1577980');
+      expect((await app.keepWord(app.menu().node, 'いる')).status).toBe('held');
+      expect(JSON.stringify(app.S)).toBe(before);
+      expect(app.writes).toEqual([]);
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it.each(['503', 'rejection', 'invalid'])(
+    'retries a missed article sense on touch after %s and corrects the open page in place',
+    async (failure) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const { promise, resolve: release } = Promise.withResolvers();
+      let calls = 0;
+      const app = retryReader(async (path) => {
+        expect(path).toBe('data/articles/senses.json');
+        if (++calls === 1) {
+          if (failure === 'rejection') throw new Error('offline');
+          if (failure === 'invalid') return { ok: true, json: async () => ({ schemaVersion: 1 }) };
+          return { ok: false, status: 503 };
+        }
+        await promise;
+        return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+      });
+      try {
+        D.senseSidecar = undefined;
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(calls).toBe(1);
+        app.touch();
+        await setImmediate();
+        const node = app.open();
+        node.sheetScroll = 88;
+        expect(node.seq).toBeUndefined();
+        release();
+        await setImmediate();
+        expect(page(node.id, node.seq)).toMatchObject({
+          mean: 'to be needed',
+          class: 'Godan verb',
+          forms: NEED,
+        });
+        expect(app.S.stack.at(-1)).toBe(node);
+        expect(node.sheetScroll).toBe(88);
+        expect(app.paints).toEqual(['1546640']);
+        await app.ensureSenseSidecar();
+        expect(calls).toBe(2);
+      } finally {
+        release();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it('stays quiet offline and never replaces a page opened since the retry', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let calls = 0;
+    const app = retryReader(async () => {
+      if (++calls < 3) throw new Error('offline');
+      return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+    });
+    try {
+      D.senseSidecar = undefined;
+      await app.ensureSenseSidecar();
+      app.touch();
+      await setImmediate();
+      const node = app.open();
+      // A repaint and the same page built ahead both ask for the sense again.
+      const door = places.reader.readingTokenEntry(app.token);
+      await Promise.all([app.ensureSense(app.token, door), app.ensureSense(app.token, door)]);
+      await setImmediate();
+      expect(calls).toBe(2);
+      expect(D.senseSidecar).toBeFalsy();
+      expect(node.seq).toBeUndefined();
+      // An explicit homograph choice inherits the very same sentence address.
+      const next = { t: 'word', id: 'いる', seq: '1577980', from: node.from };
+      app.S.stack.push(next);
+      await Promise.all([app.ensureSenseSidecar(), app.ensureSenseSidecar()]);
+      await setImmediate();
+      expect(calls).toBe(3);
+      expect(app.paints).toEqual([]);
+      expect(next.seq).toBe('1577980');
+      expect(node.seq).toBeUndefined();
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('tries the missing shard on a new touch after four unanswered rounds', async () => {
+    const { D } = places;
+    const all = D.dictionaryDetails;
+    let requests = 0;
+    const app = retryReader(undefined, {
+      senseChoice: () =>
+        D.dictionaryDetails.has('1546640') ? null : { need: { forms: [], shards: ['09'] } },
+      ensureDictionaryShard: async () => {
+        if (++requests === 5) D.dictionaryDetails = all;
+      },
+    });
+    try {
+      D.dictionaryDetails = new Map(all);
+      D.dictionaryDetails.delete('1546640');
+      const slip = { ...app.events, dataset: {}, isConnected: false };
+      app.senseRefine(app.token, places.reader.readingTokenEntry(app.token), slip, () => {});
+      await setImmediate();
+      expect(requests).toBe(4);
+      app.touch();
+      await setImmediate();
+      expect(requests).toBe(5);
+      expect(app.SENSE_GAVE_UP.has(app.token)).toBe(false);
+      expect(app.open().seq).toBe('1546640');
+    } finally {
+      D.dictionaryDetails = all;
+    }
+  });
 
   it('いる in 済んでいます is "to be": an ichidan verb, います and いない', () => {
     expect(tapped('bunki-read-n2-forgetting-curve', '済んでいます', 3)).toMatchObject({

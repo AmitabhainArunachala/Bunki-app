@@ -68,7 +68,7 @@ const PRODUCER_PINS = Object.freeze({
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   // 2026-12-27: 現在の生 is せい, 'life'; the added reading and sense check read by someone other than its author.
   [`${P}verify-sense-truth.mjs`]:
-    '4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d',
+    '94aae282b743e370fde3b94aa8b766a38c5ca1e56624ea9a49b09b02dc7c862a',
   [`${P}sense-grok-case.mjs`]: 'c9e641ce44634e2bf003d2c6a3a84c6539b0f5e25235e38e15596454d5fcbc67',
   [`${P}vh-voice-contracts.mjs`]:
     '9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e',

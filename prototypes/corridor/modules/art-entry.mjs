@@ -13,6 +13,9 @@
  *   sheet.dataset.art   opening  the entry is on its way: the page's own body stays back, so it never flashes
  *                       on       the entry stands
  *                       off      he asked for the old page
+ *
+ * A word touched on a study card brings the sentence it stood in. It stands in the entry's head, drawn by the app's own hand
+ * (`print`, as on the old page), so its words answer as every sentence's do.
  */
 const STYLE = `
 #sheet .art-entry { display: none; }
@@ -27,6 +30,7 @@ const STYLE = `
   position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
   overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important;
 }
+#sheet > .art-entry > .art-met .example-hit { color: var(--mark, inherit); font-weight: 800; white-space: nowrap; }
 html:has(#sheet:is([data-art='on'], [data-art='opening'])) > body > .cut-word { display: none; } /* the app's travelling word has no headline to land on here */
 /* From 768 px the entry brings one bar of its own under the app's. The app's stands to the window's edges like the entry
    under it, and the path of rooms stays back: Back and Home are in the bar, the word is on the page. */
@@ -134,8 +138,44 @@ export function createArtEntries({
     sheet.querySelector(':scope > .art-entry')?.remove();
   };
 
+  /** The sentence the word stood in on his study card, out of the card's whole passage. */
+  const metSentence = (examples) => {
+    const ex = examples?.find((one) => one.own && !one.passage && one.targetOffset >= 0);
+    if (!ex) return null;
+    const ends = (at) => /[。！？!?]/u.test(ex.tokens[at].s) || (/^[」』）)]+$/u.test(ex.tokens[at].s) && at > 0 && ends(at - 1));
+    let from = ex.targetOffset;
+    while (from > 0 && !ends(from - 1)) from -= 1;
+    let to = ex.targetOffset + 1;
+    while (to < ex.tokens.length && !(ends(to - 1) && !ends(to))) to += 1;
+    return { ...ex, tokens: ex.tokens.slice(from, to), targetOffset: ex.targetOffset - from };
+  };
+  /** That sentence as the app itself prints one, in the place the entry's head keeps for it. A redraw prints it again when the
+   * dictionary has brought more, never under a word he is on. */
+  const met = (host, node, examples, print) => {
+    const ex = node.roomWord === true && print && metSentence(examples);
+    const old = host.querySelector(':scope > .art-met');
+    if (!ex) {
+      // A redraw reuses the mounted entry, including the caption and speaker in its shadow root.
+      if (old) { old.remove(); host.shadowRoot?.querySelector('.met')?.remove(); }
+      return;
+    }
+    if (old?.contains(document.activeElement)) return;
+    const line = document.createElement('span');
+    line.className = 'art-met';
+    line.slot = 'met';
+    line.lang = 'ja';
+    line.dataset.sentence = ex.tokens.map((token) => token.s).join('');
+    print(line, ex.tokens, { example: ex, targetId: node.id, matches: (token) => token === ex.tokens[ex.targetOffset], contextId: 'bank' });
+    if (!old) host.append(line);
+    else if (old.innerHTML !== line.innerHTML) old.replaceWith(line);
+  };
+  const HEAD_END = '<div class="study">'; // the entry's own foot of its head, hidden in the app
+  const metPlace = () => `<div class="met" style="margin-top:18px"><p class="ja" data-words="1"><slot name="met"></slot><span class="end"></span></p><p class="from">${tx('カードの文', 'The sentence on your card')}</p></div>`;
+
   const draw = (host, hit, node, word) => {
     if (host.shadowRoot) return;
+    const sentence = host.querySelector(':scope > .art-met')?.dataset.sentence;
+    if (sentence) word = { ...word, html: word.html.replace(HEAD_END, () => metPlace() + HEAD_END) };
     const s = stateOf(node);
     const base = `${home}${hit.slug}/`;
     const voice = admitted(hit.sound) ? word.voice ?? {} : {};
@@ -167,6 +207,11 @@ export function createArtEntries({
       kanji: (c) => openKanji(c, host),
       old: () => turn(host.closest('#sheet'), node, true),
     });
+    const speaker = sentence && sign(sentence, hit.word);
+    if (speaker) {
+      speaker.classList.add('sign');
+      host.shadowRoot.querySelector('.met .end')?.append(speaker);
+    }
     // a press inside the entry is the entry's own: the page under it takes none of them for a touch on empty paper
     host.addEventListener('click', (e) => e.stopPropagation());
   };
@@ -178,7 +223,7 @@ export function createArtEntries({
    */
   const failed = new Map(); // slug -> when it did not load
   const RETRY = 15_000;
-  function place(sheet, owner, node, { word, reading, seq = null, settled = false }) {
+  function place(sheet, owner, node, { word, reading, seq = null, settled = false, examples, print }) {
     const hits = find(word, reading);
     const numbered = seq != null && seq !== '';
     const hit = numbered ? hits.find((e) => String(e.seq) === String(seq)) : hits.length === 1 && !settled ? hits[0] : null;
@@ -195,6 +240,7 @@ export function createArtEntries({
     sheet.append(host);
     const was = owner !== sheet ? owner.querySelector(':scope > .art-entry') : null;
     const at = was?.dataset.slug === hit.slug ? was : host;
+    met(at, node, examples, print);
     const sheets = new Set([sheet, owner]);
     const now = (value) => { for (const s of sheets) show(s, node, value); };
     // an entry that arrives late stands only where its place still is: the page may have gone back to its own text since

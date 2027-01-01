@@ -167,9 +167,12 @@ for (const en of [true, false]) {
 // Exercise both the direct and the bundled sentence transactions with the real save painters.
 const listActions = corridorDeclarations('corridor.js', [
   'sameItem',
+  'srsKey',
+  'listRowFor',
   'writeListMembership',
   'refreshWordSaveControls',
   'saveWord',
+  'refreshSavedCounts',
 ]);
 test('The open word follows a first list save and direct Save undo, leaving other pages alone', async () => {
   const states = await host.page.evaluate(`(async () => {
@@ -220,11 +223,10 @@ test('The open word follows a first list save and direct Save undo, leaving othe
     return {updates,result,bundledFailureStale,keptFailureStale};
   })()`);
   expect(states.bundledFailureStale).toBe(false);
-  expect(states.keptFailureStale).toBe(true);
-  expect(states.result).toEqual(['ok', 'ok', 'capture-failed', 'list-failed', 'ok', 'ok', true]);
+  expect(states.keptFailureStale).toBe(false);
+  expect(states.result).toEqual(['ok', 'ok', 'capture-failed', 'capture-failed', 'ok', 'ok', true]);
   expect(states.updates).toEqual([
     [true, 'taken', ['旅']],
-    [true, 'taken', []],
     [true, 'taken', ['春']],
     [true, 'taken', []],
     [true, 'take', []],

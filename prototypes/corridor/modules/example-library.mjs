@@ -7,7 +7,7 @@ import {
 } from './example-evidence.mjs';
 import { SHELF_MANIFEST, SHELF_POOLS, shelfArticleAllowed, shelfArticleMaterial, shelfHashShard, findShelfExamples, shelfIndexFile } from './shelf-evidence.mjs';
 
-const SHELF_SHA = '29f7a5a534ab4bae891f15a60a8ea10da0b6a780fc8f2c2e9e1d78a30ce65994';
+const SHELF_SHA = '57bfe4af7eb60da0ce41fab26175cea071b02f4dbc5d47447c79e7ab5d4706b8';
 const ROOT = 'share_alike/example-links/';
 const BANK = 'proprietary_safe/examples/';
 const copy = value => JSON.parse(JSON.stringify(value));

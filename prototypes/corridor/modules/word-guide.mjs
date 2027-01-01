@@ -885,6 +885,9 @@ const QUICK_ENGLISH = new Map([
 // their key. Only the paired form and reading below may be drawn differently.
 // The key still addresses the dictionary, word guide, history and saved card.
 const WORD_CAPTIONS = new Map([
+  ["足; 脚", ["あし", "足・脚", "あし"]],
+  ["初め; 始め", ["はじめ", "初め・始め", "はじめ"]],
+  ["丸い; 円い", ["まるい", "丸い・円い", "まるい"]],
   ["〜 (まる) ごと", ["", "～ごと"]],
   ["(かさを～) さす", ["", "傘をさす", "かさをさす"]],
   ["〜(日本) 式", ["～(にほん) しき", "～式", "～しき"]],
@@ -941,26 +944,52 @@ const WORD_CAPTIONS = new Map([
   ["～ぽい", ["", "～っぽい"]],
 ]);
 
-export function wordCaption(form, record, dict, source = null) {
+export function wordCaption(form, record, dict, item = null, words = null) {
   const spec = WORD_CAPTIONS.get(form);
   if (!spec || !record || record.seq || record.sense || record.senseGlosses || record.senseName ||
-      source?.seq || source?.sense || source?.senseName || source?.te || source?.readerChoice ||
-      source?.keptAnswer || source?.matchedGloss || (source?.id && source.id !== form) ||
-      (source?.reading && source.reading !== record.r)) return null;
+      item?.seq || item?.sense || item?.senseName || item?.te || item?.readerChoice ||
+      item?.matchedGloss || (item?.id && item.id !== form) ||
+      (item?.reading && item.reading !== record.r)) return null;
   const core = dict?.[form];
   const [expected, word, reading = word] = spec;
-  if (!core || record.m !== core.m || (record !== core && record.head !== form) ||
-      core.r !== (expected || form) || record.r !== core.r) return null;
+  // A star may show the current bundled row only when its saved answer was resolved from that very layer.
+  const kept = item?.keptAnswer;
+  if (item && Object.hasOwn(item, 'keptAnswer') && (kept?.status !== 'available' || kept.seq ||
+      kept.head !== form || kept.reading !== record.r || kept.source !== (core ? 'core' : 'words-layer'))) return null;
+  if (item?.entrySeq || (item?.cueReading && item.cueReading !== record.r) ||
+      (item?.label && item.label !== form) || record.r !== (expected || form)) return null;
+  if (core) {
+    if (record.m !== core.m || (record !== core && record.head !== form) || record.r !== core.r) return null;
+  } else {
+    // The graded fallback returned by lookup shares the row's exact kanji array. A saved copy does not.
+    const row = words?.[form];
+    if (row?.w !== form || row.r !== record.r || (record !== row &&
+        (record.head !== form || !row.k || record.k !== row.k || record.m?.[0] !== row.g))) return null;
+  }
   // A direction, two pronunciations or a suffix is never one spoken word.
   const speech = /^[ぁ-ゖァ-ヶー]+$/u.test(reading) ? reading : '';
   return { word, reading, speech };
 }
 
-export function resultCaption(hit, dict) {
+// The same printed form for a graded row and a saved item. The backing row and its keys stay untouched.
+export function listedWordCaption({ dict, words }, item, reading, taken) {
+  if ((item?.t || item?.type) !== 'word') return null;
+  const row = dict?.[item.id] || words?.[item.id];
+  const caption = wordCaption(item.id, row, dict, item, words);
+  if (!caption || (reading != null && row.r !== reading)) return null;
+  // A list member carries only the key. Its sentence may still be waiting for
+  // a different entry, so it cannot borrow this bundled spelling's reading.
+  if (item.readerPending || taken?.some(card => card.t === 'word' && card.id === item.id && card.readerPending)) return null;
+  const [first, ...rest] = caption.word.split('・');
+  return { ...caption, first, other: rest.join('・') };
+}
+
+export function resultCaption(hit, dict, words = null) {
   if (!hit?.core || hit.t !== 'word' || hit.seq || hit.id !== hit.w) return null;
   const core = dict?.[hit.id];
-  if (!core || core.r !== hit.r || hit.g !== core.m?.[0]) return null;
-  return wordCaption(hit.id, core, dict, hit);
+  const row = core || words?.[hit.id];
+  if (!row || row.r !== hit.r || hit.g !== (core ? core.m?.[0] : row.g)) return null;
+  return wordCaption(hit.id, row, dict, hit, words);
 }
 
 // Work on each spelling independently. The second 校 in 高校・高等学校
@@ -1881,22 +1910,35 @@ export function rowMeansEntry(item, [, , , , written, kana, glosses]) {
 // Both lists write two readings in one row (何 "なん; なに") and mark an ending or a counter (～年 ～ねん, 何～ なん～).
 const sayings = (text) => text.split(/[;、]/u).map((one) => one.replace(/^[～\s]+|[～\s]+$/gu, ''));
 const rowsBySpelling = new WeakMap();
-/** The rows of a list for a spelling, its plain row first: [{ item, form, plain, readings }]. Worked out once for each
- * list: both are set once, at the start (corridor.js boot), and no row is added to them later. */
+/** Both lists are fixed at boot. Index only spellings that differ from their
+ * keys. Read a row and split its readings when that spelling is requested.
+ * entryFacts compares rows by identity, so keep the results per list. */
 export function listRows(list, form) {
-  if (!list) return [];
-  let rows = rowsBySpelling.get(list);
-  if (!rows) {
-    rowsBySpelling.set(list, rows = new Map());
-    for (const [key, item] of Object.entries(list)) {
-      if (!item.r) continue;
+  if (!list || typeof form !== 'string') return [];
+  const variant = /[;、]|^[～\s]|[～\s]$/u;
+  let index = rowsBySpelling.get(list);
+  if (!index) {
+    index = { keys: Object.keys(list), aliases: new Map(), rows: new Map() };
+    for (const key of index.keys) {
+      if (!variant.test(key)) continue;
       for (const spelling of new Set(sayings(key))) {
-        const row = { item, form: spelling, plain: key === spelling, readings: sayings(item.r) };
-        rows.set(spelling, row.plain ? [row, ...(rows.get(spelling) || [])] : [...(rows.get(spelling) || []), row]);
+        if (!index.aliases.has(spelling)) index.aliases.set(spelling, []);
+        index.aliases.get(spelling).push(key);
       }
     }
+    rowsBySpelling.set(list, index);
   }
-  return rows.get(form) || [];
+  const known = index.rows.get(form);
+  if (known) return known;
+  const rows = [];
+  const add = (key) => {
+    const item = list[key];
+    if (item.r) rows.push({ item, form, plain: key === form, readings: sayings(item.r) });
+  };
+  if (!variant.test(form) && Object.prototype.propertyIsEnumerable.call(list, form)) add(form);
+  for (const key of index.aliases.get(form) || []) add(key);
+  if (rows.length) index.rows.set(form, rows);
+  return rows;
 }
 
 /** What a page says of an entry beside its meaning, from that entry alone: its class (p) and its level (jlpt). Another
@@ -2031,8 +2073,11 @@ export function wordsBuiltOn(word, reading, limit = 8) {
   const sound = hira(reading);
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const rows = [];
-  for (const [form, rec] of Object.entries(data.dict)) {
-    if (form === word || !form.includes(word) || /[;；、()（）～〜\s]/u.test(form) || (sound && !hira(rec?.r).includes(sound))) continue;
+  const spellings = rowsBySpelling.get(data.dict)?.keys ?? Object.keys(data.dict);
+  for (const form of spellings) {
+    if (form === word || !form.includes(word) || /[;；、()（）～〜\s]/u.test(form)) continue;
+    const rec = data.dict[form];
+    if (sound && !hira(rec?.r).includes(sound)) continue;
     const gloss = String(learnerGlosses(form, rec, data.dict)[0] || '');
     if (gloss) rows.push({ word: form, reading: rec.r, gloss, score: (rank[rec.jlpt] ?? 5) * 10 + form.length });
   }
