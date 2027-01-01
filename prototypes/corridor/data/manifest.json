@@ -184,6 +184,7 @@
       "parts-graph/graph.json",
       "parts-graph/unmapped.json",
       "parts-graph/worlds-300.json",
+      "radical-strokes.json",
       "radicals214.json",
       "reference-extra.json",
       "shape-tails.mjs",
@@ -254,6 +255,7 @@
     "original": [
       "animcjk-equivalence.json",
       "grammar-v11.json",
+      "radical-alikes.json",
       "shelf-links/00.json",
       "shelf-links/01.json",
       "shelf-links/02.json",
@@ -295,16 +297,16 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 93,
-      "totalBytes": 50520849,
-      "poolSha256": "c34adaeb6af4d02ecc8db06fcf5748437d20916ec10fb8050fd314e6f54415f3"
+      "totalBytes": 50520895,
+      "poolSha256": "119010ab5422222145c3ea5626adbe9ce678426b6f6f188f81078d765b0927ce"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
-      "fileCount": 93,
-      "totalBytes": 71100485,
-      "poolSha256": "178250e05de3bb440379e3377ea72f873a580fa3ddc288fe5a5097299a91a328"
+      "fileCount": 94,
+      "totalBytes": 71258206,
+      "poolSha256": "d38c5a0899129359fea0c137a38618a8c4995f91fb9bba454f1d9950bb1e6304"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -329,9 +331,9 @@
     "original": {
       "licence": "Bunki original",
       "description": "Project-original tables and derived comparison manifests containing no third-party copyleft or share-alike geometry.",
-      "fileCount": 35,
-      "totalBytes": 856539,
-      "poolSha256": "6b0a1302eaf01423ed1e3f153082de16ef1911c9b00470d2dc4ae02c1694257b"
+      "fileCount": 36,
+      "totalBytes": 865173,
+      "poolSha256": "65e3c2a5aa382e76f0cfbf7d9e84704478d43d9befe355826bcb78c5717a2a8b"
     }
   },
   "poolFileDigests": {
@@ -558,7 +560,7 @@
       },
       "shelf-links/12.json": {
         "bytes": 63848,
-        "sha256": "9d0b48e159a03150d5181093ab7144a57b3be658587452c7f0449a0c2a837df5"
+        "sha256": "101d4c8bf1f6a7f51e848b29025a108ff629785bbf1f4ecd01c49e7c308037ba"
       },
       "shelf-links/13.json": {
         "bytes": 69663,
@@ -593,8 +595,8 @@
         "sha256": "011083dc106b8fd6f036d32264883b2cd738f205ccd79e49dc784464f5cc1fbc"
       },
       "shelf-links/21.json": {
-        "bytes": 103680,
-        "sha256": "26fb2d793589d493b0d8af0fff0adbe62876bb658a638bbf7b73c9697c2c7b9a"
+        "bytes": 103726,
+        "sha256": "1524a5f8455d84f3530247ee6042e00dd59bc51d274b57d6f3b6d11c6d3ebd3e"
       },
       "shelf-links/22.json": {
         "bytes": 70358,
@@ -922,6 +924,10 @@
         "bytes": 33845,
         "sha256": "33267e4d4af9e6686a6eadb5fa2bfdccdfa05748ef502194a9714be99726be2f"
       },
+      "radical-strokes.json": {
+        "bytes": 157721,
+        "sha256": "145a6746bc3d421b2e808a5cd21520d8682d017873d5438d44fecb2f1c7aba47"
+      },
       "radicals214.json": {
         "bytes": 21262,
         "sha256": "abee681488928c9b83044c53885c6d16f4b8006af8f219a6b9c481596458a858"
@@ -1184,6 +1190,10 @@
         "bytes": 8280,
         "sha256": "103affff1405bc0aa4bb90b2c8d4532bed1b947ea02d928c8ba14ec56054cb2f"
       },
+      "radical-alikes.json": {
+        "bytes": 8588,
+        "sha256": "dbd0270a69d7b8534f64a744ecf5d0ae47ee437029c757c96fdbf3ceea2f7f96"
+      },
       "shelf-links/00.json": {
         "bytes": 12073,
         "sha256": "d45128cbb378e981b1141573b701f5fdf3a613a09a742987dbfe492cd2fd8bbc"
@@ -1197,8 +1207,8 @@
         "sha256": "b021156406b8f95a66718840f822e4a080128a369f0c565b13d2d23297fec722"
       },
       "shelf-links/03.json": {
-        "bytes": 17803,
-        "sha256": "8643a80df901da7abd92493a875ef4561b76256e6f50dba06b287366bae37014"
+        "bytes": 17849,
+        "sha256": "30d14b792471ed20066fd18efddab81bccb9f5bb954207cec6748dedd4698bf0"
       },
       "shelf-links/04.json": {
         "bytes": 10246,
@@ -1230,7 +1240,7 @@
       },
       "shelf-links/11.json": {
         "bytes": 10574,
-        "sha256": "82db6c38b43179c43ebfab46efcca173519567c6fe9e915563c62fe1ac1fa890"
+        "sha256": "11e9941edbd974e18b26fd657d40e4474427ab37adba1e5b53ba071b3bc17354"
       },
       "shelf-links/12.json": {
         "bytes": 12546,
@@ -1266,7 +1276,7 @@
       },
       "shelf-links/20.json": {
         "bytes": 11663,
-        "sha256": "ea22971ef91a015709772a2e0a1183be6dc15e8bd62d7d71e615627d3d6c2669"
+        "sha256": "1106889a8459e64234b11db6461ed31889b587c5fed8128e3949955167a55e96"
       },
       "shelf-links/21.json": {
         "bytes": 19473,
