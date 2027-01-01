@@ -214,17 +214,22 @@ export function take(
   copy: Book | null,
   now: number,
   owed: Page[] = [],
-  before?: Before | 'restored',
+  source?: Before | { raw: string; book: Book; existing?: boolean },
 ): Book {
   const raw = shelf.get(KEY);
-  const here = parse(raw, before === 'restored' ? 0 : (before?.screen.count ?? 0));
+  const backup = source && 'book' in source ? source : undefined;
+  const before = source && 'screen' in source ? source : undefined;
+  const here =
+    backup?.existing && backup.raw === raw ? backup.book : parse(raw, before?.screen.count ?? 0);
   if (copy && !before) copy = checked(copy, here?.count ?? 0);
   if (raw !== null && here === null) shelf.set(`${KEY}.unread.${now}`, raw);
-  const book =
-    here && copy && before !== 'restored'
-      ? join(here, copy, before)
-      : (here ?? copy ?? emptyBook());
-  const both = [here, copy].filter((b) => b !== null);
+  // A sleeping window can miss the entire interval between an import and a save.
+  // Only an exact match replaces the book. Otherwise join the two writes in order.
+  let book = here ?? copy ?? emptyBook();
+  if (backup && !backup.existing && here) {
+    book = raw === backup.raw ? backup.book : join(backup.book, here);
+  } else if (here && copy) book = join(here, copy, before);
+  const both = [here, copy, backup?.book ?? null].filter((b) => b !== null);
   const pages = both.flatMap((b) => b.pages);
   const held = marksIn(shelf.get(MARKS));
   const ids = new Set([...laidAside(shelf).flatMap(marksIn), ...both.flatMap(marked)]);

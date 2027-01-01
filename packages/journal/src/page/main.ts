@@ -9,7 +9,9 @@ import type { Encounter, Look, Page, Reply, Told } from '../types';
 import { pass, passClose, passVerdict } from '../wall';
 import {
   clock,
-  continued,
+  afterImport,
+  listenForRestores,
+  RESTORE,
   desk,
   draw,
   isKept,
@@ -1207,7 +1209,7 @@ function unfinished(): Page | null {
 function watchBook(): void {
   beforeAction(() => {
     const there = newer();
-    if (!there || (isKept() && !continued(there))) return true;
+    if (!there || (isKept() && !afterImport())) return true;
     receiveBook(unfinished());
     return false;
   });
@@ -1245,7 +1247,7 @@ function lookAgain(): void {
   const there = newer();
   if (there) {
     const draft = unfinished();
-    if (!isKept() || draft || continued(there) || (there.count ?? 0) <= (desk.book.count ?? 0))
+    if (!isKept() || draft || afterImport() || (there.count ?? 0) <= (desk.book.count ?? 0))
       return receiveBook(draft);
     return reloadOnce();
   }
@@ -1274,6 +1276,7 @@ const alone = (): Promise<(() => void) | false> =>
 
 async function start(): Promise<void> {
   const mine = await alone().catch(() => null);
+  if (mine) listenForRestores();
   const opened = mine && fetchCopy().then(opening);
   const book = opened && (await opened.catch(() => null));
   if (!book) {
@@ -1314,11 +1317,11 @@ async function start(): Promise<void> {
     settleIn();
   }
   window.addEventListener('storage', (event) => {
-    if (event.key === KEY) receiveBook(unfinished());
+    if (event.key === KEY || event.key === RESTORE) receiveBook(unfinished());
   });
   window.addEventListener('pagehide', () => {
     const draft = unfinished();
-    if ((!isKept() || draft) && newer()) return receiveBook(draft);
+    if (newer() && (!isKept() || draft || afterImport())) return receiveBook(draft);
     leave();
   });
   document.addEventListener('visibilitychange', lookAgain);

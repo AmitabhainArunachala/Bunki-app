@@ -99,56 +99,120 @@ let restored: Book | null = null;
 export const justRestored = (): boolean => desk.book === restored;
 const noRoom = '残せませんでした · the browser is full; copy your page before you close it';
 
-/** The browser can finish an import while the helper is still fetching yesterday's copy. */
-export function opening(copy: Book | null): Book {
-  const raw = shelf.get(KEY);
-  if (raw === desk.seen || !parse(raw)) return take(shelf, copy, Date.now(), desk.owed);
-  desk.seen = raw;
-  restored = take(shelf, copy, Date.now(), desk.owed, 'restored');
-  return restored;
+/** Only the backup importer fills this slot. Never put it in a book or send it to the helper. */
+export const RESTORE = 'bunki.journal.trial.v1.restore';
+let consumed = '';
+
+export function listenForRestores(): void {
+  try {
+    const sign = shelf.get(RESTORE);
+    consumed = sign ?? '';
+    if (sign === null) shelf.set(RESTORE, '');
+  } catch {
+    // With no notice available a book still goes through the ordinary join.
+  }
 }
 
-/** A replacement is already committed. Never retry the old book over it. */
+function notice(): string {
+  const sign = shelf.get(RESTORE);
+  return sign && sign !== consumed ? sign : '';
+}
+
+/** The restored pages have one new local edit, even for a file from before counts existed.
+ * A writer still on the preceding book can reach that same count. The restore wins that tie.
+ * Keep the clock in memory until a save, so the imported bytes themselves stay untouched. */
+function imported(sign: string): { raw: string; book: Book } | undefined {
+  if (!sign) return;
+  try {
+    const { id, raw, count, unchanged } = JSON.parse(sign) as {
+      id: unknown;
+      raw: unknown;
+      count: number;
+      unchanged?: Record<string, number>;
+    };
+    if (typeof id !== 'string' || typeof raw !== 'string') return;
+    const previous = Number.isSafeInteger(count) && count >= 0 && count <= 1_000_000 ? count : 0;
+    const book = parse(raw, previous);
+    if (!book) return;
+    const next = Math.max(previous, book.count ?? 0) + 1;
+    const changed = Object.fromEntries(
+      book.pages.map((page) => {
+        const old = unchanged?.[page.id];
+        const kept = old !== undefined && Number.isSafeInteger(old) && old >= 0 && old <= previous;
+        return [page.id, kept ? Math.max(old, book.changed?.[page.id] ?? 0) : next];
+      }),
+    );
+    return { raw, book: { ...book, count: next, changed } };
+  } catch {
+    // An incomplete notice gives no book priority.
+    return;
+  }
+}
+
+/** Opening can straddle an import while the helper is fetching its copy. */
+export function opening(copy: Book | null): Book {
+  const raw = shelf.get(KEY);
+  const sign = notice();
+  const backup = imported(sign);
+  desk.seen = raw;
+  // On a later visit use the clock only if these are still the imported bytes.
+  // The helper participates in the normal join again.
+  const earlier = !backup && imported(consumed);
+  const base = earlier && earlier.raw === raw ? { ...earlier, existing: true } : undefined;
+  const book = take(shelf, copy, Date.now(), desk.owed, backup ?? base);
+  if (backup) {
+    consumed = sign;
+    if (backup.raw !== raw && !desk.owed.length && shelf.get(KEY) === raw)
+      desk.seen = lay(shelf, book);
+    restored = book;
+  }
+  return book;
+}
+
+/** Read the live shelf. Event payloads can be several writes behind. */
 export function receiveBook(draft: Page | null, pending = desk.book): void {
   const raw = shelf.get(KEY);
-  if (raw === desk.seen) return;
+  const sign = notice();
+  // The book write can be observed between the reservation and its confirmation.
+  if (sign.startsWith('?') || (raw === desk.seen && !sign)) return;
   const there = parse(raw, desk.book.count ?? 0);
   if (!there) return;
+  const backup = imported(sign);
   window.clearTimeout(sending);
   const copy = draft ? s.put(pending, draft) : pending;
   const owed: Page[] = [];
-  const book = take(shelf, copy, Date.now(), owed, 'restored');
-  if (owed.length) {
+  const prior = restored && desk.seen !== null ? { raw: desk.seen, book: restored } : undefined;
+  const book = take(shelf, backup ? copy : desk.book, Date.now(), owed, backup ?? prior);
+  if (!backup && copy !== desk.book) owed.push(...layAside(shelf, copy.pages, book));
+  if (shelf.get(KEY) !== raw || notice() !== sign) return;
+  try {
+    if (owed.length) throw new Error('no room for draft');
+    // An ordinary save may have displaced a later page. Repair the shelf only after
+    // the losing words are safe, without advancing the clock for a notification.
+    desk.seen = backup?.raw === raw || alike(there, book) ? raw : lay(shelf, book);
+  } catch {
     unsaved ??= desk.book;
     desk.book = pending;
     saved.textContent = noRoom;
     return;
   }
-  // A later storage event may already be queued.
-  if (shelf.get(KEY) !== raw) return;
-  desk.seen = raw;
-  desk.book = restored = book;
+  if (sign) consumed = sign;
+  desk.book = book;
+  restored = backup || prior ? book : null;
   blockedBy = unsaved = null;
   saved.textContent = '';
   showRestored();
 }
 
-/** A backup can continue the saved page while a keystroke is already queued in the old editor. */
-export function continued(there: Book, typing = false): boolean {
-  const before = parse(desk.seen);
-  if (desk.page.step !== 'done' && there.pages.length > (before?.pages.length ?? 0)) return true;
-  const was = before?.pages.find((p) => p.id === desk.page.id);
-  const text = there.pages.find((p) => p.id === desk.page.id)?.text;
-  // A counted first word on an empty sheet can also be an ordinary concurrent edit.
-  if (!was || (!typing && !was.text && (there.count ?? 0) > (desk.book.count ?? 0))) return false;
-  return text !== undefined && text !== was.text && text.startsWith(was.text);
-}
+export const afterImport = (): boolean => justRestored() || !!notice();
 
 /** The book that another window has saved, or a backup put back, since. Every save and send asks. */
 export function newer(): Book | null | undefined {
   try {
     const raw = shelf.get(KEY);
-    return raw !== desk.seen ? parse(raw, desk.book.count ?? 0) : null;
+    const sign = notice();
+    if (sign.startsWith('?')) return undefined;
+    return raw !== desk.seen || sign ? parse(raw, desk.book.count ?? 0) : null;
   } catch {
     return undefined; // an unreadable shelf is no permission to replace it
   }
@@ -161,11 +225,7 @@ export function newer(): Book | null | undefined {
 export function keep(next: Book): void {
   const there = newer();
   const on = next.pages.find((p) => p.id === desk.page.id);
-  if (
-    there &&
-    ((unsaved && !alike(there, blockedBy)) ||
-      continued(there, on?.text !== pageOf(desk.page.id)?.text))
-  )
+  if (there && ((unsaved && !alike(there, blockedBy)) || afterImport()))
     return receiveBook(null, next);
   let owed: Page[] = [];
   unsaved ??= desk.book;
@@ -178,6 +238,7 @@ export function keep(next: Book): void {
     const book = both ? counted(there, both) : desk.book;
     desk.seen = lay(shelf, book);
     desk.book = book;
+    restored = null;
     blockedBy = unsaved = null;
     saved.textContent = '残しました · kept on this device';
     // the other window's words may lie on the desk now, and the rest of this very press go over them
