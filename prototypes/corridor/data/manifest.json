@@ -184,6 +184,7 @@
       "parts-graph/graph.json",
       "parts-graph/unmapped.json",
       "parts-graph/worlds-300.json",
+      "radical-strokes.json",
       "radicals214.json",
       "reference-extra.json",
       "shape-tails.mjs",
@@ -254,6 +255,7 @@
     "original": [
       "animcjk-equivalence.json",
       "grammar-v11.json",
+      "radical-alikes.json",
       "shelf-links/00.json",
       "shelf-links/01.json",
       "shelf-links/02.json",
@@ -302,9 +304,9 @@
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
-      "fileCount": 93,
-      "totalBytes": 71100485,
-      "poolSha256": "178250e05de3bb440379e3377ea72f873a580fa3ddc288fe5a5097299a91a328"
+      "fileCount": 94,
+      "totalBytes": 71258206,
+      "poolSha256": "d38c5a0899129359fea0c137a38618a8c4995f91fb9bba454f1d9950bb1e6304"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -329,9 +331,9 @@
     "original": {
       "licence": "Bunki original",
       "description": "Project-original tables and derived comparison manifests containing no third-party copyleft or share-alike geometry.",
-      "fileCount": 35,
-      "totalBytes": 856539,
-      "poolSha256": "6b0a1302eaf01423ed1e3f153082de16ef1911c9b00470d2dc4ae02c1694257b"
+      "fileCount": 36,
+      "totalBytes": 865127,
+      "poolSha256": "f22b5827194f8315180f2a223e0a35246f272567a70974be4a81e21ae485f9bd"
     }
   },
   "poolFileDigests": {
@@ -922,6 +924,10 @@
         "bytes": 33845,
         "sha256": "33267e4d4af9e6686a6eadb5fa2bfdccdfa05748ef502194a9714be99726be2f"
       },
+      "radical-strokes.json": {
+        "bytes": 157721,
+        "sha256": "145a6746bc3d421b2e808a5cd21520d8682d017873d5438d44fecb2f1c7aba47"
+      },
       "radicals214.json": {
         "bytes": 21262,
         "sha256": "abee681488928c9b83044c53885c6d16f4b8006af8f219a6b9c481596458a858"
@@ -1183,6 +1189,10 @@
       "grammar-v11.json": {
         "bytes": 8280,
         "sha256": "103affff1405bc0aa4bb90b2c8d4532bed1b947ea02d928c8ba14ec56054cb2f"
+      },
+      "radical-alikes.json": {
+        "bytes": 8588,
+        "sha256": "dbd0270a69d7b8534f64a744ecf5d0ae47ee437029c757c96fdbf3ceea2f7f96"
       },
       "shelf-links/00.json": {
         "bytes": 12073,
