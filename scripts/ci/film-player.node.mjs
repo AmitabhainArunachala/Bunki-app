@@ -183,7 +183,7 @@ function makeFilm(time, page, frame, random, options) {
       ? (time.now() - advert.since) / 1000
       : time.now() < film.staleTo
         ? film.was + (options.stale + time.now() - film.staleTo) / 10_000
-        : position(),
+        : position() + film.offset,
     duration: advert?.length ?? film.length ?? length,
     playerState: film.state,
     playbackRate: film.rate,
@@ -291,11 +291,15 @@ function makeFilm(time, page, frame, random, options) {
       film.seek(args[0]);
     }
     if (func === 'setPlaybackRate') {
-      pos = position();
-      since = time.now();
-      film.rate = args[0];
+      film.speed(args[0]);
       deliver();
     }
+  };
+  film.offset = 0;
+  film.speed = (rate) => {
+    pos = position();
+    since = time.now();
+    film.rate = rate;
   };
   window.postMessage = (data, target) => {
     assert.equal(target, YOUTUBE, 'the frame is spoken to by its own address only');
@@ -379,7 +383,17 @@ async function until(w, seen, most = 30_000) {
 
 // Only the reports are rounded. Score the independent film clock after it has had
 // time to run past an incorrect pause, including the end of any advertisement.
-async function playModel({ seed, step, report, doubled, timer, rate, interruption, line }) {
+async function playModel({
+  seed,
+  step,
+  report,
+  doubled,
+  timer,
+  rate,
+  interruption = 'none',
+  line,
+  changes,
+}) {
   const random = dice(seed);
   const from = 20_000 + Math.floor(1_000 * random());
   const end = from + (line === 'short' ? 600 : 6_000);
@@ -394,18 +408,44 @@ async function playModel({ seed, step, report, doubled, timer, rate, interruptio
   });
   await w.time.run(4_000);
   const seen = follow(w.player.line(from, end, { rate, floorMs: from, ceilMs: end }));
-  const cut = from + (end - from) * (0.2 + random() * 0.45);
-  if (interruption !== 'none') {
+  const cut = from + (changes ? changes.at : (end - from) * (0.2 + random() * 0.45));
+  if (changes || interruption !== 'none') {
     const limit = w.time.now() + 16_000;
     while (!seen.how && w.film.position() * 1_000 < cut && w.time.now() < limit)
       await w.time.run(25);
     assert.ok(w.film.position() * 1_000 >= cut && !seen.how, 'reached the break');
     if (interruption === 'buffer') w.film.buffer();
-    else {
+    else if (interruption !== 'none') {
       w.film.advert({ ms: 7_000, state: 1, clock: interruption === 'ad clock' });
       await w.time.run(6_000);
-      assert.equal(seen.how, null, 'still waiting during the ad');
+      if (!changes) assert.equal(seen.how, null, 'still waiting during the ad');
     }
+    if (changes) {
+      // A frame can apply the new rate to the time already played, or only
+      // to what comes next. Neither clock correction moves the sound.
+      const { speed, jump, stranger } = changes;
+      if (speed === 'revised') w.film.offset = w.film.position() - from / 1_000;
+      if (speed) w.film.speed(speed === 'revised' ? 2 : speed);
+      await w.time.run(200);
+      w.film.offset += jump;
+      await w.time.run(300);
+      w.film.offset += stranger;
+    }
+  }
+  if (changes) {
+    // Only the safety bound is observable when a report and the sound differ.
+    const limit = end + 3_000;
+    const deadline = w.time.now() + 20_000;
+    while (w.film.state !== 2 && w.film.position() * 1_000 <= limit && w.time.now() < deadline)
+      await w.time.run(100);
+    await w.time.run(3_000);
+    const position = w.film.position() * 1_000;
+    assert.ok(
+      w.film.state === 2 && position <= limit,
+      `state ${w.film.state} at ${position}, end ${end}`,
+    );
+    w.player.close();
+    return;
   }
   await until(w, seen, 25_000);
   const stopped = w.film.position();
@@ -472,6 +512,48 @@ test('the film clock model stops every line across delivery, speed and interrupt
                 }
               }
   assert.equal(failures.length, 0, failures.join('\n'));
+});
+
+test('the film clock model stands within three seconds after speed changes, jumps and lasting clock shifts', async () => {
+  // Clock resolution, report interval, duplicate, minimum timer delay, time into line (ms).
+  const deliveries = [
+    [10, 250, false, 0, 2_000],
+    [1_000, 50, true, 0, 2_000],
+    [250, 1_000, false, 1_000, 2_000],
+    [1_000, 1_000, false, 1_000, 2_000],
+    [250, 1_000, false, 1_000, 4_600],
+    [10, 250, false, 0, 2_000, 'ad clock'],
+  ];
+  const failures = [];
+  for (let seed = 1; seed <= 20; seed++)
+    for (const [rate, speed] of [
+      [1, null],
+      [2, null],
+      [1, 2],
+      [1, 'revised'],
+      [1, 0.5],
+      [2, 1],
+    ])
+      for (const jump of [0, -0.3, 0.3, 1.8])
+        for (const stranger of [0, 30, -1.2])
+          for (const [step, report, doubled, timer, at, interruption] of deliveries) {
+            const scenario = {
+              seed,
+              rate,
+              changes: { at, speed, jump, stranger },
+              interruption,
+              step,
+              report,
+              doubled,
+              timer,
+            };
+            try {
+              await playModel(scenario);
+            } catch (error) {
+              failures.push(`${JSON.stringify(scenario)} ${error.message.split('\n')[0]}`);
+            }
+          }
+  assert.equal(failures.length, 0, failures.slice(0, 10).join('\n'));
 });
 
 /* ---- the promises ---- */

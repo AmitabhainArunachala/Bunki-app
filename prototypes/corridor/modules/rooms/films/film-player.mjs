@@ -250,7 +250,7 @@ export function createFilmPlayer({
   let moving = false;
   let mark = null; // last distinct report (least) and the position within its step (ms)
   let heard = -Infinity; // when it last told a second or a state
-  let odd = null; // a second that doesn't fit, told once
+  let odd = null; // a possible second clock, compared with its own previous report
   let previous = null; // the preceding clock report, its time and playback state
   let shown = place;
   let told = Math.round(place);
@@ -680,12 +680,31 @@ export function createFilmPlayer({
       if (Math.abs(ms - shown) > 1_000) shown = ms;
       return;
     }
-    if (line && odd?.reset) {
-      if (continues(odd, ms, at) || outside(ms, mark.ms, AHEAD)) {
-        odd = { ms, at, reset: true };
+    // If the film still advances, a late report cannot undo an end that
+    // was already due. After a jump compare the new clock with itself.
+    if (line && deed === PLAYING && !odd?.loading && !odd?.ad) {
+      const projected = moving && fresh(at) && ms > mark.least && guess(at) >= line.end;
+      const reported =
+        odd &&
+        ms >= line.end &&
+        ms > odd.ms &&
+        !outside(ms, odd.ms + (at - odd.at) * rate, precision(odd.ms) + 100);
+      if (projected || reported) {
+        odd = null;
+        if (reported) mark = sample(ms, at);
+        moving = true;
         return;
       }
-      // The film is back at the place it left, after the other clock stopped.
+    }
+    if (line && odd?.tracking) {
+      if (continues(odd, ms, at) || outside(ms, mark.ms, AHEAD)) {
+        // The clip's identity ends with its clock, even if the returning
+        // film now reports a different position.
+        const ad =
+          odd.ad && ms <= odd.ms + precision(odd.ms) + (at - odd.at) * Math.max(1, rate) + AHEAD;
+        odd = { ms, at, tracking: true, ad };
+        return;
+      }
       odd = null;
       moving = deed === PLAYING;
       mark = sample(ms, at, mark.ms);
@@ -701,8 +720,11 @@ export function createFilmPlayer({
         odd = { ms, at, loading: deed === LOADING };
         return;
       }
-      if (line && odd && (!odd.loading || (odd.ms < 1_000 && odd.ms < mark.least - BACK))) {
-        odd = { ms, at, reset: true };
+      // A clock starting at zero during a break belongs to the clip.
+      // A jump while loading anywhere else is the learner's own seek.
+      const fromZero = odd?.ms < 1_000 && odd.ms < mark.least - BACK;
+      if (line && odd && (!odd.loading || fromZero)) {
+        odd = { ms, at, tracking: true, ad: fromZero && !moving };
         moving = false;
         return;
       }
@@ -715,8 +737,10 @@ export function createFilmPlayer({
       return;
     }
     if (!jumped) checkRate(ms, at);
-    mark = sample(ms, at, jumped ? ms : guess(at));
+    // Once a rounded clock advances again its interval can confirm time
+    // played during the gap. Never carry the estimate outside that interval.
     moving = deed === PLAYING;
+    mark = sample(ms, at, jumped ? ms : guess(at));
   }
 
   function timeSaid(ms, at) {
