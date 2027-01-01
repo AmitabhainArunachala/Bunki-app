@@ -60,9 +60,11 @@ window.__KAIRO_HOOKS__ = Object.freeze({ report: (evidence, binding) => {
   return __report(evidence, binding);
 } });
 const __on = () => typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES;
-function __visit(sessionId) {
+/** typed: the Reading room's run, whose first prompt is the typed reading of 職業. An answer picked from four choices is practice that
+ * doesn't count (22 December 2026, PR #219), so a case that needs a graded attempt takes this run; what it demands is unchanged */
+function __visit(sessionId, typed) {
   const v = { unitId: 'shiki-shoku', stage: 'check', index: 0, epoch: recordEpoch, run: null, draft: '', feedback: null, saved: false, pending: false };
-  v.run = BunkiKanjiCourse.createRun('shiki-shoku', { sessionId });
+  v.run = BunkiKanjiCourse.createRun('shiki-shoku', typed ? { sessionId, targets: ['reading'] } : { sessionId });
   S.kanjiCourse = v; S.view = 'lessons';
   kanjiCourseApplyHelp(v);
   return v;
@@ -148,6 +150,7 @@ export async function page(program, { controller, storage, time, served = { git_
     calls: () => run('__calls.length'),
     lastCall: () => copy(run('__calls.at(-1)')),
     visit: () => ctx.__visit(`run${++serial.n}`),
+    typed: () => ctx.__visit(`run${++serial.n}`, true),
     capture: (visit, rows, attemptId) => ctx.__capture(visit, JSON.stringify(rows), attemptId),
     act: async (visit, action = 'answer', wrong = false) => { time.now += 1000; return ctx.__act(visit, action, wrong); },
     next: (visit) => ctx.__next(visit),
@@ -162,6 +165,7 @@ export async function page(program, { controller, storage, time, served = { git_
 export const store = (record = learner()) => ({ controller: memoryController({ record }), storage: new JourneyStorage() });
 const row = (what, about, reveals, at) => ({ what, ...(about ? { about } : {}), reveals, at });
 const kanji = (literal) => ({ kind: 'kanji', literal });
+const word = (term, reading) => ({ kind: 'word', term, reading });
 const graded = (o) => assert.equal(o?.write, true, JSON.stringify(o));
 const today = (t) => new Date(t).toLocaleDateString('sv-SE');
 const others = (record) => modules.core.encodeLocalJson(Object.fromEntries(Object.entries(record).filter(([k]) => !['m4Journey', 'srs', 'revlog', 'stats'].includes(k)))).text;
@@ -206,7 +210,7 @@ test('S2', 'OFF keeps a valid root and a malformed root byte for byte; a malform
   for (const [s, expectRoot, note] of [[valid, root, []], [store({ ...learner(), m4Journey: { version: 9, future: true } }), { version: 9, future: true }, ['invalid-journey-root']]]) {
     const p = await page(P.off, { ...s, time });
     assert.deepEqual(p.lifecycle().diagnostics, note);
-    const v = p.visit(); const id = await p.act(v); graded(await p.report(v, id));
+    const v = p.typed(); const id = await p.act(v); graded(await p.report(v, id));
     assert.deepEqual(p.record().m4Journey, expectRoot);
   }
 });
@@ -225,7 +229,7 @@ test('S4', 'ON fresh: the first day is held (a creation receipt and root); a cou
   const p = await page(P.on, { ...s, time });
   assert.equal(p.lifecycle().phase, 'cold-activation'); assert.deepEqual(p.journeyRows(), ['bootstrap']);
   const before = p.record().srs;
-  const v = p.visit(); const id = await p.act(v); const o = await p.report(v, id);
+  const v = p.typed(); const id = await p.act(v); const o = await p.report(v, id);
   assert.deepEqual([o.write, o.reason], [false, 'not-recorded']); assert.equal(p.calls(), 0); assert.deepEqual(p.record().srs, before);
   assert.equal(others(p.record()), others(learner()));
 });
@@ -233,8 +237,8 @@ test('S5', 'ON the next day: a clean start rotates; help is kept before it shows
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
   assert.equal(p.lifecycle().phase, 'active'); assert.deepEqual(p.journeyRows(), ['bootstrap', 'rotate']);
-  const v = p.visit();
-  await assert.doesNotReject(p.capture(v, [row('dictionary-entry', kanji('職'), ['meaning', 'form'], 40)]));
+  const v = p.typed();
+  await assert.doesNotReject(p.capture(v, [row('dictionary-entry', word('職業', 'しょくぎょう'), ['reading', 'meaning', 'form'], 40)]));
   assert.equal(p.record().m4Journey.daily.events.length, 1); assert.equal(v.referenceHelp.length, 1);
   const id = await p.act(v); const o = await p.report(v, id);
   graded(o); assert.equal(o.rating, 1);
@@ -251,14 +255,14 @@ test('S6', 'ON then ON (a reload, same build and day): a clean cold start resume
   const commits = s.controller.state.commits;
   const p = await page(P.on, { ...s, time });
   assert.equal(p.lifecycle().phase, 'active'); assert.equal(s.controller.state.commits, commits);
-  const v = p.visit(); const id = await p.act(v); graded(await p.report(v, id));
+  const v = p.typed(); const id = await p.act(v); graded(await p.report(v, id));
 });
 test('S7', 'OFF earlier today, then ON: today\'s W-off holds the day', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   await page(P.off, { ...s, time });
   const p = await page(P.on, { ...s, time });
   assert.equal(p.lifecycle().phase, 'off-day');
-  const v = p.visit(); const id = await p.act(v); const o = await p.report(v, id);
+  const v = p.typed(); const id = await p.act(v); const o = await p.report(v, id);
   assert.deepEqual([o.write, o.reason], [false, 'not-recorded']); assert.equal(p.calls(), 0);
 });
 test('S8', 'ON then OFF: the root is kept byte for byte; OFF writes only W-off; old ON work is inert', async (P) => {
@@ -267,13 +271,13 @@ test('S8', 'ON then OFF: the root is kept byte for byte; OFF writes only W-off; 
   const root = on.record().m4Journey;
   const off = await page(P.off, { ...s, time });
   off.ctx.recordEpoch = 2; on.ctx.recordEpoch = 2;
-  const v = off.visit(); const id = await off.act(v); graded(await off.report(v, id));
+  const v = off.typed(); const id = await off.act(v); graded(await off.report(v, id));
   assert.deepEqual(off.record().m4Journey, root); assert.deepEqual(Object.keys(s.storage.journey()), ['bunki-journey:off-day']);
 });
 test('S9', 'the lock fence (S1): a W-hold for today arriving after the reservation refuses at the lock, read-only', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
-  const v = p.visit(); const id = await p.act(v);
+  const v = p.typed(); const id = await p.act(v);
   const prepared = await p.prepare(v, id);
   assert.ok(prepared.details, prepared.reason);
   const rootBefore = p.record().m4Journey, srsBefore = p.record().srs;
@@ -285,7 +289,7 @@ test('S9', 'the lock fence (S1): a W-hold for today arriving after the reservati
 test('S10', 'the lock fence: an owner change after the reservation refuses as publish-failed', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
-  const v = p.visit(); const id = await p.act(v);
+  const v = p.typed(); const id = await p.act(v);
   const prepared = await p.prepare(v, id);
   // the caller and custody already refuse an owner change before the hook; the fence's own check is defense in depth
   assert.equal(p.run(`kanjiJourneyFence({ journey: kanjiJourney.dispatches.get(${JSON.stringify(prepared.details.attemptId)}) }, 2)`), 'publish-failed');
@@ -298,7 +302,7 @@ test('S11', 'another build last wrote the root: the day is held and the hold sta
   const other = { git_sha: 'c'.repeat(40), artifact_sha256: 'd'.repeat(64) };
   const p = await page(P.on, { ...s, time, served: other });
   assert.equal(p.lifecycle().phase, 'build-changed'); assert.equal(p.record().m4Journey.lastWriterBuild, `${'c'.repeat(40)}/${'d'.repeat(64)}`);
-  const v = p.visit(); const id = await p.act(v); assert.deepEqual((await p.report(v, id)).reason, 'not-recorded');
+  const v = p.typed(); const id = await p.act(v); assert.deepEqual((await p.report(v, id)).reason, 'not-recorded');
   time.now += DAY;
   assert.equal((await page(P.on, { ...s, time, served: other })).lifecycle().phase, 'active');
 });
@@ -306,7 +310,7 @@ test('S12', 'no build identity: ON cannot start; a course review refuses with th
   const s = store(), time = { now: DUE };
   const p = await page(P.on, { ...s, time, served: null });
   assert.equal(p.run('kanjiJourney?.unavailable ?? null'), 'build-unidentified');
-  const v = p.visit(); const id = await p.act(v); const o = await p.report(v, id);
+  const v = p.typed(); const id = await p.act(v); const o = await p.report(v, id);
   assert.deepEqual([o.write, o.reason], [false, 'not-recorded']); assert.equal(p.record().m4Journey, undefined);
 });
 test('S13', 'a full review day (96 attempts) refuses with the until-tomorrow line; it lifts at the next day', async (P) => {
@@ -315,7 +319,7 @@ test('S13', 'a full review day (96 attempts) refuses with the until-tomorrow lin
   let v = p.visit();
   for (let n = 0; n < 96; n++) { if (v.run.complete) v = p.visit(); await p.act(v, 'skip'); p.next(v); }
   assert.equal(p.record().m4Journey.daily.attempts.length, 96);
-  if (v.run.complete) v = p.visit();
+  assert.ok(v.run.complete); v = p.typed();
   const id = await p.act(v); const o = await p.report(v, id);
   assert.deepEqual([o.write, o.reason], [false, 'journey-day-full']);
   assert.match(p.line(o), /tomorrow/);
@@ -338,13 +342,13 @@ test('S14', 'help not acknowledged within 300 ms shows once, holds the day with 
   s.controller.state.delay = 0;
   await new Promise((r) => setTimeout(r, 500));
   assert.equal(v.referenceHelp.length, 1, 'the late commit projected its rows');
-  const w = p.visit(); const id = await p.act(w); const o = await p.report(w, id);
+  const w = p.typed(); const id = await p.act(w); const o = await p.report(w, id);
   assert.deepEqual([o.write, o.reason], [false, 'not-recorded']); assert.equal(p.calls(), 0);
 });
 test('S15', 'custody with the journey on: a candidate stripped of its labels (past the rule\'s re-derivation) is refused before the hook', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
-  const v = p.visit();
+  const v = p.typed();
   await p.capture(v, [row('dictionary-entry', kanji('職'), ['meaning', 'form'], 60)]);
   const id = await p.act(v), prepared = await p.prepare(v, id);
   const forged = copy(prepared.details);
@@ -392,7 +396,7 @@ test('S17', 'W5 1504: the record store fails, a capture rejects before it has a 
 test('S18', 'W2 1524: with the snapshot write stalled, the act still completes on time and practice continues; the attempt is unrecordable, and a late snapshot never revives it', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
-  const v = p.visit();
+  const v = p.typed();
   let release; s.controller.state.gate = new Promise((resolve) => { release = () => { s.controller.state.gate = null; resolve(); }; });
   let id;
   try {
@@ -411,7 +415,7 @@ test('S18', 'W2 1524: with the snapshot write stalled, the act still completes o
 test('S18b', 'storage recovering after the snapshot bound: the late snapshot commits, yet the attempt stays unrecordable (no token) and the day is not held', async (P) => {
   const s = store(), { time } = await journeyOnNextDay(P, s);
   const p = await page(P.on, { ...s, time });
-  const v = p.visit();
+  const v = p.typed();
   let release; s.controller.state.gate = new Promise((resolve) => { release = () => { s.controller.state.gate = null; resolve(); }; });
   setTimeout(release, 400);
   const id = await p.act(v);
