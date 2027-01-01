@@ -140,11 +140,12 @@ export function confirmAssessmentProof({ binding, snapshot, meta, input, row }) 
 
 export function parseAssessmentSuppressionInput(raw) {
   const input = copy(raw);
-  fields(input, ['expectedRevision', 'scope', 'kind'], input.kind === 'remove' ? ['key'] : ['followupId']);
+  fields(input, ['expectedRevision', 'scope', 'kind'], input.kind === 'remove' ? ['key', 'removeFromLists'] : ['followupId']);
   fields(input.scope, ['accountId', 'learnerId']);
   insist(Number.isSafeInteger(input.expectedRevision) && input.expectedRevision >= 0 &&
     [input.scope.accountId, input.scope.learnerId].every(id) && ['remove', 'undo'].includes(input.kind), 'invalid-assessment-command');
   if (input.kind === 'remove') {
+    insist(input.removeFromLists === undefined || input.removeFromLists === true, 'invalid-assessment-command');
     insist(typeof input.key === 'string' && /^(word|kanji|grammar|particle|sentence|question):\S+$/u.test(input.key) &&
       input.key.length <= 210, 'invalid-assessment-command');
   } else insist(id(input.followupId), 'invalid-assessment-command');
@@ -163,8 +164,14 @@ export function prepareAssessmentSuppression({ binding, snapshot, meta, input: r
   if (input.kind === 'remove') {
     requestedKeys = [input.key];
     const suppressionId = `assessment-suppression:${digest([scope, meta.changeId, input.key])}`;
+    const keep = (entry) => targetKey(entry) !== input.key;
     patch = { ...suppressAssessmentLearning(record, input.key, at, 'removed', suppressionId),
-      taken: record.taken.filter((entry) => targetKey(entry) !== input.key) };
+      taken: record.taken.filter(keep) };
+    // Only an explicit Remove everywhere includes lists in this same record and receipt.
+    if (input.removeFromLists && record.lists) {
+      patch.lists = Object.fromEntries(Object.entries(record.lists).map(([name, rows]) =>
+        [name, Array.isArray(rows) ? rows.filter(keep) : rows]));
+    }
   } else {
     const full = undoAssessmentLearning(record, input.followupId, at);
     const priorKeys = new Set(root.suppressions.map((entry) => entry.key));

@@ -3,7 +3,166 @@ import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
 import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, PARTICLES, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, savedItemNeedsStart, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryRowsReadAs, ensureDictionaryRowsForForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryFormHeadword, dictionaryRowsForForm, dictionaryRowsReadAs, ensureDictionaryRowsForForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
+let segmenter;
+function segments(text) {
+  if (!text) return [];
+  if (segmenter === undefined) {
+    try {
+      segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+    } catch { segmenter = null; }
+  }
+  return segmenter ? [...segmenter.segment(text)].map((part) => part.segment).filter(Boolean) : [text];
+}
+
+/** The sentence's words with the touched occurrence carrying the entry's base form and reading (reviewTokenMatcher's
+ * shape, checked against the target's own lemma reading and pos). Null when the sentence does not hold that form. */
+export function roomContextTokens(sentence, { term = '', surface = '', reading = '', pos = '', offset } = {}) {
+  const text = String(sentence || ''), lemma = String(term || ''), word = String(surface || '') || lemma;
+  if (!text || !lemma) return null;
+  let at = -1, needle = word;
+  if (Number.isInteger(offset) && offset >= 0) {
+    if (word && text.slice(offset, offset + word.length) === word) { at = offset; needle = word; }
+    else if (lemma !== word && text.slice(offset, offset + lemma.length) === lemma) { at = offset; needle = lemma; }
+  }
+  if (at < 0) {
+    const bounds = new Set([0]);
+    let cursor = 0;
+    for (const s of segments(text)) { cursor += s.length; bounds.add(cursor); }
+    let bestScore = -1;
+    for (const cand of word && lemma !== word ? [word, lemma] : [word || lemma]) {
+      if (!cand) continue;
+      for (let found = text.indexOf(cand); found >= 0; found = text.indexOf(cand, found + 1)) {
+        const score = bounds.has(found) ? (bounds.has(found + cand.length) ? 3 : 2) : 0;
+        if (score > bestScore) { bestScore = score; at = found; needle = cand; }
+      }
+      if (bestScore === 3) break;
+    }
+  }
+  if (at < 0) return null;
+  const lead = segments(text.slice(0, at)).map((s) => ({ s, b: s }));
+  const rest = segments(text.slice(at + needle.length)).map((s) => ({ s, b: s }));
+  const target = reading ? { s: needle, b: lemma, r: reading, c: reading, ...(pos ? { p: pos } : {}) } : { s: needle, b: lemma };
+  return { tokens: [...lead, target, ...rest], targetOffset: lead.length };
+}
+
+/** The fields that carry a met sentence onto a saved row (captureStorePatch) or back onto its node (learningItemNode). */
+export function roomContextSpread(record) {
+  const contextSentence = typeof record?.contextSentence === 'string' ? record.contextSentence.trim() : '';
+  if (!contextSentence) return {};
+  const contextSurface = typeof record?.contextSurface === 'string' ? record.contextSurface.trim() : '';
+  return { contextSentence, ...(contextSurface ? { contextSurface } : {}), ...(Number.isInteger(record?.contextOffset) && record.contextOffset >= 0 ? { contextOffset: record.contextOffset } : {}) };
+}
+
+/** The opener's rule: exact term in reading said at once, else the dictionary's own headword answer
+ * (dictionaryFormHeadword) once its rows are asked for — never a reading that only looks alike. Only while the room is
+ * still on show, no page stands yet, the box still stands and the dictionary answered in time. */
+export function createRoomWordOpener({ D, S, kataToHira, ensureRows, rowsForForm, rowsReadAs, go, formHeadword, isViewOpen, now = () => Date.now(), maxWait = 6000 }) {
+  const viewOpen = isViewOpen || ((view) => view === 'study-room' || view === 'deckplay');
+  const hira = (s) => kataToHira(String(s || ''));
+  // when no headword answer came (a lemma outside the core dictionary, or no helper passed): one conjugation match over
+  // the entry's own listed readings for this spelling, never a prefix score.
+  const fromRows = (term, said) => {
+    const ROW = { う: 'わいえお', く: 'かきけこ', ぐ: 'がぎげご', す: 'さしせそ', つ: 'たちてと', ぬ: 'なにねの', ぶ: 'ばびべぼ', む: 'まみめも', る: 'らりれろ' };
+    const ON = { う: 'っう', つ: 'っ', る: 'っ', ぬ: 'ん', ぶ: 'ん', む: 'ん', く: 'い', ぐ: 'い', す: 'し' };
+    const fits = (kana, f) => {
+      const L = hira(kana), stem = L.slice(0, -1), last = L.slice(-1), out = [];
+      if (L === f) return true;
+      if (last === 'い') out.push(...['', 'く', 'かっ', 'けれ', 'かろ', 'き', 'し', 'から', 'う'].map((e) => stem + e));
+      if (/[すず]る$/.test(L)) { const root = L.slice(0, -2); out.push(...['じ', 'ざ', 'せ', 'し', 'さ', 'す', 'する', 'じよう', 'すれ', 'しろ', 'せよ', 'しよう'].map((e) => root + e)); }
+      if (L === 'くる' || (L.endsWith('くる') && /来る$/.test(term))) out.push(...['こ', 'き', 'く', 'くる', 'くれ', 'こい', 'こよ', 'こよう', 'きた', 'きて'].map((e) => L.slice(0, -2) + e));
+      if (ROW[last]) out.push(...[...ROW[last], last, ...(ON[last] || '')].map((k) => stem + k), `${stem}${ROW[last][3]}う`);
+      if (/[いゆ]く$/.test(L)) out.push(`${stem}っ`);
+      if (last === 'る') out.push(...['', 'れ', 'ろ', 'よ', 'よう', 'ん'].map((e) => stem + e));
+      return out.includes(f);
+    };
+    const takes = (kana) => hira(kana) === said || [...said].some((_, n, all) => fits(kana, all.slice(0, n + 1).join('')));
+    const matches = [];
+    for (const row of rowsForForm(term)) for (const kana of row[5] || []) {
+      if ((row[1] === term || row[4]?.includes?.(term) || hira(kana) === hira(term)) && takes(kana)) matches.push({ row, k: hira(kana) });
+    }
+    matches.sort((a, b) => Number(b.k === said) - Number(a.k === said));
+    const r = matches[0]?.k;
+    return r ? { t: 'word', id: term, reading: r, seq: String(matches[0].row[0]) } : null;
+  };
+  return async function openRoomWord(word, stands, closeBox) {
+    const term = String(word?.term || '').trim(), said = hira(String(word?.reading || '')).replace(/^～/u, '');
+    const asked = now();
+    const stillOpen = () => typeof stands === 'function' && stands() && viewOpen(S.view) && !S.stack.length;
+    const onTime = () => now() - asked <= maxWait;
+    if (!term || !stillOpen() || !onTime()) return false;
+    const exactNode = () => {
+      const core = D.dict?.[term];
+      if (!said) return core || rowsForForm(term).length ? { t: 'word', id: term } : null;
+      if (core && hira(core.r) === said) return { t: 'word', id: term, reading: said };
+      const row = rowsReadAs(term, said).find((r) => r[1] === term || r[4]?.includes?.(term));
+      return row ? { t: 'word', id: term, reading: said, seq: String(row[0]) } : null;
+    };
+    let node = exactNode();
+    if (!node) {
+      try { await ensureRows(term); } catch { return false; }
+      if (!stillOpen() || !onTime()) return false;
+      node = exactNode();
+    }
+    if (!node && said) {
+      const form = formHeadword ? await formHeadword(word?.formSurface || word?.surface || term, term, said).catch(() => null) : null;
+      if (!stillOpen() || !onTime()) return false;
+      if (form?.head && form?.r) {
+        const r = hira(form.r), id = rowsReadAs(term, r).length || hira(D.dict?.[term]?.r) === r ? term : form.head;
+        const row = rowsReadAs(id, r).find((x) => x[1] === id || x[4]?.includes?.(id));
+        node = { t: 'word', id, reading: r, ...((form.seq || row) ? { seq: String(form.seq || row[0]) } : {}) };
+      } else node = fromRows(term, said);
+    }
+    if (!node || !stillOpen() || !onTime()) return false;
+    Object.assign(node, roomContextSpread({ contextSentence: word?.sentence || word?.contextSentence, contextSurface: word?.surface || word?.contextSurface, contextOffset: word?.offset ?? word?.contextOffset }), { roomWord: true });
+    closeBox?.();
+    go(node, { instant: true });
+    return true;
+  };
+}
+
+let roomWordOpener = null;
+function openStudyRoomWord(word, stands, closeBox) {
+  roomWordOpener ||= createRoomWordOpener({ D, S, kataToHira, ensureRows: ensureDictionaryRowsForForm, rowsForForm: dictionaryRowsForForm, rowsReadAs: dictionaryRowsReadAs, go, formHeadword: dictionaryFormHeadword });
+  return roomWordOpener(word, stands, closeBox);
+}
+/** M12 · corridor.js hands it to shared-mount (takeWordDoor) for the room and a shared deck's own frame: { open, ready }. */
+export const roomWordDoor = { open: openStudyRoomWord, ready: () => ensureDictionaryRowsForForm('').catch(() => {}) };
+/** A8 · a word he does not know on a card back becomes a card by itself. In the room Unknown asked for one, and Not sure
+ * did for a word no deck holds yet; the page that opens from the room asks for the same. */
+export const roomWordWantsCard = (node, tap) => node?.roomWord === true &&
+  (tap?.kind === 'unknown' || (tap?.kind === 'unsure' && !tap.targetTaskKey));
+/** The sentence the word stood in, as the page's own leading example ({ tokens, targetOffset, own, source, passage, start }). */
+export function roomWordExample(node) {
+  // A saved row can supply the sentence, but only the card opener can identify this visit.
+  if (node?.roomWord !== true || node.from?.passage) return null;
+  const nodeSeq = node?.seq || node?.entrySeq || null;
+  const saved = node?.id && typeof S !== 'undefined' ? S.taken?.find((row) => {
+    if (row?.t !== 'word' || row.id !== node.id || !row.contextSentence) return false;
+    if (row.entrySeq && nodeSeq && String(row.entrySeq) !== String(nodeSeq)) return false;
+    // one entry can hold two readings (上手 うわて, かみて), and a page opened without one has the reading lookup gives it
+    const savedReading = kanaReadingKey(row.cueReading || lookup(row.id, row.entrySeq || null)?.r);
+    const nodeReading = kanaReadingKey(node.reading || lookup(node.id, nodeSeq)?.r);
+    return !nodeReading || !savedReading || savedReading === nodeReading;
+  }) : null;
+  const own = node?.contextSentence || '', contextSentence = own || saved?.contextSentence || '';
+  if (!contextSentence) return null;
+  const contextSurface = (own ? node.contextSurface : saved?.contextSurface) || node?.contextSurface || '';
+  const contextOffset = Number.isInteger(node?.contextOffset) ? node.contextOffset : own ? undefined : saved?.contextOffset;
+  const reading = node.reading || lookup(node.id, nodeSeq)?.r || '';
+  const built = roomContextTokens(contextSentence, { term: node.id, surface: contextSurface, reading, pos: D.dict?.[node.id]?.p || '', offset: contextOffset });
+  return built ? { ...built, own: true, source: tx('SRS学習室', 'SRS Study Room'), passage: null, start: 0 } : null;
+}
+/** A saved word's own sentence as a review context (takenContext when item.ctx is absent): exact tokens with the saved
+ * reading blanked, and only when `matches` still matches one of them. */
+function roomTakenContext(item, matches) {
+  if (item?.t !== 'word' || !item.contextSentence) return null;
+  const rec = lookup(item.id, item.entrySeq || null, item.cueReading || '');
+  const reading = item.cueReading || rec?.r || D.dict?.[item.id]?.r || '';
+  const built = roomContextTokens(item.contextSentence, { term: item.id, surface: item.contextSurface || '', reading, pos: D.dict?.[item.id]?.p || '', offset: item.contextOffset });
+  if (!built || (typeof matches === 'function' && !built.tokens.some((token) => matches(token)))) return null;
+  return { ...built, source: tx('SRS学習室', 'SRS Study Room'), start: 0, own: true };
+}
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
 import { readRecordDrafts } from './learner.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
@@ -706,48 +865,37 @@ async function unsaveEverywhere(node) {
     const same = sameItem(node);
     // D23: the removal names the card this control stood for when it was painted; another entry's card is never touched
     const expected = node.t === 'word' ? wordNodeIdentity(node, S) : null;
+    const expectedRows = canonicalRecordJson(S.taken.filter(same));
     const holds = (record) => {
+      if (canonicalRecordJson(record.taken.filter(same)) !== expectedRows) {
+        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+      }
       if (expected && !sameWordIdentity(expected, wordCardIdentity(record, node.id))) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
-    const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
-    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
-      const rows = S.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
-      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
-      let removedSuppression = null;
-      if (
-        !(await suppressAssessmentCards(
-          { kind: 'remove', key },
-          expected ? holds : null,
-          (committed) => {
-            removedSuppression = committed;
-          },
-        ))
-      ) {
-        return null;
-      }
-      let memberships = [];
-      const listed = await commitStorePatch((latest) => {
-        const out = listsWithout(latest, node);
-        memberships = out.memberships;
-        return memberships.length ? { lists: out.lists } : {};
-      });
-      return listed
-        ? { assessment: true, rows, memberships, answer, removedSuppression, hadPriorSuppression }
-        : null;
-    }
+    const capture = (latest) => ({
+      rows: latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row)),
+      answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
+    });
     let took = null;
+    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
+      // Bind the inverse to the same queued snapshot the host removes from.
+      const remember = (latest) => {
+        holds(latest);
+        took = {
+          ...capture(latest), assessment: true, memberships: listsWithout(latest, node).memberships,
+          hadPriorSuppression: latest.assessmentLearning.suppressions.some((row) => row.key === key),
+        };
+      };
+      const removed = await suppressAssessmentCards({ kind: 'remove', key, removeFromLists: true },
+        remember, (entry) => { took.removedSuppression = entry; });
+      return removed ? took : null;
+    }
     const ok = await commitStorePatch((latest) => {
       holds(latest);
-      const rows = latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
       const out = listsWithout(latest, node);
-      took = {
-        assessment: false,
-        rows,
-        memberships: out.memberships,
-        answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
-      };
+      took = { ...capture(latest), assessment: false, memberships: out.memberships };
       return { taken: latest.taken.filter((row) => !same(row)), ...(out.memberships.length ? { lists: out.lists } : {}) };
     });
     return ok ? took : null;
@@ -1085,7 +1233,7 @@ function takenContext(item, matches = null, previousSentence = false, example = 
     return old?.tokens.filter(matches).length === 1 ? old : null;
   }
   const ctx = item.ctx;
-  if (!ctx) return null;
+  if (!ctx) return roomTakenContext(item, matches);
   const p = D.passages.find((x) => x.id === ctx.p);
   if (!p) {
     // an archive capture on a fresh boot: pull the stack's index in quietly
@@ -1144,6 +1292,13 @@ function takenContext(item, matches = null, previousSentence = false, example = 
   return { tokens: p.tokens.slice(start, end), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: ctx.i - start };
 }
 
+/** What two identities establish about each other, for held copy only; it never decides
+ * identity (sameWordIdentity does). `node` is the identity a door stands for
+ * (wordNodeIdentity), `card` the one the record's card claims (wordCardIdentity).
+ *   other-entry    both name entries, and the numbers differ.
+ *   other-reading  both name the same entry, with two different known readings.
+ *   unestablished  anything else: the core record beside an entry (上手 beside 上手#1353320),
+ *                  saved text, unknown, or a reading nothing records. */
 function wordIdentityRelation(node, card) {
   if (node?.kind !== 'seq' || card?.kind !== 'seq') return 'unestablished';
   if (node.seq !== card.seq) return 'other-entry';

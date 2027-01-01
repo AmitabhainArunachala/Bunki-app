@@ -302,6 +302,7 @@ describe('a word opened by its entry', () => {
     ].map((name) => corridorDeclarations('modules/library.mjs', [name], [name])),
     corridorDeclarations('modules/library.mjs', ['restoreReaderSense']),
     corridorDeclarations('modules/word-entry.mjs', [
+      'roomContextSpread',
       'wordSaveFacts',
       'wordCaptureState',
       'entryCueReading',
@@ -506,6 +507,7 @@ describe('a word opened by its entry', () => {
         }
         expect((await save).status).toBe('created');
         const card = app.S.taken[0];
+        card.contextSentence = '注意がいる。';
         expect(card.from).toMatchObject({
           passage: 'bunki-graded-n3-feel-jingu-forest',
           index: 545,
@@ -526,7 +528,11 @@ describe('a word opened by its entry', () => {
         await app.ensureSenseSidecar();
         await setImmediate();
         expect(app.savedAnswerFor(card)).toMatchObject({ seq: '1546640', status: 'available' });
-        expect(app.learningItemNode(card).seq).toBe('1546640');
+        expect(app.learningItemNode(card)).toMatchObject({
+          seq: '1546640',
+          reading: 'いる',
+          contextSentence: '注意がいる。',
+        });
         expect(app.reviewAnswerAvailable(card)).toBe(true);
         const back = app.reviewCardBack(card);
         expect(back.senses[0]).toBe('to be needed');

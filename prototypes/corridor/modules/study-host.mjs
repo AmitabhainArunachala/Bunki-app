@@ -8,7 +8,8 @@ import { shapeLabelsFor } from './shape-labels.mjs';
 import { notYetMarks, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
-import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
+import { savedCards } from './save-places.mjs';
+import { wordCaptureHeldText, wordCaptureState, wordPresentationKey, roomContextSpread } from './word-entry.mjs';
 import { lessonWord, sameSense } from './word-guide.mjs';
 import { GRAMMARS } from './worlds.mjs';
 import { lessonKanji } from '../data/share_alike/kanji-labels.mjs';
@@ -424,10 +425,10 @@ function learningItemNode(item) {
   const sourceContextRef = learningContextRef(item);
   const context = S.teacherContexts?.entries.find((entry) => entry.id === sourceContextRef);
   const resolved = saved.readerPending && !saved.entrySeq ? savedAnswerFor(saved) : null;
-  return { t: item.t, id: item.id, from: saved.from || null,
-    ...(resolved?.seq ? { seq: resolved.seq, reading: resolved.reading } : resolved ? { keptAnswer: resolved, readerPending: saved.readerPending } : {}),
+  return { t: item.t, id: item.id, from: saved.from || null, ...roomContextSpread(saved),
     ...(saved.entrySeq ? { seq: saved.entrySeq } : {}),
     ...(saved.cueReading ? { reading: saved.cueReading } : {}),
+    ...(resolved?.seq ? { seq: resolved.seq, reading: resolved.reading } : resolved ? { keptAnswer: resolved, readerPending: saved.readerPending } : {}),
     ...(context ? { sourceContext: context, sourceContextRef } : {}) };
 }
 
@@ -473,7 +474,7 @@ function srsForecast(now = new Date()) {
   const endToday = endOfStudyDay(now) + 1;
   const endTomorrow = endToday + DAY;
   const endWeek = endToday + 7 * DAY;
-  for (const item of S.taken) {
+  for (const item of savedCards(S.taken)) {
     const key = srsKey(item.t, item.id);
     if (S.suspended[key]) continue;
     const rec = S.srs[key];
@@ -712,7 +713,7 @@ function deckCounts(today) {
 
 function srsDecks() {
   const buckets = new Map();
-  for (const item of S.taken) {
+  for (const item of savedCards(S.taken)) {
     const key = monthKey(item.ts || 0);
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(item);
@@ -743,8 +744,9 @@ function renderSrsStats(main, shared = null) {
     ? tx(`今日の自己評価 ${todayN} 回 · もう一度 ${todayAgain} 回`,
       `Today · ${todayN} grade${todayN === 1 ? '' : 's'} · Again ${todayAgain}`)
     : tx('今日は保存した札の復習はまだありません。', 'No saved-card reviews today.')));
+  const cards = savedCards(S.taken);
   const counts = { new: 0, learn: 0, young: 0, mature: 0, rest: 0, unstarted: 0 };
-  for (const item of S.taken) {
+  for (const item of cards) {
     const key = srsKey(item.t, item.id);
     const rec = S.srs[key];
     if (S.suspended[key]) counts.rest += 1;
@@ -804,7 +806,7 @@ function renderSrsStats(main, shared = null) {
     const d = new Date(studyDate.getFullYear(), studyDate.getMonth(), studyDate.getDate() + i);
     aheadLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
-  for (const item of S.taken) {
+  for (const item of cards) {
     const key = srsKey(item.t, item.id);
     const rec = S.srs[key];
     if (!rec || S.suspended[key]) continue;
