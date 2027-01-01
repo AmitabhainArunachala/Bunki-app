@@ -533,6 +533,7 @@
         entry.metadataSources.meanings = { source, sourceId: sourceId ?? id };
       }
       entry.readings = unique([...entry.readings, ...strings(reading)]);
+      if (source === 'words' && reading.includes('; ')) entry.displayReadings = reading.split('; ');
       entry.aliases = unique([...entry.aliases, ...strings(row.alt)]);
       const variant = { source, reading, meanings: [...meanings] };
       if (row.jlpt != null && row.jlpt !== '') variant.level = normalizeLevel(row.jlpt, 'jlpt');

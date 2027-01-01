@@ -2677,6 +2677,8 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
     const entry = () => {
       const lead = readerTokenLead(identity);
       const door = readingToken(identity);
+      // A detached sentence has no article answer to distinguish homographs.
+      if (!p && door.unfit && !door.te && door.sense?.entries !== 1 && !door.sense?.why?.length) return null;
       if (request) {
         const verified = door.sense?.seq === '1269130' && door.sense.k === 2 && door.sense.why?.includes('phrase');
         return verified ? makeRow(requestLabel, door.b, open) : makeRow(requestLabel);

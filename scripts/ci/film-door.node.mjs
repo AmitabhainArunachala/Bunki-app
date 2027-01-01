@@ -1959,6 +1959,41 @@ test(
   },
 );
 
+test(
+  'a film word saved before the dictionary answers keeps its film, line and second',
+  { skip },
+  async () => {
+    const film = storedFilm();
+    const at = realApp({ inbox: film.inbox });
+    await at.real.filmDoor.ready();
+    at.real.openSourceReading(film.sourceId);
+    const room = await until(() => at.rooms[0]?.said('open').length && at.rooms[0], 'the room');
+    const box = at.el('p');
+    room.el.append(box);
+    room.host.words(box, room.said('open')[0][0].lines[0]);
+    // Supply the reader's pending token at the quick look. The press supplies its own source.
+    const readerPending = { s: '猫', b: '猫', r: 'ねこ' };
+    const { showMini } = at.real;
+    at.real.japaneseLookupRecord = () => null;
+    at.real.showMini = (anchor, _, open, options) =>
+      showMini(anchor, { ...readerPending, readerPending }, open, {
+        ...options,
+        from: { passage: film.captures[0], index: 0 },
+      });
+    const row = await saveWord(at, box, '猫');
+    assert.deepEqual(row.readerPending, readerPending);
+    const context = at.real.learningItemNode(row).sourceContext;
+    assert.equal(context?.sourceId, film.captures[0]);
+    assert.equal(context.quote, SAID[0]);
+    const range = sources.selectListeningTranscriptRange(
+      at.S.sourceInbox,
+      context.sourceId,
+      context,
+    );
+    assert.deepEqual([range.startMs, range.endMs], [1000, 3500]);
+  },
+);
+
 test('the long press on a word of a film keeps the same sentence', { skip }, async () => {
   const film = storedFilm();
   const at = realApp({ inbox: film.inbox });

@@ -2247,6 +2247,59 @@ const SHEETS = [
     /rel="stylesheet" href="([^"]+)"/gu,
   ),
 ].map(([, file]) => [file, readFileSync(resolve(CORRIDOR, file), 'utf8')]);
+
+it('the reading in a word’s facts has 44 pixels around its centre without taking another press', () => {
+  const rules = new Map();
+  for (const [file, css] of SHEETS) {
+    if (!['editorial.css', 'rooms/words.css'].includes(file)) continue;
+    postcss.parse(css).walkRules((rule) => {
+      const key = rule.selector.match(/\.ww-(?:marks|reading-door).*$/u)?.[0];
+      if (!key) return;
+      const style = rules.get(key) ?? {};
+      rule.walkDecls(({ prop, value }) => {
+        style[prop] = value;
+      });
+      rules.set(key, style);
+    });
+  }
+  const px = (value) => Number(value.replace(/px$/u, ''));
+  const [padTop, padSide, padBottom] = rules.get('.ww-marks > div').padding.split(' ').map(px);
+  const gap = px(rules.get('.ww-marks dd').margin.split(' ')[0]);
+  const leading = (selector) => Number(rules.get(selector).font.split('/')[1].split(' ')[0]);
+  const hit = rules.get('.ww-marks > div > dd > .ww-reading-door::before');
+  expect(rules.get('.ww-reading-door::before')).toMatchObject({
+    content: "''",
+    position: 'absolute',
+    'pointer-events': 'auto',
+  });
+  // The clipped dd is not the containing block. The cell starts with a caption.
+  expect(rules.get('.ww-marks > div:has(> dd > .ww-reading-door)').position).toBe('relative');
+  expect(rules.get('.ww-marks > div > dd > .ww-reading-door').position).toBe('static');
+  // Words uses a 12px caption and a 15px control. Also try doubled text.
+  for (const [caption, kana] of [
+    [12, 15],
+    [24, 30],
+  ]) {
+    const line = kana * leading(".ww-marks dd[lang='ja']");
+    const start = padTop + caption * leading('.ww-marks dt') + gap;
+    const centre = start + line / 2;
+    const cell = start + line + padBottom;
+    const top = hit.top ? px(hit.top) : cell - px(hit.bottom) - px(hit.height);
+    const bottom = hit.height ? top + px(hit.height) : cell - px(hit.bottom);
+    // The phone gate probes 21.5px each way, even on a 19px line like とうろく.
+    expect(bottom - centre).toBeGreaterThanOrEqual(22);
+    expect(centre - top).toBeGreaterThanOrEqual(22);
+    expect(padSide + kana / 2 - px(hit.left)).toBeGreaterThanOrEqual(22);
+    // A full column of kana may be clipped. Keep the far edge clear of the next
+    // column, and leave room before another row or the next action below the grid.
+    expect(px(hit.right)).toBeLessThanOrEqual(padSide);
+    expect(px(hit.left) + px(hit.right)).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(cell + Math.min(top, padTop));
+    // A later positioned cell otherwise intercepts the part below this row.
+    if (bottom > cell) expect(Number(hit['z-index'])).toBeGreaterThan(0);
+  }
+});
+
 /* The whole app lays sheets of its own after these. This is what they do to the same controls. */
 const WHOLE_APP = `html[data-weave~='pages'] #sheet:has(> h2.headword) {
   & .conj-form { min-width: 0; font: 600 22px/1.46 serif !important; color: navy !important; }

@@ -1,10 +1,11 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { GRAMMAR_NOTES } from './grammar-notes.mjs';
 import { articleReadChars } from './library.mjs';
 import { studyDayKey } from './study-day.mjs';
+import { savedCards } from './save-places.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
 function mergeGrammar(harvested) {
@@ -49,7 +50,7 @@ function syncTrayCount() {
   paintKeptCount();
   const tray = document.getElementById('tray');
   if (!tray) return;
-  const saved = S.taken.length;
+  const saved = savedCards(S.taken).length;
   const count = tray.querySelector('.tray-count');
   if (count) count.textContent = String(saved);
   tray.dataset.count = String(saved);
@@ -602,12 +603,13 @@ function meHorizons(decks) {
   const add = (text, held) => {
     for (const c of String(text || '')) if (owns(kk, c)) { met.add(c); if (held) heldK.add(c); }
   };
-  let saved = 0;
+  const saved = new Set();
   let savedHeld = 0;
   for (const item of S.taken || []) {
     const key = srsKey(item.t, item.id);
+    if (saved.has(key)) continue;
+    saved.add(key);
     const held = S.srs[key]?.state === 2 && !S.suspended?.[key];
-    saved += 1;
     if (held) savedHeld += 1;
     if (['word', 'kanji', 'idiom'].includes(item.t)) add(item.t === 'kanji' ? item.id : item.label || item.id, held);
   }
@@ -620,12 +622,12 @@ function meHorizons(decks) {
   }
   rows.push({ id: 'kanken', ja: '漢検の漢字', en: 'Kanken kanji', n: heldK.size, of: Object.keys(kk).length, met: met.size, begun: met.size > 0,
     measure: tx(`想起で保持 · 出会った ${meNum(met.size)} 字`, `held by recall · ${meNum(met.size)} met`) });
-  rows.push({ id: 'saved', ja: '集めた言葉', en: 'Words you saved', n: savedHeld, of: saved, begun: saved > 0,
+  rows.push({ id: 'saved', ja: '集めた言葉', en: 'Words you saved', n: savedHeld, of: saved.size, begun: saved.size > 0,
     measure: tx('想起で保持 · 自分で集めた札', 'held by recall · cards you saved yourself') });
   return rows;
 }
 
-function meCameHome(decks, examples = []) {
+function meCameHome(decks, examples = [], captionFor) {
   // Shared grades have already been checked against their current task. A deck
   // ledger alone has no undo, uncertainty, or pending-acknowledgement evidence.
   const rows = [...examples];
@@ -653,7 +655,8 @@ function meCameHome(decks, examples = []) {
     const item = byKey.get(key);
     if (!item || !['word', 'kanji', 'idiom'].includes(item.t)) continue;
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
-    rows.push({ surface: item.t === 'kanji' ? item.id : item.label || item.id, reading: answer?.status === 'available' ? answer.reading : '', ...h });
+    const reading = answer?.status === 'available' ? answer.reading : '';
+    rows.push({ surface: item.t === 'kanji' ? item.id : item.label || item.id, reading, caption: captionFor?.(item, reading), ...h });
   }
   for (const d of decks) {
     if (d.shared || !d.index || !d.ledger) continue;
@@ -779,9 +782,26 @@ function meHorizonRow(h, { quiet = false } = {}) {
   return row;
 }
 
-/** The test this learner is working toward: its level, its sitting, the days left, then that level's own deck. */
+/** A study level alone never implies a test. Only a chosen sitting gets a date and a countdown. */
 function meGoalPlate(goal, levelRow, redraw) {
   const plate = el('div', 'me-n1');
+  if (!Number.isInteger(goal.year)) {
+    const line = el('div', 'me-n1-head');
+    if (goal.level) line.append(el('span', 'me-n1-seal', goal.level), el('span', '', tx('選んだレベル', 'Chosen level')));
+    else line.append(el('span', '', tx('レベルは未設定。「試験」で選べます。', 'No level chosen yet. Choose one in Tests.')));
+    const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
+    set.type = 'button';
+    set.id = 'me-goal-change';
+    set.addEventListener('click', () => {
+      meGoalEditing = true;
+      meGoalDraft = goal.level ? { level: goal.level } : null;
+      redraw();
+    });
+    plate.append(line);
+    if (goal.none) plate.append(el('p', 'me-hz-sub is-sentence', tx('試験の予定なし', 'No test planned')));
+    plate.append(set);
+    return plate;
+  }
   plate.dataset.goal = goal.level;
   const month = tx(`${goal.year}年${goal.month + 1}月`, `${ME_MONTHS_EN[goal.month]} ${goal.year}`);
   const head = el('div', 'me-n1-head');
@@ -870,13 +890,14 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   const rows = meHorizons(decks).filter(h => !h.unread && !waiting.has(h.id) &&
     !(h.field && waiting.has('senmon')) && !(h.id === 'kanken' && waiting.size));
   const storedGoal = meGoal();
-  // M10 · no goal chosen yet: the plate shows the learner's level (the slider's), else N1
-  const goal = storedGoal || { level: learnerLevel() || 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
-  const asking = meGoalEditing;
-  // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
-  const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
-  if (asking) sec.append(meGoalAsk(storedGoal || goal, redraw));
-  else if (!goal.none) sec.append(meGoalPlate(goal, levelRow, redraw));
+  const level = learnerLevel();
+  const goal = storedGoal?.level ? storedGoal : { level, none: storedGoal?.none };
+  const levelRow = !meGoalEditing && storedGoal?.level
+    ? rows.find((h) => h.deck && h.level === storedGoal.level) : null;
+  sec.append(meGoalEditing ? meGoalAsk(goal, redraw) : meGoalPlate(goal, levelRow, redraw));
+  if (!meGoalEditing && level && storedGoal?.level && level !== storedGoal.level) {
+    sec.append(el('p', 'me-hz-sub is-sentence', tx(`学習レベルは${level}`, `Study level · ${level}`)));
+  }
   const group = (ja, en, list, { quiet = false, note = null } = {}) => {
     if (!list.length) return;
     sec.append(el('h3', 'me-hz-group', tx(ja, en)));
@@ -887,7 +908,7 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
     }
     for (const h of list) sec.append(meHorizonRow(h, { quiet }));
   };
-  group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
+  group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h.begun && h !== levelRow));
   const fields = rows.filter((h) => h.field);
   const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
   group('あなたの分野', 'Your fields', fields, {
@@ -903,20 +924,11 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
     line.append(again);
     sec.append(line);
   }
-  if (!asking && goal.none) {
-    const line = el('p', 'me-goal-foot');
-    const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
-    set.type = 'button';
-    set.id = 'me-goal-change';
-    set.addEventListener('click', () => { meGoalEditing = true; meGoalDraft = null; redraw(); });
-    line.append(set);
-    sec.append(line);
-  }
   return sec;
 }
 
 function meCameHomePart(decks, active, examples = []) {
-  const home = meCameHome(decks, examples);
+  const home = meCameHome(decks, examples, D.wordCaption);
   if (!home.length && !active) return null;
   const sec = meSection('mended', 'もう一度出会った語', 'Words you came back to');
   if (!home.length) {
@@ -929,12 +941,12 @@ function meCameHomePart(decks, active, examples = []) {
     const li = el('li', 'me-home');
     li.style.setProperty('--i', String(i));
     const word = el('span', 'me-home-w');
-    const surface = el('span', 'me-home-surface', h.surface);
+    const surface = el('span', 'me-home-surface', h.caption?.word || h.surface);
     surface.lang = 'ja';
     surface.dataset.uiContent = 'learning';
     word.append(surface);
     if (h.reading && h.reading !== h.surface) {
-      const reading = el('span', 'me-home-r', h.reading);
+      const reading = el('span', 'me-home-r', h.caption?.reading || h.reading);
       reading.lang = 'ja';
       reading.dataset.uiContent = 'learning';
       word.append(reading);
