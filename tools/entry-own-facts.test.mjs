@@ -5,6 +5,7 @@
 // level from the short list's row of the same spelling, and the short list's いる is 要る, "to be needed".
 // The real dictionary files are read here, and the app's own functions run on them.
 import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fakeDocument } from './support/fake-dom.mjs';
@@ -160,6 +161,255 @@ describe('a word opened by its entry', () => {
     'いらせる',
     'いれ',
   ];
+
+  const resolution = [
+    corridorDeclarations('corridor.js', ['resolveReaderChoice']),
+    corridorDeclarations('modules/library.mjs', [
+      'readerChoicePassage',
+      'readerChoiceToken',
+      'readerChoiceRows',
+      'readerChoiceNamed',
+      'readerChoiceTokenHolds',
+    ]),
+    'resolveReaderChoice',
+  ].join('\n');
+  // The index can name 居る before the sentence has had its say. Open the very same page
+  // while one answer is missing, then let the card and page share the answer.
+  it.each(['index', 'senses', '09', '08', '0c', '06', '00', '07'])(
+    'keeps the meaning of 注意がいる when %s arrives last',
+    async (last) => {
+      const id = 'bunki-graded-n3-feel-jingu-forest';
+      const at = 545;
+      const { D, reader, net } = places;
+      const { token } = places.rowAt(id, at);
+      const { dictionaryIndex, senseSidecar, dictionaryDetails } = D;
+      const before = { ...net };
+      const S = { view: 'reader', passageId: id, stack: [] };
+      const paints = [];
+      const resolve = runInNewContext(resolution, {
+        ...reader,
+        D,
+        S,
+        refreshWordSheet: (node) => paints.push(node.seq),
+      });
+      const { promise, resolve: release } = Promise.withResolvers();
+      const rows = D.dictionaryByForm.get('いる');
+      try {
+        if (last === 'index') D.dictionaryIndex = null;
+        else if (last === 'senses') D.senseSidecar = undefined;
+        else {
+          D.dictionaryDetails = new Map(
+            rows
+              .filter((row) => reader.dictionaryShardId(row[0]) !== last)
+              .map(([seq]) => [String(seq), dictionaryDetails.get(String(seq))]),
+          );
+          expect(D.dictionaryDetails.size).toBe(rows.length - 1);
+        }
+        net.index = async () => {
+          if (last === 'index') await promise;
+          D.dictionaryIndex = dictionaryIndex;
+        };
+        net.senses = async () => {
+          if (last === 'senses') await promise;
+          D.senseSidecar = senseSidecar;
+        };
+        net.shard = async (shard) => {
+          expect(shard).toBe(last);
+          await promise;
+          D.dictionaryDetails = dictionaryDetails;
+        };
+        const ahead = async () => {
+          await reader.readyTokenReading(token);
+          await reader.ensureSense(token, reader.readingTokenEntry(token));
+        };
+        const card = ahead();
+        await setImmediate();
+        const node = places.opens(id, at);
+        S.stack.push(node);
+        resolve(node);
+        resolve(node);
+        await setImmediate();
+        const early = node.seq;
+        release();
+        await card;
+        await setImmediate();
+        expect(page(node.id, node.seq)).toEqual({
+          mean: 'to be needed',
+          class: 'Godan verb',
+          level: 'N5',
+          forms: NEED,
+        });
+        expect(early).toBeUndefined();
+        expect(node.seq).toBe('1546640');
+        expect(node.readerChoice).toBeUndefined();
+        expect(paints).toEqual(['1546640']);
+      } finally {
+        release();
+        Object.assign(D, { dictionaryIndex, senseSidecar, dictionaryDetails });
+        for (const key of ['index', 'shard', 'senses']) delete net[key];
+        Object.assign(net, before);
+      }
+    },
+  );
+
+  // Real article and reader code. Leave the response outstanding until after the page
+  // has opened, as on a connection that comes back while the learner is reading.
+  const retrySource = [
+    corridorDeclarations('corridor.js', [
+      'senseSidecarPromise',
+      'ensureSenseSidecar',
+      'SENSE_GAVE_UP',
+      'wireTokenGestures',
+    ]),
+    corridorDeclarations('modules/library.mjs', ['restoreReaderSense'], ['restoreReaderSense']),
+    corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense']),
+    '({ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
+  ].join('\n');
+  const retryReader = (fetchData, extra = {}) => {
+    const id = 'bunki-graded-n3-feel-jingu-forest';
+    const at = 545;
+    const { D, reader } = places;
+    const passage = places.article(id).passage;
+    const { token } = places.rowAt(id, at);
+    const S = { view: 'reader', passageId: id, stack: [] };
+    const paints = [];
+    const none = () => {};
+    const events = { addEventListener: none, removeEventListener: none };
+    const api = runInNewContext(retrySource, {
+      ...reader,
+      D,
+      S,
+      window: events,
+      fetchData,
+      refreshWordSheet: (node) => paints.push(node.seq),
+      srsKey: none,
+      wireReaderWordMenu: none,
+      setReaderTake: none,
+      glossReaderToken: none,
+      readerTokenPainters: new Map(),
+      readerTokenDoors: new WeakMap(),
+      displayPairs: (t) => [{ t: t.s }],
+      activateWordLadder: (_, options) => options.gloss(),
+      senseChoice: () => null,
+      ...extra,
+    });
+    const touch = api.wireTokenGestures(events, token, at, passage).quickLook;
+    const open = () => {
+      const node = places.opens(id, at);
+      S.stack.push(node);
+      return node;
+    };
+    return { ...api, S, token, touch, open, paints, events };
+  };
+
+  it.each(['503', 'rejection', 'invalid'])(
+    'retries a missed article sense on touch after %s and corrects the open page in place',
+    async (failure) => {
+      const { D } = places;
+      const articles = D.senseSidecar;
+      const { promise, resolve: release } = Promise.withResolvers();
+      let calls = 0;
+      const app = retryReader(async (path) => {
+        expect(path).toBe('data/articles/senses.json');
+        if (++calls === 1) {
+          if (failure === 'rejection') throw new Error('offline');
+          if (failure === 'invalid') return { ok: true, json: async () => ({ schemaVersion: 1 }) };
+          return { ok: false, status: 503 };
+        }
+        await promise;
+        return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+      });
+      try {
+        D.senseSidecar = undefined;
+        await app.ensureSenseSidecar();
+        await setImmediate();
+        expect(calls).toBe(1);
+        app.touch();
+        await setImmediate();
+        const node = app.open();
+        node.sheetScroll = 88;
+        expect(node.seq).toBe('1577980');
+        release();
+        await setImmediate();
+        expect(page(node.id, node.seq)).toMatchObject({
+          mean: 'to be needed',
+          class: 'Godan verb',
+          forms: NEED,
+        });
+        expect(app.S.stack.at(-1)).toBe(node);
+        expect(node.sheetScroll).toBe(88);
+        expect(app.paints).toEqual(['1546640']);
+        await app.ensureSenseSidecar();
+        expect(calls).toBe(2);
+      } finally {
+        release();
+        D.senseSidecar = articles;
+      }
+    },
+  );
+
+  it('stays quiet offline and never replaces a page opened since the retry', async () => {
+    const { D } = places;
+    const articles = D.senseSidecar;
+    let calls = 0;
+    const app = retryReader(async () => {
+      if (++calls < 3) throw new Error('offline');
+      return { ok: true, json: async () => ({ schemaVersion: 1, articles }) };
+    });
+    try {
+      D.senseSidecar = undefined;
+      await app.ensureSenseSidecar();
+      app.touch();
+      await setImmediate();
+      const node = app.open();
+      // A repaint and the same page built ahead both ask for the sense again.
+      const door = places.reader.readingTokenEntry(app.token);
+      await Promise.all([app.ensureSense(app.token, door), app.ensureSense(app.token, door)]);
+      await setImmediate();
+      expect(calls).toBe(2);
+      expect(D.senseSidecar).toBeFalsy();
+      expect(node.seq).toBe('1577980');
+      // An explicit homograph choice inherits the very same sentence address.
+      const next = { t: 'word', id: 'いる', seq: '1577980', from: node.from };
+      app.S.stack.push(next);
+      await Promise.all([app.ensureSenseSidecar(), app.ensureSenseSidecar()]);
+      await setImmediate();
+      expect(calls).toBe(3);
+      expect(app.paints).toEqual([]);
+      expect(next.seq).toBe('1577980');
+      expect(node.seq).toBe('1577980');
+    } finally {
+      D.senseSidecar = articles;
+    }
+  });
+
+  it('tries the missing shard on a new touch after four unanswered rounds', async () => {
+    const { D } = places;
+    const all = D.dictionaryDetails;
+    let requests = 0;
+    const app = retryReader(undefined, {
+      senseChoice: () =>
+        D.dictionaryDetails.has('1546640') ? null : { need: { forms: [], shards: ['09'] } },
+      ensureDictionaryShard: async () => {
+        if (++requests === 5) D.dictionaryDetails = all;
+      },
+    });
+    try {
+      D.dictionaryDetails = new Map(all);
+      D.dictionaryDetails.delete('1546640');
+      const slip = { ...app.events, dataset: {}, isConnected: false };
+      app.senseRefine(app.token, places.reader.readingTokenEntry(app.token), slip, () => {});
+      await setImmediate();
+      expect(requests).toBe(4);
+      app.touch();
+      await setImmediate();
+      expect(requests).toBe(5);
+      expect(app.SENSE_GAVE_UP.has(app.token)).toBe(false);
+      expect(app.open().seq).toBe('1546640');
+    } finally {
+      D.dictionaryDetails = all;
+    }
+  });
 
   it('いる in 済んでいます is "to be": an ichidan verb, います and いない', () => {
     expect(tapped('bunki-read-n2-forgetting-curve', '済んでいます', 3)).toMatchObject({

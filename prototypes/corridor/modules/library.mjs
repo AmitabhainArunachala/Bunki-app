@@ -2,7 +2,7 @@
 import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
@@ -885,15 +885,41 @@ function readerEntryNode(token, index, p) {
   // R3 · the page marks the sense its text uses (senseDoor)
   const node = { t: 'word', id: door.b, from: { passage: p.id, index }, ctxScope: 'sent',
     ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) };
+  // Track the page itself. A later explicit choice can share its sentence address.
+  if (p.tokens?.[index] === token && !D.senseSidecar)
+    (D.waitingReaderSenses ||= new WeakMap()).set(node, token);
   const own = tokenReading(door);
-  if (door.seq) return { ...node, seq: door.seq, reading: door.r || own };
+  // A verb narrowed by its spelling alone can still change entries (注意がいる: 居る → 要る).
+  // Until its sentence answers, keep the same pending choice as before the index arrived.
+  const pending = door.seq && door.unfit && !door.sense && senseChoice(token, door)?.need;
+  if (door.seq && !pending) return Object.assign(node, { seq: door.seq, reading: door.r || own });
   // R2 · an unfit door (a verb read like the quick dictionary's noun) never opens that noun's page: it is matched like a
   // word the quick dictionary lacks (D11), by its reading
-  if (D.dict[door.b] && readingAsksIndex(door.b, own) && !door.unfit) return { ...node, reading: own };
+  if (D.dict[door.b] && readingAsksIndex(door.b, own) && !door.unfit) return Object.assign(node, { reading: own });
   if (D.dict[door.b] && !door.unfit) return node;
   node.readerChoice = { passage: p.id, index, s: token.s, b: token.b, r: token.r || '', state: 'pending',
     ...(token.readerSourceEnd === undefined ? {} : { end: token.readerSourceEnd }), ...(door !== token ? { form: door.b, reading: own } : {}) };
   return node;
+}
+
+/** A late article answer can correct a general reading without opening a second page. */
+async function restoreReaderSense(node, refresh) {
+  const token = D.waitingReaderSenses.get(node);
+  if (!token || node.readerChoice || node.t !== 'word') return;
+  const { passage, index } = node.from;
+  const p = D.passages.find((item) => item.id === passage);
+  const current = () => S.stack.at(-1) === node && S.view === 'reader' && S.passageId === passage && p?.tokens?.[index] === token;
+  const row = D.senseSidecar[passage]?.[index];
+  if (!current() || !Array.isArray(row)) return;
+  try { await ensureSense(token, readingTokenEntry(token)); } catch { return; }
+  if (!current()) return;
+  const named = readerEntryNode(token, index, p);
+  if (named.readerChoice || named.sense?.seq !== String(row[0]) || named.sense.k !== Number(row[1])) return;
+  delete node.seq;
+  delete node.reading;
+  delete node.dictionaryResolvedSeq;
+  Object.assign(node, named);
+  refresh(node);
 }
 
 const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
@@ -1148,4 +1174,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };

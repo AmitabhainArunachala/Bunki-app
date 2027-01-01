@@ -43,7 +43,7 @@ import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStruct
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -4180,7 +4180,6 @@ function dictionaryRowBySeq(seq) {
   return null;
 }
 
-
 function ensureDictionaryIndex() {
   if (D.dictionaryIndex) return Promise.resolve(D.dictionaryIndex);
   if (dictionaryIndexPromise) return dictionaryIndexPromise;
@@ -4216,13 +4215,6 @@ function ensureDictionaryIndex() {
   });
   return dictionaryIndexPromise;
 }
-
-
-
-
-
-
-
 
 function ensureDictionaryShard(id) {
   if (D.dictionaryShards?.has(id)) return Promise.resolve(D.dictionaryShards.get(id));
@@ -5048,7 +5040,7 @@ async function ensureArticle(p) {
       // N2 · the text's te-form auxiliaries are marked as it arrives (markTeFormAuxiliaries); R3 · and every word's place
       markTeFormAuxiliaries(p.tokens);
       markSenseContext(p.tokens, p.id);
-      void ensureSenseSidecar();
+      if (D.senseSidecar === undefined) void ensureSenseSidecar(); // background prefetch never retries a miss
       return p;
     })
     .catch((err) => {
@@ -6902,6 +6894,7 @@ function openPassage(id, anchor = null) {
   window.scrollTo(0, S.readerScroll);
   if (sourceAnchor) requestAnimationFrame(pendingReaderTarget = restoreAnchor);
   const p = passage();
+  if (p && D.senseSidecar === null) void ensureSenseSidecar();
   if (p && !p.tokens) {
     ensureArticle(p)
       .then(() => {
@@ -14824,16 +14817,24 @@ function markSenseContext(tokens, passage = null) {
   });
 }
 
-/** The shelf's sense sidecar (data/articles/senses.json, R3 part 2), asked for once. The single file carries it with
- * the articles (articles/senses), as it carries their bodies; it has no sibling file to fetch. */
+/** Share one request. A miss allows the general reading until the next touch or article open. */
 let senseSidecarPromise = null;
-function ensureSenseSidecar() {
+function ensureSenseSidecar(retry = true) {
   if (D.senseSidecar || senseSidecarPromise) return senseSidecarPromise || Promise.resolve(D.senseSidecar);
+  if (!retry && D.senseSidecar === null) return Promise.resolve(null);
   const bundled = window.__CORRIDOR_BUNDLE__?.['articles/senses'];
   senseSidecarPromise = (bundled ? Promise.resolve(bundled)
     : fetchData('data/articles/senses.json').then((res) => (res.ok ? res.json() : null)))
-    .then((data) => { D.senseSidecar = data?.schemaVersion === 1 && data.articles ? data.articles : {}; return D.senseSidecar; },
-      () => { D.senseSidecar = {}; return D.senseSidecar; });
+    .catch(() => null).then((data) => {
+      const rows = data?.schemaVersion === 1 && data.articles;
+      if (!rows || typeof rows !== 'object' || Array.isArray(rows)) {
+        senseSidecarPromise = D.senseSidecar = null;
+        return null;
+      }
+      D.senseSidecar = rows;
+      if (D.waitingReaderSenses) void restoreReaderSense(S.stack.at(-1), refreshWordSheet);
+      return rows;
+    });
   return senseSidecarPromise;
 }
 
@@ -14969,8 +14970,7 @@ const SENSE_BY_ANCHOR = new WeakMap();
  * with the sense once it is, unless a press or a key touched it first; the slip and the sense may come in either order.
  * A sense that cannot be had leaves the slip as it is. */
 const SENSE_LATER = new WeakMap();
-/** The words whose sense could not be had (the dictionary did not answer): their slips show their own meaning, never a
- * placeholder again. */
+/** A miss suppresses the placeholder for this look. A new touch can ask again. */
 const SENSE_GAVE_UP = new WeakSet();
 function senseLater(token, doorOf, anchor, redraw) {
   const entry = { ready: false, redraw, token, doorOf };
@@ -15208,6 +15208,7 @@ function wireTokenGestures(span, token, index, p) {
     // only the slip's own door (tap 2, the band) carries a summoned reading into the entry; the keyboard's
     // Ctrl+Enter and the word menu open the entry from the plain word, as they always did
     readerSlipDive = fromSlip;
+    if (D.senseSidecar === null) void ensureSenseSidecar();
     noteTap(3);
     interaction({ kind: 'entry.open', target }, modality, 'reader-token');
     // a core hit opens exactly as before; a spelling the core lacks is
@@ -15216,13 +15217,10 @@ function wireTokenGestures(span, token, index, p) {
     go(readerEntryNode(token, index, p), { invoker: span, from: (fromSlip && slipHeadword()) || span, instant: modality === 'keyboard' });
   };
   const sentence = () => readerTakeNode({ id: token.b, index, p: p.id });
-  // Ladder · Hfix-1A's item 18 on the ladder: the sense the box will show is asked for at the word's first rung (its
-  // reading, or its English where the reading is up), the way the box asks for it once it stands (its reading answered,
-  // then ensureSense). The box comes two taps on and finds it at hand. It had been asked for only after the box stood
-  // with its "…": the dictionary's shard went out about 160 ms after the box on a quiet machine, later under load, so a
-  // Save aimed during that "…" raced a request not yet made (the pending-save rows: asked 0)
+  // Start the card's lookup on the first rung so Save need not race the first shard request.
   const senseAhead = () => {
-    if (SENSE_GAVE_UP.has(token)) return;
+    SENSE_GAVE_UP.delete(token);
+    if (D.senseSidecar === null) void ensureSenseSidecar();
     Promise.resolve(readyTokenReading(token)).then(() => ensureSense(token, readingTokenEntry(token))).catch(() => {});
   };
   const quickLook = (modality = 'pointer', { restore = false, demo = false } = {}) => activateWordLadder(span, {
@@ -15237,9 +15235,9 @@ function wireTokenGestures(span, token, index, p) {
     onGloss: () => noteTap(2),
     openStage: ({ restore, demo, meaningShown }) => {
     if (!demo) {
-    setReaderTake(token.b, index, p.id);
-    // the meaning is shown: the observation log's depth 2, as the mini always wrote it (unless its English rung did)
-    if (!restore && !meaningShown) noteTap(2);
+      if (!restore && D.senseSidecar === null) void ensureSenseSidecar();
+      setReaderTake(token.b, index, p.id);
+      if (!restore && !meaningShown) noteTap(2);
     }
     // R · the slip stands for the entry the token's own reading names (readingToken). A word the core lacks whose
     // reading names the full dictionary's one entry is that entry's own door (D23 answers it), not D11's held look
@@ -15330,6 +15328,8 @@ function wireLookupToken(span, token, index, p, lookupContext, named) {
       prepare().catch(() => {});
       return rung;
     }
+    if (!restore) SENSE_GAVE_UP.delete(token);
+    if (!restore && D.senseSidecar === null) void ensureSenseSidecar();
     await prepare();
     setReaderTake(token.b || text, index, p.id);
     return openJapaneseLookup(span, text, { ...lookupContext, ...answer, from, restore, surface: printed, surfaceReading: token.r,
