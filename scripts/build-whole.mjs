@@ -42,6 +42,7 @@ import {
 import { copyFile, link as linkFile, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
+import { entryDisagrees } from './word-entries-agree.mjs';
 
 export const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -260,14 +261,21 @@ function entryWords(folder, need) {
     refuse('the word entries’ list names no word');
   for (const name of ['mount.mjs', 'entry.css', 'fonts.css'])
     need(join(folder, 'shared', name), `the word entries’ shared/${name}`);
-  return list.entries.map(({ word, reading, seq, slug }) => {
+  const disagree = [];
+  const words = list.entries.map(({ word, reading, seq, slug }) => {
     if (!word || !reading || !seq || !/^[a-z0-9-]+$/u.test(slug ?? ''))
       refuse(`the word entries’ list has a row without its word, reading, number or folder`);
-    const { voice = {} } = read(`${slug}/entry.json`, `the entry of ${word}`);
+    const { voice = {}, html = '' } = read(`${slug}/entry.json`, `the entry of ${word}`);
+    disagree.push(...entryDisagrees({ word, reading, html }));
     for (const clip of new Set(Object.values(voice)))
       need(join(folder, slug, 'voice', `${clip}.mp3`), `a recording of ${word}`);
     return word;
   });
+  if (disagree.length)
+    refuse(
+      `word pages and the app disagree, ${disagree.length} times: ${disagree.slice(0, 12).join('; ')}`,
+    );
+  return words;
 }
 
 /** The files of the journal's page. Anything beside them stops the build: the folder may be the wrong one. */

@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { readerPlaces } from './reader-places.mjs';
+import { tableOf } from '../scripts/word-entries-agree.mjs';
 
 const read = (path) =>
   JSON.parse(readFileSync(new URL(`data/share_alike/${path}`, CORRIDOR), 'utf8'));
@@ -60,7 +61,7 @@ const code = [
 ].join('\n');
 
 /** The app with its dictionary open. `complete`: the full dictionary has answered for these spellings. */
-function app({ complete = [], loaded = true, ...lists } = {}) {
+function app({ complete = [], loaded = true, saidForms = guide.saidForms, ...lists } = {}) {
   const D = {
     dict,
     words,
@@ -91,6 +92,7 @@ function app({ complete = [], loaded = true, ...lists } = {}) {
     withEn: (node) => node,
     entryFacts: guide.entryFacts,
     rowMeansEntry: guide.rowMeansEntry,
+    saidForms,
     document: { createTextNode: (text) => ({ text, kids: [] }) },
   });
 }
@@ -583,6 +585,55 @@ describe('the table of forms', () => {
     expect(plain('行く')).toEqual(expect.arrayContaining(['行って', '行った']));
     expect(plain('問う')).toEqual(expect.arrayContaining(['問うて', '問うた', '問わない']));
     expect(plain('歩く')).toEqual(expect.arrayContaining(['歩いて', '歩いた']));
+  });
+
+  it('leaves out the forms nobody says, and a text is still read with all of them', () => {
+    const SAID = {
+      届く: ['届きます', '届いて', '届いた', '届かない', '届けば', '届こう', '届かせる', '届け'],
+      混乱: ['混乱します', '混乱して', '混乱した', '混乱しない', '混乱すれば'],
+      降る: [
+        '降ります',
+        '降って',
+        '降った',
+        '降らない',
+        '降れば',
+        '降ろう',
+        '降られる',
+        '降らせる',
+        '降れ',
+      ],
+      教訓: [],
+    };
+    for (const [word, forms] of Object.entries(SAID))
+      expect([word, plain(word)]).toEqual([word, forms]);
+    const read = (word) => host.conjugations(word, dict[word].p).map((row) => row[2]);
+    expect(read('混乱')).toContain('混乱される');
+    expect(read('届く')).toContain('届かれる');
+    // the fault as it was: the rule's whole table
+    const old = app({ complete: ['届く'], saidForms: (word, rows) => rows });
+    expect(table('届く', old.lookup('届く'), old)).toContain('届かれる');
+  });
+
+  it('every line of that list takes something out of a table the page would print', () => {
+    expect(guide.UNSAID_FORMS.size).toBeGreaterThan(200);
+    const idle = [...guide.UNSAID_FORMS].filter(([word, unsaid]) => {
+      const rows = dict[word]?.p && host.conjugations(word, dict[word].p);
+      if (!rows) return false;
+      return unsaid[0] === '*'
+        ? rows.length !== 8
+        : guide.saidForms(word, rows).length !== rows.length - unsaid.length;
+    });
+    expect(idle).toEqual([]);
+  });
+
+  it('the check of the finished pages knows the very tables the dictionary prints', () => {
+    const other = Object.entries(dict).filter(([word, { p }]) => {
+      const printed = p ? table(word, { p }) : [];
+      const rows = (p && host.conjugations(word, p)) || [];
+      const labels = rows.filter((row) => printed.includes(row[2])).map((row) => row[0]);
+      return (tableOf(word, p) ?? '') !== labels.join(' ');
+    });
+    expect(other.map(([word]) => word)).toEqual([]);
   });
 
   it('comes to a listed word without a class once its entry is open: 超える', () => {

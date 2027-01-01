@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { buildWhole, dress } from '../build-whole.mjs';
+import { entryDisagrees } from '../word-entries-agree.mjs';
 
 const door = readFileSync(
   new URL('../../prototypes/corridor/sky/night-door.mjs', import.meta.url),
@@ -400,6 +401,10 @@ test('word entries that would open an empty page are refused', async () => {
     ['the entry of 試す', { 'tamesu/entry.json': null }],
     ['a recording of 試す', { 'tamesu/voice/c1.mp3': null }],
     ['shared/mount.mjs', { 'shared/mount.mjs': null }],
+    [
+      'word pages and the app disagree, 1 times: 試す is read こころみる',
+      index([{ ...row, reading: 'こころみる' }]),
+    ],
     ['older than its place', {}, (w) => rmSync(join(w.site, 'word-entries/index.json'))],
   ]) {
     const w = world();
@@ -660,4 +665,72 @@ test('the whole build lays the rooms’ design beside the sky and both pages wea
   } finally {
     rmSync(w.root, { recursive: true, force: true });
   }
+});
+
+/* scripts/word-entries-agree.mjs: a finished word page says the same forms and readings as the app's own rooms. */
+const EN = { ます形: 'polite', て形: 'te-form', 可能: 'potential' };
+const forms = (labels) =>
+  `<section class="band" id="e-forms"><div class="forms">${labels
+    .split(' ')
+    .map(
+      (label) =>
+        `<div><b lang="ja">x</b><span><em>${EN[label] ?? 'form'}</em> <span class="jp" lang="ja">${label}</span></span></div>`,
+    )
+    .join(
+      '',
+    )}</div><div id="e-pitch"><em>form</em> <span class="jp" lang="ja">受身</span></div></section>`;
+const kanji = (glyph, lines) =>
+  `<section class="band" id="e-kanji"><b lang="ja" data-c="kanji.${glyph}">${glyph}</b><p>${lines
+    .map(([what, sound]) => `<em>${what}</em> <span class="jp" lang="ja">${sound}</span><br>`)
+    .join('')}</p></section>`;
+const WHOLE = 'ます形 て形 た形 ない形 可能 ば形 意向形 受身 使役 命令形';
+const TODOKU = 'ます形 て形 た形 ない形 ば形 意向形 使役 命令形';
+const todoku = (html) => entryDisagrees({ word: '届く', reading: 'とどく', html });
+
+test('a page with the forms of the app’s own table agrees', () => {
+  assert.deepEqual(todoku(forms(TODOKU)), []);
+  assert.deepEqual(entryDisagrees({ word: '歩く', reading: 'あるく', html: forms(WHOLE) }), []);
+  // a page without a table, and a word the lists do not have, are nobody's disagreement
+  assert.deepEqual(todoku('<p>'), []);
+  assert.deepEqual(entryDisagrees({ word: '〇〇', reading: 'まるまる', html: '<p>' }), []);
+});
+
+test('a form nobody says does not come back on a page, and a form somebody says does not go', () => {
+  for (const [labels, what] of [
+    [WHOLE, '可能'],
+    [`${TODOKU} 受身`, '受身'],
+    [TODOKU.replace(' ば形', ''), '使役'],
+    // without 使役 and 命令形 it looks like the table of a noun with する
+    [TODOKU.replace(' 使役 命令形', ''), '意向形'],
+  ]) {
+    const [said, ...more] = todoku(forms(labels));
+    assert.match(said, /^届く has other forms on its page than in the dictionary/u, labels);
+    assert.ok(said.includes(what) && !more.length, labels);
+  }
+  // 交通する is no verb: any table on its page is one too many
+  assert.equal(
+    entryDisagrees({
+      word: '交通',
+      reading: 'こうつう',
+      html: forms('ます形 て形 た形 ない形 可能 ば形 意向形 受身'),
+    }).length,
+    1,
+  );
+});
+
+test('the reading of the word and of its kanji is the one the app knows', () => {
+  assert.deepEqual(entryDisagrees({ word: '届く', reading: 'とどける', html: '' }).length, 1);
+  const page = (lines) =>
+    entryDisagrees({ word: '手紙', reading: 'てがみ', html: kanji('紙', lines) });
+  assert.deepEqual(
+    page([
+      ['here', 'がみ'],
+      ['kun', 'かみ'],
+      ['on', 'シ'],
+    ]),
+    [],
+  );
+  assert.deepEqual(page([['on', 'ジ']]), [
+    '手紙: 紙 has the reading ジ on the page and not in its room',
+  ]);
 });
