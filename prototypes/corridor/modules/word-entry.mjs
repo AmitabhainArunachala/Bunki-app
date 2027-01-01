@@ -1065,7 +1065,20 @@ function openWordWebLadder(item, section, anchor, keyboard = false, redo = false
   });
 }
 
-function takenContext(item, matches = null) {
+function takenContext(item, matches = null, previousSentence = false, example = null) {
+  // A word without a captured passage can have shown an admitted article example.
+  // Use only that live row, and only if the old sentence had a single possible answer.
+  if (example) {
+    const { passage: p, start, targetOffset: k, tokens, index } = example;
+    if (!previousSentence || !matches || item.ctx != null || item.from || item.sourceContextRef || !p || example.bank ||
+        !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(k) || k < 0 || !Array.isArray(tokens) ||
+        !matches(tokens[k]) || (index != null && index !== start + k)) return null;
+    const source = { ctx: { p, i: start + k, scope: 'sent' } };
+    const now = takenContext(source, matches);
+    if (!now || now.start !== start || now.tokens.length !== tokens.length) return null;
+    const old = takenContext(source, matches, true);
+    return old?.tokens.filter(matches).length === 1 ? old : null;
+  }
   const ctx = item.ctx;
   if (!ctx) return null;
   const p = D.passages.find((x) => x.id === ctx.p);
@@ -1094,28 +1107,35 @@ function takenContext(item, matches = null) {
   if (!Number.isInteger(ctx.i) || !token || (matches && !matches(token))) return null;
   let start = 0;
   let end = p.tokens.length;
-  if (ctx.scope === 'para' && Array.isArray(p.paras) && p.paras.length) {
+  // A heading or list entry can end without punctuation. Both scopes stop there.
+  const paragraphs = Array.isArray(p.paras) && p.paras.length;
+  // Only an old sentence lock can ask for punctuation-only bounds. New faces always respect paragraphs.
+  if (previousSentence && (ctx.scope !== 'sent' || !paragraphs)) return null;
+  if (paragraphs && !previousSentence) {
     for (const ps of p.paras) {
-      if (ps <= ctx.i) start = ps;
-      else {
-        end = ps;
-        break;
-      }
+      if (!Number.isInteger(ps) || ps < 0 || ps > p.tokens.length) continue;
+      if (ps <= ctx.i) start = Math.max(start, ps);
+      else end = Math.min(end, ps);
     }
-  } else {
-    for (let k = ctx.i - 1; k >= 0; k--) {
+  }
+  if (ctx.scope !== 'para' || !paragraphs) {
+    for (let k = ctx.i - 1; k >= start; k--) {
       if (['。', '！', '？'].includes(p.tokens[k].s)) {
         start = k + 1;
         break;
       }
     }
-    for (let k = ctx.i; k < p.tokens.length; k++) {
+    for (let k = ctx.i; k < end; k++) {
       if (['。', '！', '？'].includes(p.tokens[k].s)) {
         end = k + 1;
         break;
       }
     }
   }
+  // Old locks did not store targetOffset. A later picker change can point to the other matching copy.
+  const at = item.from?.index;
+  if (previousSentence && matches && item.from?.passage === p.id && Number.isInteger(at) &&
+      at !== ctx.i && at >= start && at < end && matches(p.tokens[at])) return null;
   return { tokens: p.tokens.slice(start, end), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: ctx.i - start };
 }
 

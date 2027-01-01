@@ -450,9 +450,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [392, 392],
-    replay: [3, 392],
-    export: [1, 392],
+    vitest: [393, 393],
+    replay: [3, 393],
+    export: [1, 393],
     e2e: [13, 13],
     'corpus-pytest': [16, 20],
     'reading-facets': [1, 1],
@@ -468,6 +468,7 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     assert(corpus.files.includes(`corpus/tests/${mixed}`), mixed);
   // The files behind the last change of the numbers above, by name: a count alone would accept any others.
   for (const added of [
+    'tools/article-sentence.test.mjs',
     'tools/day-articles-shelf.test.mjs',
     'tools/day-articles/day.test.mjs',
     'tools/device-copy.test.mjs',

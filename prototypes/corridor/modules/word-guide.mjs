@@ -1140,15 +1140,16 @@ export function closeSenses(a, b) {
 
 /** The sentence this token stands in, its first and its last token. A closing bracket behind the full stop belongs to the
  * sentence it closes: 「行くよ。」 keeps its 」, and what follows does not begin with it. */
-export function sentenceAround(tokens, index) {
+export function sentenceAround(tokens, index, paras) {
+  const boundaries = Array.isArray(paras) ? new Set(paras) : null;
   const ends = (i) => ['。', '！', '？'].includes(tokens[i].s);
   const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(tokens[i].s);
   let start = index;
-  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start > 0 && !boundaries?.has(start) && !ends(start - 1)) start -= 1;
   while (start < index && closes(start)) start += 1;
   let end = index;
-  while (end < tokens.length - 1 && !ends(end)) end += 1;
-  while (end < tokens.length - 1 && closes(end + 1)) end += 1;
+  while (end < tokens.length - 1 && !boundaries?.has(end + 1) && !ends(end)) end += 1;
+  while (end < tokens.length - 1 && !boundaries?.has(end + 1) && closes(end + 1)) end += 1;
   return { start, end };
 }
 
