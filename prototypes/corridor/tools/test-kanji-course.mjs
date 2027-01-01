@@ -665,18 +665,25 @@ test('ordered canonical help is immutable, exact-duplicate idempotent, and guard
 });
 
 test('hook candidates need real response, shown feedback and explicit self-check, with same-millisecond feedback excluded from help', () => {
-  let run = familyRun(), id = course.currentAttempt(run).attemptId;
+  // an answer picked from a list of choices is practice that doesn't count (22 December 2026, PR #219): never a candidate
+  let picked = familyRun(), pickedId = course.currentAttempt(picked).attemptId;
+  picked = course.showFeedback(familyAnswer(picked, '職', 100), pickedId, 100);
+  assert.strictEqual(course.selfCheck(picked, pickedId, 'knew', 100), picked);
+  assert.strictEqual(course.selfCheck(picked, pickedId, 'missed', 101), picked);
+  assert.equal(course.hookCandidate(picked, pickedId), null);
+  assert.equal(course.reviewable(picked, pickedId), false);
+  let run = familyRun(['reading']), id = course.currentAttempt(run).attemptId;
   assert.equal(course.hookCandidate(run, id), null);
   assert.throws(() => course.showFeedback(run, id, 100), /feedback-invalid/);
   assert.throws(() => course.selfCheck(run, id, 'knew', 100), /self-check-invalid/);
-  run = familyAnswer(run, '職', 100);
+  run = familyAnswer(run, 'しょくぎょう', 100);
   assert.equal(course.hookCandidate(run, id), null);
   run = course.showFeedback(run, id, 100);
   assert.strictEqual(course.showFeedback(run, id, 101), run);
   assert.equal(course.hookCandidate(run, id), null);
   run = course.selfCheck(run, id, 'knew', 100);
-  assert.deepEqual(course.hookCandidate(run, id), { kind: 'attempt', item: { kind: 'kanji', literal: '職' },
-    surface: 'course:kanji-shiki-shoku-r1', tests: 'meaning', answer: { selfCheck: 'knew' },
+  assert.deepEqual(course.hookCandidate(run, id), { kind: 'attempt', item: { kind: 'word', term: '職業', reading: 'しょくぎょう' },
+    surface: 'course:kanji-shiki-shoku-r1', tests: 'reading', answer: { selfCheck: 'knew' },
     revealed: true, answeredAt: 100, help: [] });
   const result = course.summary(run).results[0];
   assert.equal(result.assisted, false);
