@@ -28,17 +28,41 @@ const kanjiOf = (word) => [...vm.runInContext('wwKanjiOf', web)(word)];
 test('a late example keeps the grammar target on the right, even when it was alone', () => {
   let grammar = { id: 'case', p: '写真', mEn: 'example' };
   let examples = [];
-  const model = vm.runInNewContext([
-    corridorDeclarations('corridor.js', ['WW_W', 'WW_CX', 'WW_CY', 'wwP', 'WW_RING2_ORDER', 'WW_KANJI_ANGLES']),
-    corridorDeclarations('modules/worlds.mjs', ['wwModel']),
-    'wwModel',
-  ].join('\n'), {
-    S: { taken: [] }, D: { sem: {}, kanji: {}, kanjiWords: {} },
-    wwWord: () => ({ senses: [] }), wwTrail: () => [], wwKanjiOf: () => [],
-    wordKanjiContext: () => null, srsKey: () => 'word:写真', encounterTrail: () => null,
-    wwShort: (s) => s, bi: () => false, wwGrammarFor: () => grammar, wwPassages: () => examples,
-  });
-  const buttons = () => Array.from(model({ type: 'word', key: '写真' }, {}).nodes, ({ type, key, x, y }) => [type, key, x, y]);
+  const model = vm.runInNewContext(
+    [
+      corridorDeclarations('corridor.js', [
+        'WW_W',
+        'WW_CX',
+        'WW_CY',
+        'wwP',
+        'WW_RING2_ORDER',
+        'WW_KANJI_ANGLES',
+      ]),
+      corridorDeclarations('modules/worlds.mjs', ['wwModel']),
+      'wwModel',
+    ].join('\n'),
+    {
+      S: { taken: [] },
+      D: { sem: {}, kanji: {}, kanjiWords: {} },
+      wwWord: () => ({ senses: [] }),
+      wwTrail: () => [],
+      wwKanjiOf: () => [],
+      wordKanjiContext: () => null,
+      srsKey: () => 'word:写真',
+      encounterTrail: () => null,
+      wwShort: (s) => s,
+      bi: () => false,
+      wwGrammarFor: () => grammar,
+      wwPassages: () => examples,
+    },
+  );
+  const buttons = () =>
+    Array.from(model({ type: 'word', key: '写真' }, {}).nodes, ({ type, key, x, y }) => [
+      type,
+      key,
+      x,
+      y,
+    ]);
   const right = ['grammar', 'case', 316, 188];
   const left = ['passage', 'article:12', 44, 188];
   expect(buttons()).toEqual([right]);
