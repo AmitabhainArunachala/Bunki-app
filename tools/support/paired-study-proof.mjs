@@ -483,10 +483,13 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
   async function press(name, control, destination) {
     const before = await roomIdle(name);
     assert.equal(before.reviews, count, 'unexpected review before ' + name);
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    // Navigation and reveal can take three presses. A grade gets just one retry.
+    const maxPresses = destination ? 3 : 2;
+    const drops = [];
+    for (let attempt = 1; attempt <= maxPresses; attempt++) {
       await control.click({ timeout: remaining() });
-      // Leave time for both retries and the final check even with a short caller timeout.
-      const wait = Math.min(5000, Math.ceil(remaining() / (5 - attempt)));
+      // Reserve a share for each remaining press and the final check.
+      const wait = Math.min(5000, Math.ceil(remaining() / (maxPresses - attempt + 2)));
       try {
         if (destination) await destination.waitFor({ state: 'visible', timeout: wait });
         else
@@ -500,10 +503,13 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
         if (error.name !== 'TimeoutError') throw error;
         const state = await roomIdle(name);
         if (destination ? await destination.isVisible() : state.reviews > count) return before;
-        console.error(`Study Room dropped ${name} (try ${attempt}): ${JSON.stringify(state)}`);
+        const dropped = `Study Room dropped ${name} (try ${attempt}): ${JSON.stringify(state)}`;
+        console.error(dropped);
+        drops.push(dropped);
         if (
-          attempt === 3 ||
+          attempt === maxPresses ||
           state.reviews !== count ||
+          (!destination && (!state.revealed || !state.attempt || !state.taskKey)) ||
           state.screen !== before.screen ||
           state.attempt !== before.attempt ||
           state.taskKey !== before.taskKey ||
@@ -511,7 +517,7 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
           state.grading ||
           !(await control.isVisible())
         )
-          throw error;
+          throw new Error(drops.join(' | '), { cause: error });
       }
     }
   }
