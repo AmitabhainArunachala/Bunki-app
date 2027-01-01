@@ -1,4 +1,4 @@
-/* global HTMLElement, MouseEvent, MutationObserver, ResizeObserver, clearTimeout, document, getComputedStyle, matchMedia, performance, queueMicrotask, requestAnimationFrame, setTimeout, window */
+/* global HTMLElement, MouseEvent, MutationObserver, ResizeObserver, clearTimeout, console, document, getComputedStyle, matchMedia, performance, queueMicrotask, requestAnimationFrame, setTimeout, window */
 /**
  * The bar of a word's page that has an entry (art-entry.mjs): a blade of glass at the top edge, half the window wide, that
  * drops on a touch. It is one sharp sheet in the deep pigment of the word's own picture, lit along its lower edge, with old
