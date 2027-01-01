@@ -2361,7 +2361,7 @@
       "english": "now",
       "article": {
         "path": "prototypes/corridor/data/articles/bunki-essay-n1-nakaima-time-theory.json",
-        "sha256": "7f0ffd8e5feb2f17ce75bd55b0be9453aefb8635fff1d5057c88d84f789ee5c3",
+        "sha256": "331b1800192eaca12af1eb11206ea247289646686ae04bce579203f1c1679f94",
         "pointer": "/tokens/1",
         "token": {
           "s": "今",

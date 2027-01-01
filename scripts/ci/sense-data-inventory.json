@@ -1,6 +1,6 @@
 {
   "about": "Written by scripts/ci/sense-data-inventory.mjs --write from the files on disk; never edited by hand. sha256 is the digest the Sense gate compares a run with: of the list of [path, hash], sorted by path.",
-  "sha256": "892617f512b6e2c1a95f5617e4ee06c196ead7ee83fe646cfdbfa97f5b9425f0",
+  "sha256": "452c668074b2fcab653c2bedc8d17b469fb96436ca55ac9d2c6c2cd44d249fb7",
   "files": {
     "data/articles/adapt-n3-env-press-press_05643.json": "ca671f81e23d262daea63ec8f3e576da64b34d43d2b79b0e08573b349163fdc2",
     "data/articles/adapt-n3-global-voices-2026-09-28-65726.json": "c676a466eefa48210bfc9ec39e2550637b0d46493029a9af1881f3db56136e51",
@@ -2218,7 +2218,7 @@
     "data/articles/real-hojoki.json": "cdce62ca1a4ef90547ff3f1afbd652f705a9b12b212955855c0585a643cef49e",
     "data/articles/real-tsurezure.json": "b45678941dab0cacca00d791e70fecd847de0fa7b9ae02605a9b0feb1c861452",
     "data/articles/senses.json": "a472f45a2dca6f8fdbd0f0cfdcdeb70d7a025f5d757ef1832d3c07dc01fc26d3",
-    "data/articles/shelf-links.json": "29f7a5a534ab4bae891f15a60a8ea10da0b6a780fc8f2c2e9e1d78a30ce65994",
+    "data/articles/shelf-links.json": "57bfe4af7eb60da0ce41fab26175cea071b02f4dbc5d47447c79e7ab5d4706b8",
     "data/articles/sports-sports-b_menu-houdou-31-09-1420919_00007.json": "6089b5b024868e7e8df5b79f081d9d037b1a61bb67fd65258235dace5dc13a44",
     "data/articles/sports-sports-b_menu-houdou-31-09-1421070_00039.json": "4e4557b832686b1da03a4c2563a6f31feb47c6a496067391c95722f09f03a434",
     "data/articles/sports-sports-b_menu-houdou-jsa_00246.json": "31194959d5ba15a2495e3fd00f2166fdc1895820a4b265a33e03ff8b22979c2e",
