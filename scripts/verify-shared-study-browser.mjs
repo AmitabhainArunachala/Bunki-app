@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Headless, fresh browser profile only. No native app, screenshots or live data. */
-/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel, location, crypto */
+/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel, MutationObserver, location, crypto */
 /* global bunkiSharedStudy, __boundStudyFixture */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -96,7 +96,12 @@ async function revealByTap(frame) {
   await back.waitFor();
 }
 
-async function checkDictionaryPopup(frame, surface, label) {
+// A word touched on a card: the deck draws its small box, and Bunki's own page of the word opens in its place. Where the
+// door to that page is shut (doorShut) the small box stays. Either way the same word, reading and meaning stand there,
+// the look-up writes one look-up and nothing else, and the card is there again afterwards.
+async function checkDictionaryPopup(frame, surface, label, { doorShut = false } = {}) {
+  const page = frame.page(),
+    entry = page.locator('#sheet');
   const prepared = await frame.evaluate((surface) => {
     const api = bunkiSharedStudy,
       entry = api.catalog.find((row) => row.noteGuid === 'nsrs-v-ee75dc6b2412');
@@ -145,31 +150,69 @@ async function checkDictionaryPopup(frame, surface, label) {
     oldIds = (await ownEvents()).map((event) => event.id);
   await frame.locator('[data-card]').press('Enter');
   await frame.waitForSelector('[data-study=back]');
+  // every small box the deck draws is kept: one that gives way is gone before a check could look at it
+  await frame.evaluate(() => {
+    const drawn = (window.__wordBoxes = []);
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) if (node.matches?.('aside.word-popover')) drawn.push(node);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const card = () =>
+    frame.evaluate(() => {
+      const { current, screen } = bunkiSharedStudy.app.read();
+      return {
+        screen,
+        taskKey: current?.entry.taskKey,
+        revealed: current?.revealed,
+        passage: document.querySelector('[data-study=back] [data-passage=passage]')?.textContent,
+      };
+    });
+  const cardBefore = await card();
+  assert.equal(cardBefore.taskKey, prepared.taskKey);
+  assert.equal(cardBefore.revealed, true);
   await frame
     .locator('[data-passage=passage] [data-word=' + JSON.stringify(surface) + ']')
     .first()
     .click();
-  await frame.waitForSelector('.word-popover');
+  if (doorShut) await frame.waitForSelector('.word-popover');
+  else await entry.locator('.headword').first().waitFor();
   await frame.waitForFunction(() => !bunkiSharedStudy.app.read().busy);
-  assert.deepEqual(
-    await frame
-      .locator('.word-popover [data-vocabulary-entry] > .term-block > h1')
-      .allTextContents(),
-    ['一本'],
+  const boxes = await frame.evaluate(() =>
+    window.__wordBoxes.map((box) => {
+      const said = (selector) => [...box.querySelectorAll(selector)].map((one) => one.textContent);
+      return {
+        stands: box.isConnected,
+        headword: said('[data-vocabulary-entry] > .term-block > h1'),
+        chunks: said('[data-lookup-chunk]').length,
+        passageReading: said('[data-reviewed-passage-reading]'),
+        lexicalReading: said('[data-lexical-reading]'),
+        gloss: said('[data-short-gloss]'),
+      };
+    }),
   );
-  assert.equal(
-    await frame.locator('[data-lookup-chunk]').count(),
-    0,
-    'Reviewed exact compound replaces misleading morphological chunk',
-  );
-  assert.match(
-    await frame.locator('[data-reviewed-passage-reading]').innerText(),
-    /一本（いっぽん）/,
-  );
-  assert.match(await frame.locator('[data-lexical-reading]').innerText(), /いっぽん/);
-  assert.deepEqual(await frame.locator('.word-popover [data-short-gloss]').allTextContents(), [
-    prepared.exact.glosses.join('; '),
-  ]);
+  assert.equal(boxes.length, 1, 'One touch draws one small box');
+  const [box] = boxes;
+  assert.equal(box.stands, doorShut, 'The small box stays only when Bunki has no page to open');
+  assert.deepEqual(box.headword, ['一本']);
+  assert.equal(box.chunks, 0, 'Reviewed exact compound replaces misleading morphological chunk');
+  assert.equal(box.passageReading.length, 1);
+  assert.match(box.passageReading[0], /一本（いっぽん）/);
+  assert.equal(box.lexicalReading.length, 1);
+  assert.match(box.lexicalReading[0], /いっぽん/);
+  assert.deepEqual(box.gloss, [prepared.exact.glosses.join('; ')]);
+  if (doorShut) assert.equal(await entry.count(), 0, 'A shut door opens no page');
+  else {
+    assert.equal(await entry.getAttribute('data-node'), 'word:一本');
+    assert.deepEqual(await page.locator('#sheet > .headword').allTextContents(), ['一本']);
+    assert.deepEqual(await page.locator('#sheet > .reading').allTextContents(), ['いっぽん']);
+    const meanings = await entry.locator('.senses li').allTextContents();
+    assert.equal(
+      meanings.slice(0, prepared.exact.glosses.length).join('; '),
+      prepared.exact.glosses.join('; '),
+      'Bunki’s page gives the meanings the deck’s dictionary gives, in the same order',
+    );
+  }
   assert.deepEqual(
     await state(),
     before,
@@ -186,7 +229,35 @@ async function checkDictionaryPopup(frame, surface, label) {
     end: prepared.start + surface.length,
     unit: 'utf16-code-unit',
   });
-  await frame.locator('.popover-close').click();
+  if (doorShut) await frame.locator('.popover-close').click();
+  else {
+    // The covered card may ask for the keyboard at any moment (the engine gives it the focus with every redraw).
+    await frame.evaluate(() => document.querySelector('section.study [data-card]').focus());
+    await page.waitForFunction(
+      () => document.hasFocus() && !!document.activeElement?.closest('#sheet'),
+    );
+    await page.keyboard.press('Escape');
+  }
+  await entry.waitFor({ state: 'detached' });
+  await frame.waitForFunction(
+    () =>
+      !document.querySelector('.word-popover') &&
+      !bunkiSharedStudy.app.read().busy &&
+      document.activeElement?.matches('[data-card], [data-card] *'),
+  );
+  if (!doorShut)
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.matches('[data-shared-study-frame]')),
+      true,
+      'The keyboard is back in the deck',
+    );
+  assert.deepEqual(await card(), cardBefore, 'The same card stands there again, still turned over');
+  assert.deepEqual(await state(), before, 'Going back changes nothing either');
+  assert.equal(
+    (await ownEvents()).filter((event) => !oldIds.includes(event.id)).length,
+    1,
+    'Going back is no second look-up',
+  );
   receipt.dictionary.popups.push({
     label,
     surface,
@@ -195,6 +266,7 @@ async function checkDictionaryPopup(frame, surface, label) {
     reading: prepared.exact.reading,
     source: prepared.exact.source,
     sourceId: prepared.exact.sourceId,
+    opened: doorShut ? 'small-box' : 'bunki-page',
     captureType: added[0].type,
     captureKind: added[0].data.kind,
     scheduleUnchanged: true,
@@ -967,6 +1039,31 @@ try {
     'explicit-phone-presentation-overrides-wide-host-without-pairing-or-permit-side-effects',
   );
   await boundContext.close();
+  // The door answers false for a word Bunki has no page of. Planted here for 一本: the small box has to stay.
+  const shutContext = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  await silenceBrowserAudio(shutContext);
+  await shutContext.addInitScript(() => {
+    if (window === window.top || !frameElement?.bunkiStudyPort) return;
+    frameElement.bunkiStudyPort = {
+      ...frameElement.bunkiStudyPort,
+      openWord: async () => {
+        parent.__shutDoorAsked = (parent.__shutDoorAsked || 0) + 1;
+        return false;
+      },
+    };
+  });
+  const shutPage = await shutContext.newPage();
+  await shutPage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await shutPage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });
+  const shutFrame = await (
+    await shutPage.locator('[data-shared-study-frame]').elementHandle()
+  ).contentFrame();
+  await shutFrame.waitForFunction(() => !!window.bunkiSharedStudy, null, { timeout: 60000 });
+  await checkDictionaryPopup(shutFrame, '一', 'shut-door-keeps-the-small-box', { doorShut: true });
+  assert.equal(await shutPage.evaluate(() => window.__shutDoorAsked), 1, 'The door was asked');
+  await shutContext.close();
   await checkSharedBacklog({ browser, origin: host.origin, receipt });
   const response = await fetch(`${host.origin}/decks/player/shared-frame.html`);
   assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'self'");

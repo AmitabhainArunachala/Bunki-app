@@ -325,6 +325,74 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
   }, 90_000);
 
+  it.each(['phone', 'mac'])(
+    'keeps the sentence of the study card a word was touched on, with its words alive, on a %s',
+    async (size) => {
+      await visit(size, async (page) => {
+        const passage = '昨日は雨だった。庭に犬がいる。「白い猫もいる。」そうだ。';
+        // said as text: the test runner would put its own loader in place of import()
+        const show = (node) =>
+          page.evaluate(
+            `import('/corridor.js').then((app) => void app.go(${JSON.stringify(node)}))`,
+          );
+        const line = page.locator('#sheet > .art-entry > .art-met');
+        const leave = async () => {
+          await page.locator('#sheet-back').click();
+          await page.waitForFunction(() => !document.getElementById('sheet'));
+        };
+        // a word nobody met on a card has no such line
+        await show({ t: 'word', id: '犬', reading: 'いぬ' });
+        await stands(page);
+        expect(await line.count()).toBe(0);
+        await leave();
+        await show({
+          t: 'word',
+          id: '犬',
+          reading: 'いぬ',
+          roomWord: true,
+          contextSentence: passage,
+          contextSurface: '犬',
+          contextOffset: passage.indexOf('犬'),
+        });
+        await stands(page);
+        const printed = () =>
+          line.evaluate((n) => {
+            const bare = n.cloneNode(true);
+            for (const small of bare.querySelectorAll('rt, rp, [data-gloss]')) small.remove();
+            return [bare.textContent, bare.querySelector('.example-hit')?.textContent];
+          });
+        // the sentence he met, out of the whole passage, and the word in it marked
+        expect(await printed()).toEqual(['庭に犬がいる。', '犬']);
+        if (size === 'phone') await page.locator('#sheet > .art-entry #full').click();
+        await expect.poll(async () => (await line.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+        await shot(page, `${size}-card-sentence`);
+        // a mark on the page that waits behind the entry draws the page again
+        await page.evaluate(() => {
+          document.querySelector('#sheet > .art-entry').__same = true;
+          document.querySelector('#sheet [data-familiarity-tap="unsure"]').click();
+        });
+        await page.waitForTimeout(900);
+        await stands(page);
+        expect(
+          await page.evaluate(() => document.querySelector('#sheet > .art-entry').__same),
+        ).toBe(true);
+        expect(await printed()).toEqual(['庭に犬がいる。', '犬']);
+        // its words answer as every sentence's do
+        await line.locator('.sentence-tok', { hasText: '庭' }).first().click();
+        await expect.poll(() => line.locator('rt').allTextContents()).toContain('にわ');
+        // Back takes that step back first, then leaves the page
+        await page.locator('#sheet-back').click();
+        await expect.poll(() => line.locator('rt').count()).toBe(0);
+        await leave();
+        // Not sure made a card of it, and the card keeps its sentence: the word brings it along from anywhere
+        await show({ t: 'word', id: '犬', reading: 'いぬ' });
+        await stands(page);
+        expect(await printed()).toEqual(['庭に犬がいる。', '犬']);
+      });
+    },
+    90_000,
+  );
+
   it('Save puts the word in a list, on the art page itself', async () => {
     await visit('phone', async (page, open) => {
       await open('犬');

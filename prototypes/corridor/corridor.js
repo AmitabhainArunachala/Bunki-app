@@ -27,7 +27,7 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer, placeBeside } from './modules/word-entry.mjs';
+import { roomWordDoor, roomContextSpread, roomWordWantsCard, blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer, placeBeside } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
@@ -6472,7 +6472,7 @@ function dismissSheet(options) {
   S.sheetFocus = null;
   S.sheetReturnFocus = null;
   if (!S.stack.length) return;
-  recede({ all: true, viaRender: strokes, instant });
+  recede({ all: true, viaRender: strokes && S.view !== 'deckplay', instant });
 }
 
 /* ------------------------------------------------ 筆順 · the stroke page */
@@ -6518,7 +6518,7 @@ function openStrokePage(id, { invoker = null, historyEntry = null } = {}) {
     historyToken,
     closing: false,
   };
-  render();
+  if (S.view === 'deckplay') renderLayer(); else render();
 }
 
 /** Finish closing and hand the sheet back untouched — same scroll, same focus. */
@@ -6530,7 +6530,7 @@ function finalizeStrokePageClose() {
   S.strokes = null;
   S.sheetScrollRestore = sheetScroll;
   S.sheetFocus = invoker;
-  render();
+  if (S.view === 'deckplay') renderLayer(); else render();
 }
 
 /** Request a close. Quiet mode consumes its same-URL history sentinel so the
@@ -12109,7 +12109,7 @@ function startSavedItem(item, onStart = null) {
 }
 
 /* One small toast at the foot of the screen, announced politely: what just happened, and a way back. It
- * stays about four seconds, longer while a pointer or the keyboard is on it. */
+ * stays about four seconds, longer if pointed at; a press leaves the page its keys. */
 const READER_TOAST_MS = 4000;
 let readerToastTimer = null;
 function hideReaderToast() {
@@ -12127,6 +12127,7 @@ function showReaderToast(message, action = null) {
     toast.setAttribute('aria-live', 'polite');
     const hold = () => clearTimeout(readerToastTimer);
     const resume = () => { clearTimeout(readerToastTimer); readerToastTimer = setTimeout(hideReaderToast, READER_TOAST_MS / 2); };
+    toast.onmousedown = e => e.preventDefault();
     toast.addEventListener('pointerenter', hold);
     toast.addEventListener('focusin', hold);
     toast.addEventListener('pointerleave', resume);
@@ -29436,14 +29437,6 @@ function sameWordIdentity(a, b) {
   return a.reading === b.reading && a.gloss === b.gloss;
 }
 
-/** What two identities establish about each other, for held copy only; it never decides
- * identity (sameWordIdentity does). `node` is the identity a door stands for
- * (wordNodeIdentity), `card` the one the record's card claims (wordCardIdentity).
- *   other-entry    both name entries, and the numbers differ.
- *   other-reading  both name the same entry, with two different known readings.
- *   unestablished  anything else: the core record beside an entry (上手 beside 上手#1353320),
- *                  saved text, unknown, or a reading nothing records. */
-
 /** Whether this spelling's card has schedule history. This is the assessment
  * modules' own predicate (assessment-received.mjs `studied`). */
 function wordStudied(record, id) {
@@ -29698,7 +29691,7 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     label,
     kind: NODE_KIND[node.t][0],
     kindEn: NODE_KIND[node.t][1],
-    from: node.from || null,
+    from: node.from || null, ...(node.contextSentence && roomContextSpread(node)),
     ts: now,
     // Explicit review starts mark started; plain saves wait for the learner's 始める.
     ...(shouldStart ? { started: now } : {}),
@@ -31514,7 +31507,7 @@ function setReaderTake(id, index, passageId) {
 
 /** A page Save, including its context scope, redraws the page while the originating word keeps its ladder. */
 function refreshSavedPage(node, label = nodeTitle(node)) {
-  if (layerPathFor() && S.stack.some(part => ladderPages.has(part))) {
+  if (/^(study-room|deckplay)$/.test(S.view) || (layerPathFor() && S.stack.some(part => ladderPages.has(part)))) {
     S.roomStale = true;
     refreshWordSaveControls(node, label);
     renderLayer();
@@ -35585,7 +35578,7 @@ function loadSharedDeckMount() {
       import('./shared-study-content.mjs'),
     ]).then(
       ([mount, content]) => {
-        sharedDeckMount = { mount, content };
+        mount.takeWordDoor(roomWordDoor); sharedDeckMount = { mount, content };
         return sharedDeckMount;
       },
       (err) => {
@@ -38192,6 +38185,7 @@ function rememberWordPlace(sheet, next, same = new Map()) {
  * slip carries none, and the notes layer measures the mounted slip in place (--pl-edge, --pl-bead). Kept, it does not
  * drop in from the top margin again with every late row of the word's data (the desk moves once, depth.css). */
 function sameSlip(was, next) {
+  if (was.dataset.slug) return was.dataset.slug === next.dataset.slug;
   if (!was.hasAttribute('style') || next.hasAttribute('style')) return was.isEqualNode(next);
   const bare = was.cloneNode(true);
   bare.removeAttribute('style');
@@ -38979,7 +38973,7 @@ function renderWordNode(sheet, node, owner = sheet) {
     });
     const ownEx = ownSentenceExample(node);
     const exampleText = (ex) => (ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '');
-    const contextExample = !node.contextSentence ? (ownEx || leadExamples?.[0] || null) : null;
+    const contextExample = !node.contextSentence ? (ownEx || leadExamples?.find((ex) => !ex.own) || null) : null;
     const contextSentence = node.contextSentence || exampleText(contextExample) || '';
     const contextSentenceEn = node.contextSentence ? node.contextSentenceEn || '' : contextExample?.en || '';
     const contextVoiceSource = contextExample
@@ -39073,6 +39067,7 @@ function renderWordNode(sheet, node, owner = sheet) {
               return;
             }
             repaintSheetPreservingScroll();
+            if (roomWordWantsCard(node, tap) && !personalHost && !sharedStudyActive()) void saveWord(node, nodeTitle(node));
           };
           try {
             // The footer may display the last encounter as a study aid.
@@ -39139,6 +39134,7 @@ function renderWordNode(sheet, node, owner = sheet) {
   if (!unresolved && !personalHost) artEntries?.place(sheet, owner, node, {
     word: label, reading: shownReading || '', seq: node.seq ?? own?.seq ?? details[0]?.[0] ?? null,
     settled: !!details.length || !!node.dictionaryError || D.dictionaryState === 'error',
+    examples: leadExamples, print: renderSentenceTokens,
   });
 }
 
@@ -42696,7 +42692,7 @@ function composePage(node, path, wordOwner = null) {
   closeBtn.id = 'sheet-close';
   // At the first depth Back and Close have the same return; the left-hand
   // Close owns it. Nested entries keep Close-all distinct from stepping Back.
-  closeBtn.hidden = depth === 1;
+  closeBtn.hidden = depth === 1 && !node.roomWord;
   closeBtn.title = tx('とじる', 'close');
   closeBtn.setAttribute('aria-label', tx('全項目をとじる', 'close full entry'));
   closeBtn.dataset.action = 'layer.dismiss';
@@ -43060,7 +43056,7 @@ const LAYER_ROOMS = new Set(['reader', 'shelf', 'archive', 'search', 'tray', 'sa
   'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'source-inbox', 'source-reader', 'airead', 'me',
   'settings', 'kagami', 'deckplay', 'guided']);
 function layerPathFor(view = S.view) {
-  return !!S.ready && !personalHost && !S.strokes && LAYER_ROOMS.has(view) && !!document.querySelector('#app > main');
+  return !!S.ready && !personalHost && (!S.strokes || view === 'deckplay') && LAYER_ROOMS.has(view) && !!document.querySelector('#app > main');
 }
 
 /** Exactly one layer is live at a time. 筆順 sits above the page, so when it is open even the page goes inert —
@@ -43087,6 +43083,7 @@ function applyLayerLaw(root) {
     child.inert = true;
     child.setAttribute('aria-hidden', 'true');
   }
+  if (/^(study-room|deckplay)$/.test(S.view)) sharedDeckMount?.mount.coverRoom(!!live);
 }
 
 /** The page layer, alone: the top node's page mounted (or none), the layer law, the crumb under it, the store alert's
@@ -43095,8 +43092,11 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
   carryMountedWordGlyph();
   radicalVisits.sync();
   reviewExitUi(readerTicketSync);
-  // back on a room whose lists a page's Save changed: the room is drawn again, the whole app as render() draws it
-  if (!S.stack.length && S.roomStale && !preserveRoom) { render(); return; }
+  // back on a room whose lists a Save changed: redrawn, not a living card
+  if (!S.stack.length && S.roomStale && !preserveRoom) {
+    if (!/^(study-room|deckplay)$/.test(S.view)) { render(); return; }
+    S.roomStale = false;
+  }
   const root = document.getElementById('app');
   syncSheetActionVisit();
   closeSealStrip();
@@ -43110,6 +43110,10 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
     old.remove();
   }
   if (S.stack.length) renderSheet(root, { prebuilt });
+  if (S.view === 'deckplay') {
+    root.querySelector('#stroke-page')?.remove();
+    if (S.strokes) renderStrokePage(root);
+  }
   if (prebuilt) {
     prebuilt.refreshCaptureNote?.();
     prebuilt.refreshReaderContext?.();
