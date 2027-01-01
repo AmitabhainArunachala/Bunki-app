@@ -5736,6 +5736,21 @@ body.zen .review-example {
   font-size: var(--type-lead);
   color: var(--ink);
 }
+/* A form that can be touched: the same letters, with room for a finger. A plain word keeps its own size. */
+button.conj-form {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* the whole app's word page sets this width to 0 with more weight, so the line has to outweigh it */
+#sheet button.conj-form:not(#\#) {
+  min-width: 44px;
+}
 
 /* "show all" affordance under a capped list (kanji compounds): a full-width
  * indigo text row — 藍 says "you can go here" — that reveals the remainder in
@@ -8593,14 +8608,24 @@ body.ginga[data-view='drift'] #drift-layer #sky {
 }
 .ws-inbox-word-btn {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  align-content: center;
+  gap: 0 8px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0;
   border: 0;
   background: none;
   color: var(--color-ink, var(--ink));
   cursor: pointer;
   text-align: left;
+}
+/* the word never shrinks, so it gets an edge to wrap at */
+.ws-inbox-word-btn .ws-inbox-word {
+  max-width: 100%;
 }
 .ws-inbox-reading {
   font-size: 0.86rem;

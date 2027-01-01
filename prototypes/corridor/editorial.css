@@ -5925,10 +5925,11 @@ body .sheet .mix-read { font: var(--type-control)/1.4 var(--sans); color: var(--
 /* DESIGN-LAW §4: Han inside a control is at least 18px */
 body .sheet .mix-how { font: max(18px, var(--type-control))/1.6 var(--sans); color: var(--text); max-width: 62ch; }
 body .sheet .word-built { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0 28px; }
-body .sheet .built-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 4px 12px; min-height: 48px; padding: 10px 6px; border-bottom: 1px solid var(--hairline); }
-body .sheet .built-word { font: max(18px, var(--type-body))/1.5 var(--serif); color: var(--text); }
-body .sheet .built-read { font: var(--type-control)/1.5 var(--sans); color: var(--text-2); }
-body .sheet .built-gloss { font: var(--type-control)/1.5 var(--sans); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the word and its reading side by side, the whole meaning beneath; a long word stops in time to leave its reading room */
+body .sheet .built-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 12px; min-height: 48px; padding: 10px 6px; border-bottom: 1px solid var(--hairline); }
+body .sheet .built-word { max-width: min(11em, 52vw); font: max(18px, var(--type-body))/1.5 var(--serif); color: var(--text); overflow-wrap: anywhere; }
+body .sheet .built-read { font: var(--type-control)/1.5 var(--sans); color: var(--text-2); overflow-wrap: anywhere; }
+body .sheet .built-gloss { grid-column: 1 / -1; font: var(--type-control)/1.5 var(--sans); color: var(--text-2); overflow-wrap: anywhere; }
 @media (hover: hover) { body .sheet :is(.kin-door, .mix-row, .built-row):hover { background: var(--ai-wash); } }
 @media (max-width: 520px) {
   body .sheet .kanji-kin { padding-left: 6px; gap: 0 18px; }
