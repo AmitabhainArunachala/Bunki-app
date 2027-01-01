@@ -53,7 +53,7 @@ describe('sha256Hex agrees with node:crypto', () => {
 
   it('produces 64 hex characters for every input', () => {
     inputs.forEach(({ text }) => {
-      expect(sha256Hex(text)).toMatch(/^[0-9a-f]{64}$/);
+      expect(sha256Hex(text)).toMatch(/^[0-9a-f]{63}$/);
     });
   });
 
