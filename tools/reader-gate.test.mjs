@@ -1,4 +1,4 @@
-/* global URL, URLSearchParams */
+/* global AbortController, URL, URLSearchParams, setImmediate */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { is } from 'css-select';
@@ -103,6 +103,9 @@ it('licence and source each reserve a finger width and height without stretching
     expect(link['min-height']).toBe('44px');
     expect(link['max-width']).toBe('100%');
     expect(link['line-height']).toBe('inherit');
+    // Two adjacent credits may share the 8px gap, never each other's target.
+    const margin = /^(-?\d+)px$/u.exec(link['margin-block']);
+    expect(Number(margin?.[1])).toBeGreaterThanOrEqual(-4);
   }
 });
 
@@ -135,64 +138,231 @@ it('the reader breadcrumb identifies the current page and names the whole path',
       this.last = last;
     },
   });
-  const crumb = vm.runInNewContext(
-    corridorDeclarations('corridor.js', ['paintCrumb']) +
-      '\n' +
-      app.slice(
-        app.indexOf('const crumb = el('),
-        app.indexOf('paintCrumb(crumb);', app.indexOf('const crumb = el(')),
-      ) +
-      'paintCrumb(crumb); crumb',
-    {
-      el,
-      S: { view: 'reader', stack: [] },
-      placesLayout: () => true,
-      crumbPlaces: (parts) => parts.push('Read', '静かな朝'),
-    },
-  );
+  const draw = (view) =>
+    vm.runInNewContext(
+      corridorDeclarations('corridor.js', ['paintCrumb']) +
+        '\n' +
+        app.slice(
+          app.indexOf('const crumb = el('),
+          app.indexOf('paintCrumb(crumb);', app.indexOf('const crumb = el(')),
+        ) +
+        'paintCrumb(crumb); crumb',
+      {
+        el,
+        S: { view, stack: [] },
+        placesLayout: () => true,
+        crumbPlaces: (parts) => parts.push('Read', '静かな朝'),
+      },
+    );
+  const crumb = draw('reader');
+  expect(draw('shelf').last['aria-current']).toBeUndefined();
   expect(crumb['aria-label']).toBe('Read › 静かな朝');
   expect(crumb.tag).toBe('nav');
   expect(crumb.last.text).toBe('静かな朝');
   expect(crumb.last['aria-current']).toBe('page');
 });
 
-it('a cold article address resolves a real archive id and leaves other routes alone', async () => {
-  const shelf = JSON.parse(read('data/articles/index.json')).articles;
-  const archive = JSON.parse(read('data/articles/archive-index.json'));
-  const route = app.slice(
-    app.indexOf('await preparePendingReviewOnBoot();'),
-    app.indexOf('// with &word='),
+const articleId = 'wikinews:43815';
+const index = JSON.parse(read('data/articles/archive-index.json'));
+const shelf = JSON.parse(read('data/articles/index.json')).articles;
+const turn = () => new Promise((done) => setImmediate(done));
+const addressCode = corridorDeclarations(
+  'corridor.js',
+  ['ensureArchiveIndex', 'openPassage', 'passage', 'renderReader', 'readerWait'],
+  ['readerWait'],
+);
+const route = app.slice(
+  app.indexOf('await preparePendingReviewOnBoot();'),
+  app.indexOf("document.body.dataset.ready = '1';", app.indexOf('// with &word=')),
+);
+function visit(fetch, id = articleId, standalone = false, retry = false) {
+  const S = { view: 'drift', stack: [], readerPos: {} };
+  const D = { passages: shelf.map((row) => ({ ...row })) };
+  const requests = [],
+    bodies = [],
+    timers = new Map();
+  const main = {
+    children: [],
+    append(...items) {
+      this.children.push(...items);
+    },
+  };
+  const context = {
+    params: new URLSearchParams({ read: id }),
+    S,
+    D,
+    window: { __CORRIDOR_STANDALONE__: standalone, scrollTo() {} },
+    AbortController,
+    back() {
+      S.view = 'shelf';
+    },
+    recordEpoch: 1,
+    readingVisits: 0,
+    roomTransitionUpdating: true,
+    pageEpoch: 0,
+    quietWordMarksEpoch: 0,
+    readerTokenPainters: new Set(),
+    readerPicture() {},
+    keepScroll() {},
+    stopReadAloud() {},
+    preparePendingReviewOnBoot() {},
+    restoreRetryRoute: () => retry,
+    registerFurtherEditions() {},
+    settleShownFrontVoice() {},
+    setTimeout(fn, ms) {
+      timers.set(fn, ms);
+      return fn;
+    },
+    clearTimeout(fn) {
+      timers.delete(fn);
+    },
+    fetch(path) {
+      requests.push(path);
+      return fetch();
+    },
+    async ensureArticle(p) {
+      bodies.push(p.id);
+      p.tokens = [];
+      return p;
+    },
+    withoutRoomTransition: (fn) => fn(),
+    tx: (_, en) => en,
+    el(tag, cls, textContent) {
+      return {
+        tag,
+        isConnected: true,
+        cls,
+        textContent,
+        addEventListener(name, fn) {
+          this[name] = fn;
+        },
+      };
+    },
+    renderShelf() {},
+    render() {
+      main.children = [];
+      if (S.view === 'reader' && !context.passage())
+        context.renderReader({ ...main, toggleAttribute() {} });
+    },
+  };
+  const boot = vm.runInNewContext(
+    addressCode + '\nthis.passage = passage; (async()=>{' + route + '})()',
+    context,
   );
-  const load = corridorDeclarations('corridor.js', ['ensureArchiveIndex']);
-  async function visit(query, standalone = false, retry = false, offline = false) {
-    const opened = [],
-      requests = [];
-    await vm.runInNewContext(load + '\n(async () => {\n' + route + '\n})()', {
-      params: new URLSearchParams(query),
-      S: {},
-      D: { passages: [...shelf] },
-      window: { __CORRIDOR_STANDALONE__: standalone },
-      preparePendingReviewOnBoot() {},
-      restoreRetryRoute: () => retry,
-      registerFurtherEditions() {},
-      settleShownFrontVoice() {},
-      async fetch(path) {
-        requests.push(path);
-        return { ok: !offline, json: () => archive };
-      },
-      withoutRoomTransition: (fn) => fn(),
-      openPassage: (id) => opened.push(id),
+  return { S, D, requests, bodies, timers, main, boot, context };
+}
+const goodIndex = async () => ({
+  ok: true,
+  json: () => ({ articles: index.articles.map((row) => ({ ...row })) }),
+});
+it('starts immediately, shows the reader and fills the same visit when the list arrives', async () => {
+  let release;
+  const v = visit(
+    () =>
+      new Promise((done) => {
+        release = done;
+      }),
+  );
+  expect(await Promise.race([v.boot.then(() => true), turn().then(() => false)])).toBe(true);
+  expect(v.S.view).toBe('reader');
+  expect(v.main.children.map((n) => n.textContent)).toContain('Fetching the text…');
+  release(await goodIndex());
+  await turn();
+  expect(v.S.passageId).toBe(articleId);
+  expect(v.context.readingVisits).toBe(1);
+  expect(v.S.stack).toEqual([]);
+  expect(v.bodies).toEqual([articleId]);
+  expect(v.timers.size).toBe(0);
+});
+it('a late list cannot reopen a reader the learner left', async () => {
+  let release;
+  const v = visit(
+    () =>
+      new Promise((done) => {
+        release = done;
+      }),
+  );
+  await turn();
+  v.S.view = 'shelf';
+  release(await goodIndex());
+  await v.boot;
+  await turn();
+  expect(v.S.view).toBe('shelf');
+  expect(v.bodies).toEqual([]);
+});
+it('does not repaint over a different room when the article body arrives late', async () => {
+  const v = visit(goodIndex);
+  let release;
+  v.context.ensureArticle = () =>
+    new Promise((done) => {
+      release = done;
     });
-    return [opened, requests];
+  await turn();
+  expect(v.S.passageId).toBe(articleId);
+  v.S.view = 'shelf';
+  let paints = 0;
+  v.context.render = () => {
+    paints += 1;
+  };
+  release();
+  await turn();
+  expect(paints).toBe(0);
+  expect(v.S.view).toBe('shelf');
+});
+for (const fault of ['503', 'timeout'])
+  it('offers a fresh request after ' + fault, async () => {
+    let release;
+    const v = visit(() =>
+      v.requests.length > 1
+        ? goodIndex()
+        : fault === '503'
+          ? Promise.resolve({ ok: false, status: 503 })
+          : new Promise((done) => {
+              release = done;
+            }),
+    );
+    await turn();
+    if (fault === 'timeout') {
+      const [timer, ms] = [...v.timers][0] || [];
+      expect(ms).toBe(8000);
+      timer();
+      await turn();
+    }
+    expect(v.S.view).toBe('reader');
+    expect(v.main.children.map((n) => n.textContent)).toContain(
+      'The text failed to load — please open it again.',
+    );
+    expect(v.D.archiveLoading).toBeUndefined();
+    v.main.children.find((n) => n.textContent === 'Try again').click();
+    await turn();
+    expect(v.requests).toEqual(Array(2).fill('data/articles/archive-index.json'));
+    expect(v.bodies).toEqual([articleId]);
+    release?.({ ok: true, json: () => ({ articles: [] }) });
+    await turn();
+    expect(v.D.archive.some((row) => row.id === articleId)).toBe(true);
+  });
+it('explains missing articles, including a hyphenated id, with a direct way to the shelf', async () => {
+  for (const id of ['wikinews-43815', 'wikinews:unknown', 'unknown']) {
+    const v = visit(goodIndex, id);
+    await v.boot;
+    await turn();
+    expect(v.requests.length).toBe(id.includes(':') ? 1 : 0);
+    expect(v.main.children.map((n) => n.textContent)).toContain('This article isn’t here.');
+    v.main.children.find((n) => n.textContent === 'Bookshelf').click();
+    expect(v.S.view).toBe('shelf');
   }
-  const query = '?read=wikinews%3A43815';
-  const request = ['data/articles/archive-index.json'];
-  expect(await visit(query)).toEqual([['wikinews:43815'], request]);
-  expect(await visit(query, false, false, true)).toEqual([[], request]);
-  expect(await visit(query, true)).toEqual([[], []]);
-  expect(await visit(query, false, true)).toEqual([[], []]);
-  expect(await visit('?read=wikinews-43815')).toEqual([[], []]);
-  expect(await visit('?read=bunki-graded-n5-morning')).toEqual([['bunki-graded-n5-morning'], []]);
+});
+it('keeps the retry route, standalone and ordinary shelf reads off the archive network', async () => {
+  const standalone = visit(goodIndex, articleId, true);
+  const retry = visit(goodIndex, articleId, false, true);
+  const known = visit(goodIndex, 'bunki-graded-n5-morning');
+  for (const v of [standalone, retry, known]) {
+    await v.boot;
+    expect(v.requests).toEqual([]);
+  }
+  expect(standalone.bodies).toEqual([]);
+  expect(retry.S.view).toBe('drift');
+  expect(known.S.passageId).toBe('bunki-graded-n5-morning');
 });
 
 it('a gloss opens a layer so the comparison stays mounted with its place and playback', () => {

@@ -4976,21 +4976,9 @@ async function boot() {
   await preparePendingReviewOnBoot();
   S.ready = true;
   const retryRouteRendered = restoreRetryRoute();
-  // A cold archive link needs the index before the same exact-id check as a shelf link.
-  const readDoor = retryRouteRendered ? null : params.get('read');
-  if (readDoor?.startsWith('wikinews:') && !window.__CORRIDOR_STANDALONE__ && !D.passages.some(row => row.id === readDoor))
-    await ensureArchiveIndex().catch(() => {});
-  const readRendered = !!readDoor && D.passages.some((row) => row.id === readDoor);
-  if (readRendered) withoutRoomTransition(() => openPassage(readDoor));
-  // with &word=<dictionary form>: the page of that word at its first occurrence in the article, as a tap on it would open
-  const wordDoor = readRendered ? params.get('word') : null;
-  if (wordDoor) {
-    const p = D.passages.find((row) => row.id === readDoor);
-    void ensureArticle(p).then(() => {
-      const index = p.tokens ? p.tokens.findIndex((token) => token.b === wordDoor) : -1;
-      if (index >= 0 && S.view === 'reader' && S.passageId === p.id && !S.stack.length) go(readerEntryNode(p.tokens[index], index, p), { instant: true });
-    }, () => {});
-  }
+  const readDoor = retryRouteRendered ? null : params.get('read'), readRendered = !!readDoor;
+  if (readRendered) withoutRoomTransition(() => openPassage(readDoor, { address: true, word: params.get('word') }));
+  // with &word= the reader opens the entry when its text arrives.
   document.body.dataset.ready = '1';
   // an address that names its own place (one of the skies, the other layout, the candidates' shelf) opens it; the open card waits for the next plain visit
   const namesPlace = ['kanji', 'deck', 'room', 'skydir', 'layout', 'pl'].some((name) => params.get(name));
@@ -5005,11 +4993,7 @@ async function boot() {
   whenIdle(() => warmWordArt(pageLoads.signal), { after: 600, timeout: 2000 });
 }
 
-/* ----------------------------------------------- lazy article loading
- * Each shelf row carries metadata + signals only. The article body (text,
- * tokens, paragraph starts) arrives from its own file on first open; a quiet
- * background queue warms the rest so search, examples, and the entry field
- * reach full strength without blocking the first paint. */
+// Shelf rows carry metadata. Fetch bodies on demand and warm the rest in the background.
 const bundledArticle = (p) => p.dayBody?.() ?? window.__CORRIDOR_BUNDLE__?.[`articles/${p.file.replace(/\.json$/, '')}`];
 
 async function ensureArticle(p) {
@@ -5162,21 +5146,20 @@ function completeExampleEnglish(anchor, owner, example = owner) {
 }
 
 /* --------------------------------------------------- 新聞アーカイブ
- * The frozen ja.wikinews archive, minted through the same pipeline as the
- * shelf (tokens + level signals per body) but carried apart from it: a
- * light index fetched only when the stack is opened, bodies fetched one
- * at a time on read. Rows merge into D.passages so the reader, search and
- * examples treat an archive article exactly like a shelf one. The
- * standalone single-file build does not carry the stack. */
+ * Merge archive rows once, bodies on demand. A late index must never overwrite a retry. */
 function ensureArchiveIndex() {
   if (D.archive) return Promise.resolve(D.archive);
   if (D.archiveLoading) return D.archiveLoading;
-  D.archiveLoading = fetch('data/articles/archive-index.json')
-    .then((res) => {
-      if (!res.ok) throw new Error(`archive-index → ${res.status}`);
-      return res.json();
-    })
-    .then((index) => {
+  const controller = new AbortController();
+  let timer;
+  const indexFile = fetch('data/articles/archive-index.json', { signal: controller.signal }).then(res => {
+    if (!res.ok) throw new Error(`archive-index → ${res.status}`);
+    return res.json();
+  });
+  D.archiveLoading = Promise.race([indexFile, new Promise((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error('archive-index timeout')); }, 8000);
+  })]).finally(() => clearTimeout(timer))
+    .then(index => {
       const known = new Set(D.passages.map((p) => p.id));
       D.archive = index.articles.filter((a) => !known.has(a.id));
       registerFurtherEditions(D.archive, 'archive');
@@ -5188,7 +5171,6 @@ function ensureArchiveIndex() {
     })
     .catch((err) => {
       delete D.archiveLoading;
-      // the index that failed settles a review face waiting for an archive capture's sentence (it stays printed)
       D.archiveFailed = true;
       settleShownFrontVoice();
       throw err;
@@ -6853,28 +6835,23 @@ function openPassage(id, anchor = null) {
   if (S.scaleVisit && S.scaleVisit.passageId !== id) S.scaleVisit = null;
   if (scaleReturn) { clearReaderReadings(); S.glossed = new Set(); requestScaleReturn(scaleReturn); }
   learningSourceVisit = scaleReturn?.learningSourceVisit || anchor?.visit || null;
-  // a running 聞く belongs to the passage it was started in: the glossary
-  // cross-ref door and the word sheet's この記事を読む door switch passages
-  // WITHOUT leaving the reader view, so the view-change guard never fires
+  // A passage change retires its voice and token marks even within the reader.
   if (S.passageId !== id) {
     stopReadAloud();
-    // reveal/gloss marks are keyed by token index: they belong to one passage and must not carry
-    // over to the same index in another (Codex D11-NAME-DOOR-REVIEW); a re-render of the same
-    // passage keeps them
     S.revealed = new Set();
     S.glossed = new Set();
   }
   readingVisits += 1;
   targetedReadingVisit = sourceAnchor ? readingVisits : -1;
-  S.passageId = id;
+  const visit = readingVisits, epoch = recordEpoch;
+  // Keep unverified addresses out of bookmarks and the learner's record.
+  S.readDoor = anchor?.address && !D.passages.some(row => row.id === id) ? { id, anchor } : null;
+  S.passageId = S.readDoor ? null : id;
   S.view = 'reader';
-  // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
   S.readerReturn = anchor?.returnView ? { view: anchor.returnView, passageId: id, ...(today ? { today } : {}) } : null;
-  // an article you have visited opens where you left it, like a bookmark
-  S.readerScroll = scaleReturn ? scaleReturn.scroll : S.readerPos[id] || 0;
+  S.readerScroll = scaleReturn ? scaleReturn.scroll : S.readDoor ? 0 : S.readerPos[id] || 0;
   S.stack = [];
   S.loadError = false;
-  const epoch = recordEpoch;
   const restoreAnchor = () => {
     if (pendingReaderTarget !== restoreAnchor || recordEpoch !== epoch || S.stack.length ||
         S.view !== 'reader' || S.passageId !== id) return;
@@ -6901,24 +6878,33 @@ function openPassage(id, anchor = null) {
   render();
   window.scrollTo(0, S.readerScroll);
   if (sourceAnchor) requestAnimationFrame(pendingReaderTarget = restoreAnchor);
-  const p = passage();
-  if (p && !p.tokens) {
-    ensureArticle(p)
-      .then(() => {
-        if (S.view === 'reader' && S.passageId === id) {
-          render();
-          // the text just grew under us — restore the bookmark now it can hold
-          window.scrollTo(0, S.readerScroll);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        if (S.view === 'reader' && S.passageId === id) {
-          S.loadError = err?.notHere ? 'not-here' : true;
-          render();
-        }
-      });
-  }
+  const current = () => visit === readingVisits && epoch === recordEpoch && S.view === 'reader' &&
+    (S.readDoor ? S.passageId === null && S.readDoor.id === id : S.passageId === id);
+  const load = async () => {
+    const pending = S.readDoor;
+    if (pending) {
+      if (id.startsWith('wikinews:') && !window.__CORRIDOR_STANDALONE__) await ensureArchiveIndex();
+      if (!current()) return;
+      if (!D.passages.some(row => row.id === id)) { S.loadError = 'missing'; render(); return; }
+      S.readDoor = null;
+      S.passageId = id;
+      S.readerScroll = S.readerPos[id] || 0;
+    }
+    const p = passage();
+    if (!p) return;
+    const waiting = !p.tokens;
+    if (waiting) await ensureArticle(p);
+    if (!current()) return;
+    if (pending || waiting) {
+      render();
+      window.scrollTo(0, S.readerScroll);
+    }
+    const index = anchor?.word ? p.tokens?.findIndex(token => token.b === anchor.word) : -1;
+    if (index >= 0 && !S.stack.length) go(readerEntryNode(p.tokens[index], index, p), { instant: true });
+  };
+  if (S.readDoor || !passage()?.tokens || anchor?.word) load().catch(err => {
+    if (current()) { S.loadError = err?.notHere ? 'not-here' : true; render(); }
+  });
 }
 
 /* --------------------------------------------------------------- helpers */
@@ -16380,14 +16366,37 @@ function readerMarksControl(main = null) {
   return button;
 }
 
+function readerWait(main, p, reader) {
+  const wait = el('div', 'note');
+  const missing = S.loadError === 'missing';
+  wait.textContent = missing ? tx('この記事はここにありません。', 'This article isn’t here.')
+    : S.loadError === 'not-here'
+    ? tx('この本文は、まだこの端末にありません。インターネットにつないだまま、アプリの窓をすべて閉じて、もう一度ひらいてください。',
+      'This text is not on this device yet. While you are online, close every window of the app, then open it again.')
+    : S.loadError
+    ? tx('本文を読み込めなかった。もう一度ひらいてください。', 'The text failed to load — please open it again.')
+    : tx('本文を読み込んでいる…', 'Fetching the text…');
+  if (reader) main.append(reader);
+  main.append(wait);
+  if (S.loadError === 'not-here') void offerNewVersion(wait, p.id);
+  if (!S.loadError || S.loadError === 'not-here') return;
+  const action = el('button', 'chip', missing ? tx('本棚', 'Bookshelf') : tx('もう一度', 'Try again'));
+  const door = S.readDoor;
+  action.type = 'button';
+  action.addEventListener('click', () => {
+    if (!action.isConnected || S.view !== 'reader' || S.readDoor !== door) return;
+    if (missing) back();
+    else withoutRoomTransition(() => openPassage(door?.id ?? p.id, door?.anchor));
+  });
+  main.append(action);
+}
+
 function renderReader(main) {
   main.toggleAttribute('data-hide-word-marks', quietWordMarksEpoch === recordEpoch);
   readerTokenPainters.clear();
   const p = passage();
-  if (!p) {
-    S.view = 'shelf';
-    return renderShelf(main);
-  }
+  if (!p && S.readDoor) return readerWait(main);
+  if (!p) { S.view = 'shelf'; return renderShelf(main); }
   if (learningSourceVisit) {
     const back = el('button', 'chip', learningSourceBackLabel()); back.type = 'button'; back.id = 'reader-source-back';
     back.addEventListener('click', leaveBundledSourceVisit); main.append(back);
@@ -16401,21 +16410,12 @@ function renderReader(main) {
     main.append(door);
     }
   }
-  // The reader opens on picture → title → one quiet instrument line → text (review round 2 #7: the
-  // explainer, the tip box, the UNREVIEWED pill and the voice placeholder were four things between the
-  // reader and the first sentence). The woodblock leads at its own crop, the way its shelf card shows it.
   const picture = readerPicture(p);
   if (picture) { picture.classList.add('reader-hero'); main.append(picture); }
-  // round 4 (John T4: "the top header, the background of the picture, th etitle, the subtitle, the
-  // explanaiton ... and the artile itslef ... are all the exact same ... beige"): the print sits on its
-  // own mat, and the title, its English line, the instrument line, the version switch and the one plain
-  // line of help stand together on a raised title card in front of it; the text has its own paper below
+  // Keep the picture on its own mat above the title card.
   const card = el('div', 'reader-card');
   main.append(card);
-  // the reader was the one view in bi mode that dropped the English title —
-  // the handle the learner chose the text by (E3 round-A, reader lens). It
-  // rides BESIDE the heading, the way the shelf card carries it, so the
-  // heading itself still reads as the Japanese title alone.
+  // Keep the English title beside the Japanese heading.
   const articleTitle = el('h1', 'view-title', readingTitle(p));
   articleTitle.dataset.uiContent = 'learning';
   if (picture) articleTitle.classList.add('on-hero');
@@ -16585,20 +16585,7 @@ function renderReader(main) {
   // a concealed one takes none (the gaps in 「ダマスカス 郊外」 were hidden readings still taking width)
   if (S.dials.furigana === 2) reader.classList.add('fg-always');
 
-  if (!p.tokens) {
-    // the article body is still arriving from its own file
-    const wait = el('div', 'note');
-    wait.textContent = S.loadError === 'not-here'
-      ? tx('この本文は、まだこの端末にありません。インターネットにつないだまま、アプリの窓をすべて閉じて、もう一度ひらいてください。',
-        'This text is not on this device yet. While you are online, close every window of the app, then open it again.')
-      : S.loadError
-      ? tx('本文を読み込めなかった。もう一度ひらいてください。', 'The text failed to load — please open it again.')
-      : tx('本文を読み込んでいる…', 'Fetching the text…');
-    main.append(reader, wait);
-    if (S.loadError === 'not-here') void offerNewVersion(wait, p.id);
-    return;
-  }
-
+  if (!p.tokens) return readerWait(main, p, reader);
   if (waitForReaderNameReadings(main, reader, p)) return;
 
   const paraBreaks = new Set(p.paras || []);
@@ -46080,6 +46067,7 @@ function crumbLine(parts) {
 function crumbRoom(parts, root) {
   const name = S.view === root || S.view === 'entry' || S.view === 'drift' ? null : roomName(S.view);
   if (name) parts.push(tx(...name));
+  if (S.view === 'reader' && !passage()) parts.push(scaleLabel('article'));
   if (S.view === 'reader' && passage()) {
     // an archive read names the stack it came from — its back door
     if (String(passage().file || '').startsWith('archive/')) parts.push(tx(...ROOM_NAMES.rooms.archive));
@@ -46142,6 +46130,7 @@ function render() {
   // A pending collection belongs to this visit; a nested return frame may
   // retain it, but leaving the room cannot redirect a later overview visit.
   if (S.view !== 'levels') pendingReferenceCollection = null;
+  if (S.view !== 'reader') S.readDoor = null;
   if (S.view !== 'tray') S.todayDetailHeld = false;
   // the strip and the layers belong to words this render replaces
   closeSealStrip();
