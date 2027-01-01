@@ -5,8 +5,10 @@
 // level from the short list's row of the same spelling, and the short list's いる is 要る, "to be needed".
 // The real dictionary files are read here, and the app's own functions run on them.
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { fakeDocument } from './support/fake-dom.mjs';
+import * as savePlaces from '../prototypes/corridor/modules/save-places.mjs';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { readerPlaces } from './reader-places.mjs';
@@ -79,6 +81,8 @@ function app({ complete = [], loaded = true, ...lists } = {}) {
     text: text || '',
     kids: [],
     dataset: {},
+    setAttribute() {},
+    addEventListener() {},
     append(...kids) {
       this.kids.push(...kids);
     },
@@ -99,6 +103,7 @@ const className = (rec) => host.WORD_FACT_POS[String(rec?.p || '').split(' · ')
 function table(word, rec, from = host) {
   const sheet = {
     kids: [],
+    querySelectorAll: () => [],
     append(...kids) {
       this.kids.push(...kids);
     },
@@ -588,5 +593,533 @@ describe('the table of forms', () => {
   it('comes to a listed word without a class once its entry is open: 超える', () => {
     expect(plain('超える')).toEqual(expect.arrayContaining(['超えます', '超えない']));
     expect(table('超える', host.lookup('超える'))).toEqual([]);
+  });
+});
+
+/** The app's own doors around a printed form: the quick look, the way a touch climbs, a page opening and Back, and what a
+ * look-up counts. Only the screen itself stands in: a small DOM, and a page that is a headword and its table. */
+const DOORS = [
+  corridorDeclarations('modules/dictionary.mjs', ['openPrintedForm'], ['openPrintedForm']),
+  corridorDeclarations('modules/word-entry.mjs', [
+    'openSlip',
+    'slipAllowed',
+    'standingSlip',
+    'slipHeadword',
+    'sheetDoorKey',
+    'findSheetDoor',
+    'rememberSheet',
+    'wordSaveFacts',
+    'noteSlipDepth',
+    'miniKanjiWeb',
+  ]),
+  corridorDeclarations('modules/capture.mjs', ['encounterIdentity', 'encounterPatch']),
+  corridorDeclarations('modules/drift.mjs', ['localDayOrdinal']),
+  corridorDeclarations('corridor.js', [
+    'ladderVisit',
+    'ladderCleanupGeneration',
+    'ladderOpening',
+    'ladderReturning',
+    'ladderRefreshing',
+    'ladderPages',
+    'ladderPointers',
+    'readingSlipSerial',
+    'readerSlipDive',
+    'miniAnchor',
+    'miniEntry',
+    'miniOnClose',
+    'miniDiving',
+    'miniDiveOnAnchor',
+    'slipSummons',
+    'SLIP_NODE',
+    'SLIP_OWN_MEANING',
+    'SENSE_BY_ANCHOR',
+    'SENSE_LATER',
+    'NODE_KIND',
+    'readerTicket',
+    'personalHost',
+    'deferredWordSheetRefreshNode',
+    'heroSource',
+    'keptPages',
+    'pageTransition',
+    'pageEpoch',
+    'encounterPending',
+    'encounterKey',
+    'metReadable',
+    'saveMemoryWritable',
+    'nonEmptyString',
+    'plainRecord',
+    'copyRecordWith',
+    'setOwnRecordValue',
+    'kanaReadingKey',
+    'entryKanaIndex',
+    'noteEncounter',
+    'noteBoxOpened',
+    'activateWordLadder',
+    'ladderGlossRung',
+    'clearWordLadder',
+    'foldWordLadder',
+    'diveFromSlip',
+    'slipDive',
+    'removeMini',
+    'slipWordDisplay',
+    'showMini',
+    'wordKanjiContext',
+    'go',
+    'enterWord',
+    'recede',
+    'wordPlaceKey',
+    'wordViewItems',
+    'indexWordPlaces',
+  ]),
+].join('\n');
+const nothing = () => {};
+
+/** An open word page of the app. `page` is the entry on it; `compose` draws it, as the app does for every mount. */
+function openPage(page, { lang = 'en', furigana = 1, tables = 1, doors = DOORS, ...own } = {}) {
+  const { doc, el: element } = fakeDocument();
+  const el = (tag, name, text) => element(tag, name || '', text ?? '');
+  const tx = (ja, en) => (lang === 'ja' ? ja : en);
+  const record = {
+    taken: [],
+    lists: {},
+    srs: {},
+    revlog: [],
+    obslog: [],
+    stats: {},
+    deepWords: {},
+  };
+  const S = { ...record, stack: [page], view: 'shelf', lang, dials: { furigana } };
+  const seen = { writes: [], lookups: [], copied: [] };
+  const app = el('main');
+  app.id = 'app';
+  doc.body.append(app);
+  const context = createContext({
+    ...guide,
+    ...savePlaces,
+    S,
+    D: {
+      dict,
+      words,
+      kanji: { 登: { m: 'climb' }, 録: { m: 'record' }, 問: { m: 'question' }, 行: { m: 'going' } },
+      dictionaryIndex: index,
+      dictionaryMode: 'main',
+      dictionaryState: 'ready',
+      dictionaryDetails: details,
+      dictionaryBySeq: byNumber,
+      dictionaryByForm: new Map(),
+      dictionaryCompleteForms: new Set(),
+    },
+    document: doc,
+    window: doc,
+    CSS: { escape: (text) => text },
+    $: (selector) => doc.querySelector(selector),
+    el,
+    tx,
+    bi: () => lang !== 'ja',
+    withEn: (node) => node,
+    queueMicrotask: nothing,
+    setTimeout: nothing,
+    getComputedStyle: () => ({ visibility: 'visible', display: 'block', opacity: '1' }),
+    // the record: what a press writes, and the look-up the study engine hears of
+    recordWritable: () => true,
+    commitStorePatch: async (change) => {
+      const patch = change(S);
+      seen.writes.push(Object.keys(patch));
+      Object.assign(S, patch);
+      return true;
+    },
+    whenStudyEngineSettled: (use) => use(),
+    getCorridorStudyBridge: () => ({ addCapture: (row) => seen.lookups.push(row) }),
+    copyReaderText: (text) => seen.copied.push(text),
+    // the one page under the slip, mounted as the page layer mounts it: its height, then the door it was left by
+    renderLayer: ({ prebuilt }) => {
+      doc.getElementById('sheet')?.remove();
+      context.removeMini();
+      const top = S.stack.at(-1);
+      if (top) mount(prebuilt || compose(top), top);
+    },
+    layerPathFor: () => true,
+    readingVisible: null,
+    calendarPress: () => null,
+    calendarMember: () => false,
+    dressStage: () => null,
+    inlineWordReading: (anchor) => {
+      anchor.dataset.read = '1';
+      return () => delete anchor.dataset.read;
+    },
+    wordCaptureState: () => 'new',
+    readyTokenReading: nothing,
+    mainParts: () => [],
+    wwSlipNode: () => null,
+    saveOne: ({ label }) => Object.assign(el('button', 'save-one'), { saves: label }),
+    paintMiniPath: nothing,
+    miniKanjiReadings: nothing,
+    resolveKanjiContext: () => null,
+    closeSealStrip: () => true,
+    focusProseWord: (word) => word.focus(),
+    wordVoice: () => 'off',
+    keyboardActivated: () => false,
+    pageCutAllowed: () => false,
+    scaleNodeBelongs: () => false,
+    takePrebuiltPage: () => null,
+    readerTicketSheetCandidate: () => null,
+    kanjiCourseReferenceHelp: () => null,
+    owns: Object.hasOwn,
+    radicalVisits: { depart: () => null },
+    heroOf: () => null,
+    glyphBox: () => null,
+    referenceLibrary: null,
+    voiceLayer: null,
+    sealStrip: null,
+    sealPending: null,
+    recordEpoch: 0,
+    ...Object.fromEntries(
+      `closeVocabularyListPopover retireStage finishPageTransition syncChromeKeep refreshLadderRoom syncWalkSentinel
+       keepFloatingBeside schedulePagePrebuild sampleTransition sampleWhere rememberScaleEntry keepScroll invokerKey
+       readerTicketCommitSheet readerTicketReturned clearReaderSummons clearReaderReadings returnScroll
+       restoreDialogInvoker flushDeferredWordSheetRefresh ownSentenceExample checkReaderGlide flyWord`
+        .split(/\s+/u)
+        .map((name) => [name, nothing]),
+    ),
+    ...own,
+  });
+  runInContext(code, context);
+  runInContext(doors, context);
+  const live = (name) => runInContext(name, context);
+  const compose = (node) => {
+    const sheet = el('div', 'sheet');
+    sheet.id = 'sheet';
+    sheet.append(Object.assign(el('button', '', '‹'), { id: 'sheet-back' }));
+    sheet.append(el('h2', 'headword', node.id));
+    if (node.t === 'word')
+      for (let n = 0; n < tables; n += 1)
+        context.renderConjugation(
+          sheet,
+          node.id,
+          context.lookup(node.id, node.seq, node.reading).p,
+        );
+    return sheet;
+  };
+  const mount = (sheet, node) => {
+    app.append(sheet);
+    sheet.scrollTop = node.sheetScroll || 0;
+    (
+      context.findSheetDoor(sheet, S.sheetReturnFocus) || sheet.querySelector('#sheet-back')
+    ).focus();
+  };
+  mount(compose(page), page);
+  const forms = (sheet = doc.getElementById('sheet')) => sheet.querySelectorAll('.conj-form');
+  const slip = () => doc.getElementById('mini');
+  const text = (selector) => slip()?.querySelector(selector)?.textContent ?? null;
+  return {
+    S,
+    doc,
+    record,
+    seen,
+    context,
+    compose,
+    mount,
+    live,
+    forms,
+    slip,
+    text,
+    sheet: () => doc.getElementById('sheet'),
+    form: (printed) => forms().find((button) => button.textContent === printed),
+    /** A finger (1) or the keyboard (0) on it. */
+    press: (button, detail = 1) => {
+      button.focus();
+      button.dispatch('click', { detail });
+    },
+    /** What the slip says: its word, its reading, its meaning. */
+    says: () => slip() && ['.mini-word', '.mini-reading', '.mini-gloss'].map(text),
+    /** Back, as the app asks it: the slip folds first, then the page goes. True when something on the screen changed. */
+    back: () => {
+      const before = [!!slip(), S.stack.length].join();
+      if (!context.foldWordLadder()) context.recede();
+      return [!!slip(), S.stack.length].join() !== before;
+    },
+  };
+}
+
+describe('a form in the table can be touched', () => {
+  const BE = { t: 'word', id: 'いる', seq: '1577980', reading: 'いる' };
+  const NEED = { t: 'word', id: 'いる', seq: '1546640', reading: 'いる' };
+  const REGISTER = { t: 'word', id: '登録', reading: 'とうろく' };
+  const seqOf = (word, reading) =>
+    String(byForm.get(word).find((row) => row[5].includes(reading))[0]);
+  const ENDS = ['します', 'して', 'した', 'しない', 'できる', 'すれば', 'しよう', 'される'];
+
+  it('all eight forms of 登録 are buttons, and the table reads as it did, in both languages', () => {
+    for (const [lang, labels] of [
+      ['ja', 'ます形 て形 た形 ない形 可能 ば形 意向形 受身'],
+      [
+        'en',
+        'ます形polite て形te-form た形past ない形negative 可能potential ば形conditional 意向形volitional 受身passive',
+      ],
+    ]) {
+      const { sheet, forms } = openPage({ ...REGISTER }, { lang });
+      const rows = sheet().querySelectorAll('.conj-table > .conj-row');
+      expect(rows.map((row) => row.children.map((cell) => cell.textContent))).toEqual(
+        labels.split(' ').map((label, at) => [label, `登録${ENDS[at]}`]),
+      );
+      expect(forms().map(({ tagName, type }) => `${tagName} ${type}`)).toEqual(
+        ENDS.map(() => 'BUTTON button'),
+      );
+    }
+  });
+
+  it('one press says the form as printed, its own reading, its word’s meaning and which form it is', () => {
+    const wanted = [
+      [REGISTER, ENDS.map((end) => [`登録${end}`, `とうろく${end}`]), 'registration'],
+      [
+        { t: 'word', id: '問う' },
+        [
+          ['問うて', 'とうて'],
+          ['問わない', 'とわない'],
+        ],
+        'to ask',
+      ],
+      [
+        { t: 'word', id: '行く' },
+        [
+          ['行って', 'いって'],
+          ['行かない', 'いかない'],
+        ],
+        'to go',
+      ],
+      // the same spelling read ゆく: the て form is いって all the same, the others follow ゆ
+      [
+        { t: 'word', id: '行く', seq: seqOf('行く', 'ゆく'), reading: 'ゆく' },
+        [
+          ['行って', 'いって'],
+          ['行った', 'いった'],
+          ['行かない', 'ゆかない'],
+        ],
+        'to go',
+      ],
+      // a word in kana does not say itself twice
+      [
+        BE,
+        [
+          ['いて', null],
+          ['いない', null],
+        ],
+        'to be (of animate objects)',
+      ],
+    ];
+    for (const [page, forms, meaning] of wanted)
+      for (const [form, reading] of forms)
+        for (const furigana of [0, 1, 2])
+          for (const detail of [1, 0]) {
+            const at = openPage({ ...page }, { furigana });
+            const button = at.form(form);
+            at.press(button, detail);
+            expect([form, at.says()]).toEqual([
+              form,
+              [form, reading, expect.stringContaining(meaning)],
+            ]);
+            const [label, name] = button.parentElement.children[0].childNodes.map(
+              (n) => n.textContent,
+            );
+            expect(at.text('.mini-note')).toBe(`${page.id} · ${label} · ${name}`);
+            at.slip().querySelector('.mini-copy').click();
+            expect(at.seen.copied).toEqual([form]);
+            // the keyboard goes into the slip, a finger leaves it on the form
+            expect(at.doc.activeElement).toBe(detail ? button : at.slip());
+            expect(button.dataset.read).toBe(undefined);
+          }
+    const ja = openPage({ ...REGISTER }, { lang: 'ja' });
+    ja.press(ja.form('登録して'));
+    expect(ja.text('.mini-note')).toBe('登録のて形');
+  });
+
+  it('says the meaning that stands on the page: the sense its sentence uses, or the one a search found', () => {
+    const ask = { t: 'word', id: '問う', seq: seqOf('問う', 'とう'), reading: 'とう' };
+    for (const [found, meaning] of [
+      [{}, 'to ask'],
+      [{ sense: { seq: ask.seq, k: 1 } }, 'to blame (someone) for'],
+      [{ matchedGloss: 'to doubt' }, 'to doubt'],
+    ]) {
+      const at = openPage({ ...ask, ...found });
+      at.press(at.form('問うて'));
+      expect(at.says()).toEqual(['問うて', 'とうて', meaning]);
+    }
+  });
+
+  it('いる "to be" and いる "to be needed" never say each other’s meaning, a form left over from the page before says nothing', () => {
+    for (const [page, other, meaning, forms] of [
+      [BE, NEED, 'to be (of animate objects)', ['いて', 'いれば', 'いられる']],
+      [NEED, BE, 'to be needed', ['いって', 'いれば', 'いられる']],
+    ])
+      for (const form of forms) {
+        const at = openPage({ ...page });
+        const button = at.form(form);
+        at.press(button);
+        expect(at.says()).toEqual([form, null, meaning]);
+        at.press(button);
+        // the other entry's page is on top and this table is still drawn
+        at.S.stack = [{ ...other }];
+        at.press(button);
+        expect([form, at.says()]).toEqual([form, null]);
+        // and its own page has come: the old button is off the screen
+        at.sheet().remove();
+        at.mount(at.compose(at.S.stack[0]), at.S.stack[0]);
+        at.press(button);
+        expect([form, at.says()]).toEqual([form, null]);
+        // a page of another word, or of no word, neither
+        for (const top of [{ t: 'word', id: '別' }, { t: 'kanji', id: '録' }, undefined]) {
+          const on = openPage({ ...page });
+          const old = on.form(form);
+          on.S.stack = top ? [top] : [];
+          on.press(old);
+          expect(on.says()).toBe(null);
+        }
+        expect(at.seen.writes.length).toBe(2);
+      }
+  });
+
+  it('the word is open already: a second press, Back and Escape all end on its one page, at the same height', () => {
+    for (const close of ['press', 'keyboard', 'back', 'escape', 'headword']) {
+      const at = openPage({ ...REGISTER });
+      const [page] = at.S.stack;
+      const sheet = at.sheet();
+      sheet.scrollTop = 1312;
+      const button = at.form('登録できる');
+      at.press(button, close === 'keyboard' ? 0 : 1);
+      expect(at.says()?.[0]).toBe('登録できる');
+      if (close === 'press') at.press(button);
+      else if (close === 'keyboard') at.press(button, 0);
+      else if (close === 'back') expect(at.back()).toBe(true);
+      else if (close === 'escape') at.slip().dispatch('keydown', { key: 'Escape' });
+      else {
+        // the slip's own word is no way to a second copy of this page
+        at.slip().querySelector('.mini-word').click();
+        if (at.slip()) at.back();
+      }
+      expect([close, at.says(), at.S.stack.length]).toEqual([close, null, 1]);
+      expect(at.S.stack[0]).toBe(page);
+      expect(at.sheet()).toBe(sheet);
+      expect(sheet.scrollTop).toBe(1312);
+      expect(at.doc.activeElement).toBe(button);
+      // nothing is left to fold: the next Back is the page's own
+      expect(button.dataset.ladderRung).toBe(undefined);
+      expect([close, at.back(), at.S.stack.length]).toEqual([close, true, 0]);
+    }
+  });
+
+  it('on to a kanji from the slip and Back: the same form, at the same height, on a kept page and on one drawn again', () => {
+    for (const redrawn of [false, true]) {
+      const from = { from: { passage: 'example', index: 509 }, contextSurface: '登録' };
+      const at = openPage({ ...REGISTER, ...from, sourceContext: { id: 'shelf' } });
+      const [page] = at.S.stack;
+      at.sheet().scrollTop = 1312;
+      at.press(at.form('登録しよう'));
+      expect(at.says()?.[0]).toBe('登録しよう');
+      // the sentence the word was opened in stays the page's, and goes along to the kanji
+      expect(page).toEqual({ ...REGISTER, ...from, sourceContext: { id: 'shelf' } });
+      at.slip().querySelector('.mini-kanji-row').click();
+      expect(at.S.stack.map((node) => node.id)).toEqual(['登録', '登']);
+      expect(at.S.stack[1].sourceContext).toEqual({ id: 'shelf' });
+      expect(at.says()).toBe(null);
+      if (redrawn) runInContext('pageEpoch += 1', at.context);
+      expect(at.back()).toBe(true);
+      expect(at.S.stack).toEqual([page]);
+      expect(at.sheet().scrollTop).toBe(1312);
+      expect(at.doc.activeElement).toBe(at.form('登録しよう'));
+      // and it can be touched again
+      at.press(at.doc.activeElement);
+      expect(at.says()?.[0]).toBe('登録しよう');
+    }
+  });
+
+  it('two tables at once: no name stands twice, and each form is found again as itself', () => {
+    const at = openPage({ ...REGISTER }, { tables: 2 });
+    const ids = (root) => root.querySelectorAll('*').flatMap((node) => node.id || []);
+    const second = () => at.forms().filter((button) => button.textContent === '登録して')[1];
+    expect(ids(at.doc.body)).toEqual([...new Set(ids(at.doc.body))]);
+    at.press(second());
+    expect(at.says()?.[0]).toBe('登録して');
+    at.slip().querySelector('.mini-kanji-row').click();
+    runInContext('pageEpoch += 1', at.context);
+    at.back();
+    expect(at.doc.activeElement).toBe(second());
+    // an answer that arrives draws the page again under the finger: every form has its one twin
+    const fresh = at.compose(at.S.stack[0]);
+    const [before, after] = [at.sheet(), fresh].map((root) => at.context.indexWordPlaces(root));
+    expect(at.forms().map((button) => after.byKey.get(before.byElement.get(button)))).toEqual(
+      at.forms(fresh),
+    );
+    // a second page of the word beside it
+    at.doc.body.append(Object.assign(fresh, { id: 'beside' }));
+    fresh.querySelector('#sheet-back').remove();
+    expect(ids(at.doc.body)).toEqual([...new Set(ids(at.doc.body))]);
+  });
+
+  it('a press counts as a look at the word, as any other quick look does, and keeps, grades and dates nothing', () => {
+    const at = openPage({ ...REGISTER });
+    at.press(at.form('登録して'));
+    const other = openPage({ ...REGISTER });
+    const beside = other.sheet().querySelector('.headword');
+    other.context.openSlip({ ...REGISTER }, { anchor: beside, readingVisible: () => true });
+    // the box he opened, and the day he met the word: 登録, never 登録して
+    expect(at.seen.writes).toEqual([['saveMemory'], ['met']]);
+    expect(at.seen.writes).toEqual(other.seen.writes);
+    expect(at.S.saveMemory).toEqual(other.S.saveMemory);
+    expect(at.S.saveMemory.opened).toEqual({ 'word:登録': 1 });
+    expect(at.S.met).toEqual(other.S.met);
+    expect(Object.keys(at.S.met.entries)).toHaveLength(1);
+    // the look-up the study engine hears of names the form that was touched, and the word it belongs to
+    const heard = ({ ts, ...row }) => (expect(ts).toBeGreaterThan(0), row);
+    expect(at.seen.lookups.map(heard)).toEqual(
+      other.seen.lookups.map((row) => ({ ...heard(row), surface: '登録して' })),
+    );
+    expect(at.seen.lookups[0].lemma).toBe('登録');
+    for (const [name, was] of Object.entries(at.record))
+      expect([name, at.S[name]]).toEqual([name, was]);
+    // the slip has no Save: it would file the card of 登録 under the name 登録して. The page's own bar saves the word.
+    expect(at.slip().querySelector('.save-one')).toBe(null);
+    // closing it and touching it again is another box and no other day
+    at.press(at.form('登録して'));
+    at.press(at.form('登録して'));
+    expect(at.seen.writes).toEqual([['saveMemory'], ['met'], ['saveMemory']]);
+  });
+
+  it('every form of every word in the short list is said with the ending it is printed with', () => {
+    const said = [];
+    const at = openPage(
+      { ...REGISTER },
+      {
+        openSlip: nothing,
+        doors: `${DOORS}\nopenSlip = (node, options) => heard(node, options);`,
+        heard: (node, { look }) => said.push([node, look]),
+      },
+    );
+    const hira = at.context.kataToHira;
+    const wrong = [];
+    let count = 0;
+    for (const [word, rows] of byForm)
+      for (const row of rows) {
+        const page = { t: 'word', id: word, seq: String(row[0]) };
+        // where the page was left is the page's own: the slip stands for the word alone
+        at.S.stack = [{ ...page, sheetScroll: 1312, returnFocus: { id: 'sheet-back' } }];
+        const sheet = at.compose(page);
+        for (const button of at.forms(sheet)) {
+          count += 1;
+          const form = button.textContent;
+          button.click();
+          const [node, look] = said.pop() || [];
+          const kana = /[ぁ-ヺー]*$/u.exec(form)[0];
+          const right =
+            Object.keys(node || {}).join() === 't,id,reading,seq' &&
+            node.seq === page.seq &&
+            look.label === form &&
+            hira(look.reading).endsWith(hira(kana)) &&
+            (kana === form || look.reading.startsWith(node.reading[0])) &&
+            (kana === form ? look.reading === form : /^[ぁ-ヺー]+$/u.test(look.reading));
+          if (!right) wrong.push(`${form}: ${look?.reading}`);
+        }
+      }
+    expect(count).toBeGreaterThan(20_000);
+    expect(wrong).toEqual([]);
   });
 });
