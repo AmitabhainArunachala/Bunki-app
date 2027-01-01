@@ -87,7 +87,7 @@ jobs:
     # chose 50 minutes. 2026-12-21: the unit tests are split over parts (about 15 minutes each).
     # 2026-12-26: run 51808879720, before the split, was cut off at 50 minutes after all 343 unit files, the lint,
     # the format check and the walk had passed (unit step 47 min on a slow runner). The cap is 75, for each part.
-    timeout-minutes: 75
+    timeout-minutes: ${{ matrix.part == 9 && 5 || 75 }}
     steps:
       - &core-folders
         name: Name the build and report folders outside the checkout
