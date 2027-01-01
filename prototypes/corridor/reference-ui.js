@@ -23,7 +23,7 @@
     return element;
   };
 
-  function create({ catalog, tx, onChange, onOpen, onExit, onStudy, onMock, onSearch, getReturnLabel, getTaken, note, roomName }) {
+  function create({ catalog, tx, onChange, onOpen, onExit, onStudy, onMock, onSearch, getReturnLabel, getTaken, note, roomName, wordCaption }) {
     // the one honest note (contract §5), from the host; without one the element is drawn without its words
     const honest = (kind) => { if (note) return note(kind); const line = node('p', 'note'); line.dataset.kind = kind; return line; };
     /** A row's readings: every reading (Kanji-trust K01); one only the official 2010 table gives is starred. */
@@ -477,9 +477,13 @@
         row.dataset.entryType = type;
         row.append(node('span', 'reference-entry-number', number(result.start + index)));
         const content = node('span', 'reference-entry-content');
+        const caption = type === 'word' && wordCaption?.(entry);
+        const head = node('span', 'reference-entry-headword', entry.missingGlyph
+          ? tx(`字形未収録 (${entry.id})`, `Glyph not supplied (${entry.id})`) : caption?.first || entry.text || entry.id);
+        if (caption?.other) head.append(node('span', 'headword-alt', '／' + caption.other));
         content.append(
-          node('span', 'reference-entry-headword', entry.missingGlyph ? tx(`字形未収録 (${entry.id})`, `Glyph not supplied (${entry.id})`) : entry.text || entry.id),
-          readingCell(entry),
+          head,
+          readingCell(caption || entry),
           node('span', 'reference-entry-meaning', (entry.completeMeanings || entry.meanings)?.length
             ? (entry.completeMeanings || entry.meanings).join('; ')
             : tx('意味未収録', 'Meaning not supplied')),
