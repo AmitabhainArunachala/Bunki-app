@@ -419,6 +419,59 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       );
     }
   });
+  it.each([true, false])(
+    'finds every saved grammar card by either meaning, never by its example (English shown %s)',
+    async (english) => {
+      const { fakeDocument: makeDocument } = await import('./support/fake-dom.mjs');
+      const notes = 'modules/grammar-notes.mjs';
+      const browse = [
+        corridorDeclarations('corridor.js', [
+          'GRAMMAR',
+          'BROWSE_FILTERS',
+          'BROWSE_SORTS',
+          'renderBrowse',
+        ]),
+        existsSync(new URL(notes, CORRIDOR)) ? corridorDeclarations(notes, ['GRAMMAR_NOTES']) : '',
+        corridorDeclarations('modules/learner.mjs', ['mergeGrammar']),
+        corridorDeclarations('modules/worlds.mjs', ['GRAMMARS']),
+        corridorDeclarations('modules/study-host.mjs', ['reviewBack']),
+        'D.grammar = mergeGrammar(entries); renderBrowse',
+      ].join('\n');
+      const { doc, el } = makeDocument();
+      const D = {};
+      const S = { srs: {} };
+      const render = vm.runInNewContext(browse, {
+        D,
+        S,
+        entries: json('data/original/grammar-v11.json').entries,
+        document: doc,
+        el: (tag, name, text) => el(tag, name || '', text ?? ''),
+        biLabel: (tag, name, ja) => el(tag, name, ja),
+        withEn: (node) => node,
+        bi: () => english,
+        tx: (ja, en) => (english ? en : ja),
+        srsKey: (kind, id) => `${kind}:${id}`,
+        srsDueItems: () => [],
+        srsRoomBack: () => {},
+        trayLine: ({ id }) => el('div', 'card', id),
+      });
+      S.taken = D.grammar.map(({ id, p }) => ({ t: 'grammar', id, label: p }));
+      const page = el('main');
+      render(page);
+      const box = page.querySelector('#browse-q');
+      const found = (words) => {
+        box.value = words;
+        box.dispatch('input');
+        return page.querySelectorAll('.card').map((card) => card.textContent);
+      };
+      for (const { id, mEn, mJa, ex } of D.grammar) {
+        expect(found(mEn), id).toContain(id);
+        if (mJa) expect(found(mJa), id).toContain(id);
+        expect(found(ex[0].en), id).not.toContain(id);
+        expect(found(ex[0].ja), id).not.toContain(id);
+      }
+    },
+  );
   it('a grammar point without a Japanese definition or an explanation shows no empty line for them', async () => {
     const bare = { ...both, mJa: '', note: undefined };
     const card = await reviewCard({ kind: 'grammar', word: point.id, grammars: [bare] });
