@@ -119,6 +119,8 @@ const SHELL = [
   'modules/library.mjs',
   // the second encounter's leaves, index and evidence travel with the install
   'modules/paper-quest.mjs',
+  'modules/room-host.mjs',
+  'modules/rooms/page-light/index.mjs',
   'modules/page-light.mjs',
   'modules/second-encounter.mjs',
   'modules/reading-leaves.mjs',

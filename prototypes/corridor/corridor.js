@@ -1,3 +1,5 @@
+import { pageLightHost } from './modules/room-host.mjs';
+import { createPageLightRoom } from './modules/rooms/page-light/index.mjs';
 import { calendarPlan, calendarExcerpt } from './modules/calendar-context.mjs';
 import { calendarSlots, calendarView, calendarPress, calendarMember } from './modules/calendar-display.mjs';
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
@@ -8453,7 +8455,8 @@ function renderSourceInboxEntries(main, inbox) {
 let learningSourceVisit = null;
 // Three Lost Bookmarks and Hold to the light live only on the caller's navigation frame.
 let paperQuestController = null;
-let pageLightController = null;
+const pageLightController = createPageLightRoom(pageLightHost(() => ({ S, D, el, tx, bi, personalHost, learningSourceVisit, worldPickerEls, recordReady, getCorridorStudyBridge,
+  savedAnswerFor, cancelExcerptPlayback, voiceLayer, articleNarration, playNarratedExcerpt, ensureArticle, roomTransition, learningSourceCaller, openPassage, back, render })));
 function leavePaperQuestForTab() {
   const first = S.navigationReturns.findIndex(frame => frame.paperQuest || frame.pageLight);
   if (first === -1) return null;
@@ -8758,295 +8761,6 @@ function renderPaperQuest(main, load = () => import('./modules/paper-quest.mjs')
       retry.type = 'button';
       retry.addEventListener('click', start, { once: true });
       host.replaceChildren(el('p', '', tx('本を開けませんでした。', 'The books couldn’t open.')), retry, leave);
-      retry.focus();
-    }
-  };
-  void start();
-}
-
-function renderPageLight(main, load = async () => Object.assign({},
-  ...await Promise.all([
-    import('./modules/page-light.mjs'),
-    import('./modules/reading-light.mjs'),
-    import('./modules/encounter-evidence.mjs'),
-    // Only the fresh invitation asks another text to speak; a comparison never loads it.
-    ...(S.navigationReturns.at(-1)?.pageLight?.intent === 'fresh'
-      ? [import('./modules/reading-invitation.mjs')] : []),
-  ]))) {
-  const visit = S.navigationReturns.at(-1)?.pageLight;
-  const host = el('div');
-  host.id = 'page-light-host'; host.dataset.japaneseLookup = 'off';
-  main.append(host);
-  let actionSerial = 0, ownsAudio = false;
-  // This host is still the mounted, topmost page-light frame.
-  const current = () => host.isConnected && S.view === 'page-light' && !!visit && !personalHost &&
-    visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch) &&
-    (!visit.current || visit.current());
-  // Both rooms leave as soon as a test, quiz, pending
-  // review or another return frame takes ownership. Its own frame is the one it stands in.
-  const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
-    'sentence-practice', 'contextdeck', 'dojo'];
-  const freshRoom = () => {
-    if (learningSourceVisit || S.aiQuiz || S.focus || S.review?.pending) return false;
-    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some((frame, index) => {
-      if (!frame || frame.door) return false;
-      if (frame.pageLight && index === frames.length - 1 && S.view === 'page-light') return false;
-      return frame.pageLight || frame.kanjiCourseReturn || frame.learningSourceVisit ||
-        frame.paperQuest || freshRoutes.includes(frame.view);
-    });
-  };
-  const live = () => current() && freshRoom();
-  const captures = () => {
-    try {
-      // Read apart from the Study engine's readiness: a cold start can schedule it after this view settles and never
-      // redraw. A paired adapter's warming bridge returns [] and must not borrow this frame's captures.
-      const bridge = typeof getCorridorStudyBridge === 'function' ? getCorridorStudyBridge() : null;
-      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures({ preserveClaims: visit.intent === 'fresh' }) : [];
-    } catch { return []; }
-  };
-  const readCaptures = () => (live() ? captures() : []);
-  const readTaken = () => (live() ? S.taken : []);
-  const savedAnswer = (...args) =>
-    (live() && typeof savedAnswerFor === 'function' ? savedAnswerFor(...args) : null);
-  const allowed = id => {
-    if (!live()) return false;
-    const row = D.passages?.find(article => article.id === id);
-    return !!row && !row.private && !row.personalHost && row.by !== 'sensei' &&
-      !row.sourceContext && !row.sourceContextRef && !row.hidden && row.published !== false &&
-      !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
-      !String(row.file || '').startsWith('archive/');
-  };
-  const stop = () => {
-    actionSerial += 1;
-    // Next also retires a reading started from a text selection.
-    if (ownsAudio) {
-      ownsAudio = false;
-      try { if (typeof cancelExcerptPlayback === 'function') cancelExcerptPlayback(); } catch { /* already stopped */ }
-    }
-    try { if (typeof voiceLayer !== 'undefined' && typeof voiceLayer.stop === 'function') voiceLayer.stop(); } catch { /* not ours */ }
-  };
-  const close = () => {
-    actionSerial += 1;
-    if (!host.isConnected || S.view !== 'page-light') return;
-    if (visit) back();
-    else { S.view = 'shelf'; render(); }
-  };
-  host.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || S.navOpen || S.stack.length || worldPickerEls) return;
-    event.preventDefault(); close();
-  });
-  const leave = el('button', 'chip', tx('戻る', 'Back'));
-  leave.type = 'button';
-  leave.addEventListener('click', close); host.append(leave);
-  if (!live()) {
-    host.prepend(el('p', '', tx('この読みを開けませんでした。', 'This reading couldn’t open.')));
-    return;
-  }
-  host.addEventListener('focusin', event => {
-    if (!live() || !visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
-    const y = visit.sourceY;
-    requestAnimationFrame(() => {
-      if (!live() || document.activeElement !== event.target || visit.sourceY !== y) return;
-      window.scrollTo(0, y);
-      delete visit.sourceY;
-      delete visit.focusId;
-    });
-  });
-  const unavailable = () => {
-    if (!current()) return;
-    pageLightController?.destroy();
-    pageLightController = null;
-    const message = el('p', '', tx('この二つの文章は今は開けません。', 'These two passages can’t be opened now.'));
-    message.setAttribute('role', 'status');
-    if (!live()) { host.replaceChildren(leave); leave.focus(); return; }
-    const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
-    retry.type = 'button';
-    retry.addEventListener('click', start, { once: true });
-    host.replaceChildren(message, retry, leave);
-    retry.focus();
-  };
-  const start = async () => {
-    if (!live()) return;
-    host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
-    try {
-      const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation, pagePair } = await load();
-      if (!live()) return;
-      if (visit.source?.pair) Object.assign(visit, pagePair(visit.source.pair));
-      const catalog = D.passages;
-      const articleFor = async entry => {
-        if (!live() || D.passages !== catalog) return null;
-        const id = typeof entry === 'string' ? entry : entry?.id;
-        const row = catalog.find(r => r.id === id);
-        if (!row || !allowed(id)) return null;
-        const article = await ensureArticle(row);
-        if (!(live() && D.passages === catalog && catalog.find(r => r.id === id) === row &&
-          article === row && allowed(id))) return null;
-        const film = D.filmSources?.get(article);
-        return film ? film.original() : article;
-      };
-      const displayAnchor = anchor => {
-        const film = D.filmSources?.get(D.passages.find(row => row.id === anchor.passage));
-        if (!film) return anchor;
-        return { ...anchor, quote: film.text(anchor.quote), offset: film.text(anchor.quote.slice(0, anchor.offset)).length };
-      };
-      const loadIndex = async () => {
-        if (!live()) return null;
-        try {
-          const response = await fetch('data/encounter-index.json');
-          const index = response.ok ? await response.json() : null;
-          return live() ? index : null;
-        } catch { return null; }
-      };
-      const getEvidence = input => {
-        if (!live()) return [];
-        const events = projectEncounterEvidence({
-          ...input, personalHost: false, captures: readCaptures(), taken: readTaken(),
-          savedAnswerFor: savedAnswer, freshInvitation: visit.intent === 'fresh',
-        });
-        return live() ? events : [];
-      };
-      // A deliberate Finish can rule out a destination. It never
-      // proves recognition or prevents reopening the original.
-      const freshTarget = id => live() && D.passages === catalog && !Object.hasOwn(S.readDone || {}, id);
-      const options = () => ({
-        mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
-        getArticle: articleFor, freshTarget, level: visit.level,
-        allowed, current: () => D.passages === catalog && live(),
-        loadIndex,
-        getEvidence,
-      });
-      // Only public anchors and the relation travel with this navigation
-      // frame. The selected identity is independent of its last ordinal.
-      const print = quote => quote.normalize('NFKC').replace(/\s/gu, '');
-      const remember = l => Object.freeze({
-        origin: Object.freeze({ ...l.origin }), target: Object.freeze({ ...l.target }),
-        key: l.key, relation: l.relation,
-      });
-      const bookmark = (active = visit.active, choices = visit.choices, revealed = !!visit.state?.revealed) =>
-        ({ choices, active, intent: visit.intent, revealed, personalized: visit.personalized === true });
-      let leaves;
-      if (visit.choices) {
-        leaves = await prepareReadingLight({ ...options(), resume: bookmark() });
-        if (!live()) return;
-        if (!leaves?.length) { unavailable(); return; }
-      } else if (visit.intent === 'fresh') {
-        if (visit.source == null) {
-          const invited = typeof readingInvitation === 'function' ? await readingInvitation({
-            mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
-            getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer,
-            current: () => D.passages === catalog && live(), allowed,
-            loadIndex, freshTarget, level: visit.level, includeOpening: true,
-            disclosedAt: quote => visit.lines?.indexOf(print(quote)) ?? -1,
-            finishedAt: id => live() && Object.hasOwn(S.readDone || {}, id) ? S.readDone[id] : null,
-          }) : null;
-          if (!live()) return;
-          if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
-            visit.source = invited.source;
-            visit.personalized = ['confused','kept','seen'].includes(invited.kind);
-            visit.reread = invited.reread === true;
-            leaves = invited.leaves;
-          }
-        } else {
-          leaves = await prepareReadingLight({ ...options(), unmarked: true });
-          if (!live()) return;
-        }
-      } else {
-        leaves = await prepareReadingLight(options());
-      }
-      if (!live()) return;
-      leaves = Array.isArray(leaves) ? leaves : [];
-      const choices = Object.freeze(leaves.map(remember));
-      if (choices.length) {
-        visit.choices = choices;
-        visit.active ??= choices[0];
-      }
-      const usable = choice => !!choice && D.passages === catalog && live() && allowed(choice.origin.passage) &&
-        allowed(choice.target.passage) && live();
-      const checkAnchor = anchor => verifyLightAnchor(anchor, {
-        ...options(), resume: bookmark(visit.active, [visit.active], true),
-      });
-      pageLightController = mountPageLight(host, {
-        leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
-        personalized: visit.personalized === true, reread: visit.reread === true,
-        focusId: visit.focusId, stop, onClose: close,
-        onChange(state) {
-          if (!live() || !choices[state.index]) return;
-          const choice = choices[state.index];
-          // Only a real plain → pair transition advances the slip. A front,
-          // restored pair, slider movement and closed or stale visit cannot.
-          if (visit.intent === 'fresh' && visit.lines && state.revealed === true &&
-              visit.state?.revealed === false && visit.state.index === state.index &&
-              visit.active === choice && state.identity?.intent === 'fresh' &&
-              ['origin', 'target'].every(side => ['passage', 'quote', 'offset', 'count', 'nth', 'word', 'reading', 'surface'].every(
-                key => state.identity[side]?.[key] === choice[side][key]))) {
-            for (const { quote } of [choice.origin, choice.target]) {
-              const key = print(quote), i = visit.lines.indexOf(key);
-              if (i >= 0) visit.lines.splice(i, 1);
-              visit.lines.push(key);
-              if (visit.lines.length > 12) visit.lines.shift();
-            }
-          }
-          visit.active = choice;
-          visit.state = state;
-        },
-        canListen: anchor => {
-          if (typeof voiceLayer?.canSayExcerpt === 'function') {
-            return voiceLayer.canSayExcerpt({
-              text: displayAnchor(anchor).quote, sourceId: anchor.passage, narration: articleNarration,
-            }) === true;
-          }
-          // Standalone bundles never load voiceLayer; keep their ordinary behaviour.
-          // Otherwise fail closed while voiceLayer is loading or unavailable, and let syncListen reveal verified controls.
-          return Boolean(typeof window !== 'undefined' && window.__CORRIDOR_BUNDLE__);
-        },
-        async confirmPage(index, commit) {
-          const choice = choices[index], serial = ++actionSerial;
-          if (!usable(choice)) { unavailable(); return; }
-          const rows = await prepareReadingLight({
-            ...options(), resume: bookmark(choice, [choice], false),
-          });
-          if (serial !== actionSerial) return;
-          if (!usable(choice) || rows.length !== 1) { unavailable(); return; }
-          commit(rows[0]);
-        },
-        listen(anchor, button) {
-          void (async () => {
-            const serial = ++actionSerial;
-            if (!live()) return;
-            const actual = await checkAnchor(anchor);
-            if (serial !== actionSerial || button?.isConnected === false) return;
-            if (!actual || !usable(visit.active)) { unavailable(); return; }
-            ownsAudio = true;
-            playNarratedExcerpt(displayAnchor(actual).quote, button, actual.passage);
-          })();
-        },
-        openOccurrence(anchor, focusId) {
-          void (async () => {
-            const serial = ++actionSerial;
-            if (!live()) return;
-            const actual = await checkAnchor(anchor);
-            if (serial !== actionSerial) return;
-            if (!actual || !Number.isInteger(actual.index) || !usable(visit.active)) { unavailable(); return; }
-            // roomTransition may defer the actual source handoff.
-            const textStamp = () => JSON.stringify([visit.active.origin, visit.active.target].map(({passage}) =>
-              D.passages.find(p => p.id === passage)?.tokens?.map(t => [t?.s,t?.b,t?.r,t?.c,t?.p])));
-            const stamp = textStamp();
-            roomTransition(() => {
-              if (serial !== actionSerial) return;
-              if (!usable(visit.active) || textStamp() !== stamp) { unavailable(); return; }
-              const caller = learningSourceCaller(focusId);
-              visit.sourceY = caller.scroll; visit.focusId = focusId;
-              openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false, markPlace: true });
-            });
-          })();
-        },
-      });
-    } catch {
-      if (!live()) return;
-      const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
-      retry.type = 'button'; retry.addEventListener('click', start, { once: true });
-      host.replaceChildren(el('p', '', tx('透かし読みを開けませんでした。', 'The light couldn’t open.')), retry, leave);
       retry.focus();
     }
   };
@@ -46399,9 +46113,7 @@ function render() {
     paperQuestController.destroy();
     paperQuestController = null;
   }
-  if (pageLightController) {
-    pageLightController.destroy(); pageLightController = null;
-  }
+  pageLightController.destroy();
   if (typeof closeActivePracticeOnce === 'function') closeActivePracticeOnce();
   if (typeof document !== 'undefined' && typeof destroyKanjiSheetResources === 'function') {
     for (const old of document.querySelectorAll('#sheet')) {
@@ -46777,7 +46489,7 @@ function render() {
     if (S.view === 'drift') renderDrift(main);
     else if (S.view === 'entry') renderEntry(main);
     else if (S.view === 'reader') renderReader(main);
-    else if (S.view === 'page-light') renderPageLight(main);
+    else if (S.view === 'page-light') pageLightController.renderPageLight(main);
     else if (S.view === 'paper-quest') renderPaperQuest(main);
     else if (S.view === 'tray') renderTray(main);
     else if (S.view === 'list') renderListPage(main);

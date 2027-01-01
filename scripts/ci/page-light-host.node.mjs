@@ -12,6 +12,10 @@ import {
 } from '../../prototypes/corridor/modules/reading-light.mjs';
 import { projectEncounterEvidence } from '../../prototypes/corridor/modules/encounter-evidence.mjs';
 
+import { CORRIDOR_REQUIRED_ROOTS, CORRIDOR_SOURCE_ONLY_ASSETS } from '../corridor-assets.mjs';
+import { pageLightHost } from '../../prototypes/corridor/modules/room-host.mjs';
+import { createPageLightRoom } from '../../prototypes/corridor/modules/rooms/page-light/index.mjs';
+
 const read = (rel) =>
   readFileSync(new URL('../../prototypes/corridor/' + rel, import.meta.url), 'utf8');
 const app = read('corridor.js');
@@ -194,13 +198,18 @@ function fixture(view = 'reader') {
       },
     }),
   };
+  const room = createPageLightRoom(
+    pageLightHost(() => ctx),
+    ctx,
+  );
+  ctx.renderPageLight = room.renderPageLight;
+  ctx.dispose = room.destroy;
   const block = [
     'leavePaperQuestForTab',
     'keepDoorReturn',
     'enterTab',
     'pageLightSource',
     'pageLightDoor',
-    'renderPageLight',
     'keepNavigationReturn',
     'returnFromNavigation',
     'learningSourceBackLabel',
@@ -212,9 +221,9 @@ function fixture(view = 'reader') {
     .map(functionText)
     .join('\n');
   api = runInNewContext(
-    'let pageLightController=null,learningSourceVisit=null;\n' +
+    'var learningSourceVisit=null;\n' +
       block +
-      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose(){pageLightController?.destroy();pageLightController=null;}})',
+      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose})',
     ctx,
   );
   const node = {
@@ -231,6 +240,7 @@ function fixture(view = 'reader') {
     d.click();
   };
   return {
+    room,
     api,
     ctx,
     find,
@@ -374,21 +384,128 @@ test('mute personal or test paths, wrong token, stale epochs and deferred action
   await settle();
   assert.equal(b.options(), null);
 });
-test('runtime imports, ordinary resolved sheet entry and both layouts are connected', () => {
-  const render = functionText('renderPageLight');
-  for (let name of ['page-light', 'reading-light', 'encounter-evidence'])
-    assert.ok(app.includes("import('./modules/" + name + ".mjs')"));
+test('runtime imports, ordinary resolved sheet entry and both layouts are connected', async () => {
+  const { S, open, options, ctx } = fixture();
+  S.taken = Object.freeze([]);
+  S.readDone = Object.freeze({ held: 1 });
+  const { taken, readDone } = S;
+  let occurrence;
+  const openPassage = ctx.openPassage;
+  ctx.openPassage = (id, args) => {
+    occurrence = { id, args };
+    openPassage(id, args);
+  };
+  open();
+  await settle();
+  const opt = options();
+  const target = opt.leaves[0].target;
+  opt.onChange({ index: 0, align: 25 });
+  opt.openOccurrence(target, 'page-light-read-target');
+  await settle();
+  assert.equal(occurrence.id, target.passage);
+  assert.equal(occurrence.args.selectTarget, false);
+  assert.equal(occurrence.args.markPlace, true);
+  assert.equal(S.taken, taken);
+  assert.equal(S.readDone, readDone);
+  const render = read('modules/rooms/page-light/index.mjs');
   assert.match(functionText('renderWordNode'), /pageLightSource\(node,\s*shownReading\)/u);
   assert.match(functionText('renderWordNode'), /pageLightDoor\(/u);
-  assert.match(app, /S\.view === 'page-light'\) renderPageLight\(main\)/u);
-  assert.match(render, /selectTarget:\s*false/u);
+  assert.match(app, /S\.view === 'page-light'\) pageLightController\.renderPageLight\(main\)/u);
   assert.match(render, /verifyLightAnchor/);
   assert.match(render, /projectEncounterEvidence/);
   assert.match(render, /readCaptures/);
   assert.doesNotMatch(
-    render,
+    render + read('modules/room-host.mjs'),
     /localStorage|submitCommand|setReaderTake|gradeReview|saveRecord|projectReadingEncounters/,
   );
   assert.ok(app.includes('pageLightController.destroy()'));
   assert.ok((app.match(/'source-reader', 'paper-quest', 'page-light'/g) || []).length >= 2);
+});
+
+test('only the mounted room receives Listen refresh and one disposal', async () => {
+  const { room, open, ctx } = fixture();
+  const load = ctx.load;
+  const calls = [];
+  ctx.load = async () => ({
+    ...(await load()),
+    mountPageLight: () => ({
+      syncListen: () => calls.push('sync'),
+      destroy: () => calls.push('destroy'),
+    }),
+  });
+  room.syncListen();
+  open();
+  await settle();
+  fixture().room.destroy();
+  room.syncListen();
+  room.destroy();
+  room.destroy();
+  room.syncListen();
+  assert.deepEqual(calls, ['sync', 'destroy']);
+});
+
+test('Listen follows the current voice and narration after the pair opens', async () => {
+  const { ctx, open, options } = fixture();
+  ctx.voiceLayer = null;
+  open();
+  await settle();
+  const { leaves, canListen } = options();
+  const { origin } = leaves[0];
+  assert.equal(canListen(origin), false);
+  ctx.articleNarration = {};
+  ctx.voiceLayer = {
+    canSayExcerpt: ({ text, sourceId, narration }) =>
+      text === origin.quote && sourceId === origin.passage && narration === ctx.articleNarration,
+  };
+  assert.equal(canListen(origin), true);
+  ctx.articleNarration = {};
+  assert.equal(canListen(origin), true);
+  ctx.voiceLayer = null;
+  assert.equal(canListen(origin), false);
+});
+
+test('the host keeps changes on the navigation visit and closes an orphan to the shelf', async () => {
+  const { ctx, S, main, room, open, options } = fixture();
+  open();
+  await settle();
+  const visit = S.navigationReturns.at(-1).pageLight;
+  const state = { index: 0, align: 42 };
+  options().onChange(state);
+  assert.equal(visit.state, state);
+  assert.equal(visit.active, visit.choices[0]);
+  options().onClose();
+  options().onChange({ index: 0, align: 81 });
+  assert.equal(visit.state, state);
+  S.view = 'page-light';
+  S.navigationReturns = [];
+  room.renderPageLight(main, ctx.load);
+  main.children.at(-1).children.at(-1).click();
+  assert.equal(S.view, 'shelf');
+});
+
+test('comparison loads its three modules on entry and only a fresh invitation loads the fourth', () => {
+  const room = read('modules/rooms/page-light/index.mjs');
+  const adapter = read('modules/room-host.mjs');
+  assert.doesNotMatch(room + adapter, /^\s*import\s/mu);
+  const entry = room.indexOf('function renderPageLight(');
+  assert.ok(entry >= 0 && !room.slice(0, entry).includes('import('));
+  for (const name of ['page-light', 'reading-light', 'encounter-evidence']) {
+    assert.ok(room.includes("import('../../" + name + ".mjs')"));
+  }
+  assert.match(
+    room,
+    /port\.visit\?\.intent === 'fresh'\s*\? \[import\('\.\.\/\.\.\/reading-invitation\.mjs'\)\] : \[\]/u,
+  );
+  assert.equal(room.match(/import\(/gu).length, 4);
+});
+
+test('both entry files are available offline, once, and are included in the packaged modules', () => {
+  const shell = read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/u)[1];
+  assert.ok(CORRIDOR_REQUIRED_ROOTS.includes('modules'));
+  for (const path of ['modules/room-host.mjs', 'modules/rooms/page-light/index.mjs']) {
+    assert.equal(shell.split("'" + path + "'").length - 1, 1);
+    assert.equal(CORRIDOR_SOURCE_ONLY_ASSETS.includes(path), false);
+    assert.ok(app.includes("from './" + path + "'"));
+    assert.ok(read(path).length > 0);
+  }
 });

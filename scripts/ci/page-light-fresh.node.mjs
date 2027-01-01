@@ -12,6 +12,9 @@ import {
 } from '../../prototypes/corridor/modules/reading-light.mjs';
 import { projectEncounterEvidence } from '../../prototypes/corridor/modules/encounter-evidence.mjs';
 
+import { pageLightHost } from '../../prototypes/corridor/modules/room-host.mjs';
+import { createPageLightRoom } from '../../prototypes/corridor/modules/rooms/page-light/index.mjs';
+
 const read = (rel) =>
   readFileSync(new URL('../../prototypes/corridor/' + rel, import.meta.url), 'utf8');
 const app = read('corridor.js');
@@ -190,13 +193,18 @@ function fixture(view = 'reader') {
       },
     }),
   };
+  const room = createPageLightRoom(
+    pageLightHost(() => ctx),
+    ctx,
+  );
+  ctx.renderPageLight = room.renderPageLight;
+  ctx.dispose = room.destroy;
   const block = [
     'leavePaperQuestForTab',
     'keepDoorReturn',
     'enterTab',
     'pageLightSource',
     'pageLightDoor',
-    'renderPageLight',
     'keepNavigationReturn',
     'returnFromNavigation',
     'learningSourceBackLabel',
@@ -208,9 +216,9 @@ function fixture(view = 'reader') {
     .map(functionText)
     .join('\n');
   api = runInNewContext(
-    'let pageLightController=null,learningSourceVisit=null;\n' +
+    'var learningSourceVisit=null;\n' +
       block +
-      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose(){pageLightController?.destroy();pageLightController=null;}})',
+      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose})',
     ctx,
   );
   const node = {
