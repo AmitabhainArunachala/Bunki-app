@@ -1832,7 +1832,8 @@ function senseMoreLine(glosses) {
 }
 
 async function ensureSense(token, door) {
-  await ensureSenseSidecar();
+  // Repaints can join a touch's request, but never start another after a miss.
+  await ensureSenseSidecar(false);
   for (let round = 0; round < 4; round += 1) {
     const need = senseChoice(token, door)?.need;
     if (!need) return;
@@ -1859,7 +1860,7 @@ function senseRefine(token, door, slip, redraw, anchor = null) {
     slip.removeEventListener('keydown', touch, { capture: true });
     window.removeEventListener('pointerup', lift, true);
     window.removeEventListener('pointercancel', lift, true);
-    // a sense that cannot be had (the dictionary cannot answer) is not waited for again: the word's own meaning stands
+    // Keep this slip quiet after four misses. A new visit can ask again.
     if (senseChoice(token, door)?.need) SENSE_GAVE_UP.add(token);
     if (!slip.isConnected) return;
     const waiting = !!slip.querySelector('[data-sense-wait]');
