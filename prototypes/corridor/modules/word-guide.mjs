@@ -972,11 +972,14 @@ export function wordCaption(form, record, dict, item = null, words = null) {
 }
 
 // The same printed form for a graded row and a saved item. The backing row and its keys stay untouched.
-export function listedWordCaption({ dict, words }, item, reading) {
+export function listedWordCaption({ dict, words }, item, reading, taken) {
   if ((item?.t || item?.type) !== 'word') return null;
   const row = dict?.[item.id] || words?.[item.id];
   const caption = wordCaption(item.id, row, dict, item, words);
   if (!caption || (reading != null && row.r !== reading)) return null;
+  // A list member carries only the key. Its sentence may still be waiting for
+  // a different entry, so it cannot borrow this bundled spelling's reading.
+  if (item.readerPending || taken?.some(card => card.t === 'word' && card.id === item.id && card.readerPending)) return null;
   const [first, ...rest] = caption.word.split('・');
   return { ...caption, first, other: rest.join('・') };
 }
