@@ -62,7 +62,6 @@ function app() {
     pendingReferenceCollection: null,
     retainedRetryView: null,
     paperQuestController: null,
-    pageLightController: null,
     activeTokenAlternatives: null,
     readerPosTimer: null,
     sheetActionVisit: null,
@@ -102,7 +101,17 @@ function app() {
   });
   context.scaleSource = (visit) =>
     visit?.recordEpoch === context.recordEpoch ? { token: {} } : null;
-  vm.runInContext(liftCorridor(source, [...READER_TICKET_NAMES, ...READER_LINE_NAMES]), context);
+  // render sees the permanent room binding. The test still sets and inspects
+  // the mounted controller, which now lives inside that room.
+  const declarations = liftCorridor(source, [
+    ...READER_TICKET_NAMES, ...READER_LINE_NAMES,
+    'pageLightHost', 'createPageLightRoom', 'pageLightController',
+  ]);
+  vm.runInContext(declarations.replace('let controller = null;', `$&
+    Object.defineProperty(globalThis, 'pageLightController', {
+      get: () => controller,
+      set: value => { controller = value; },
+    });`), context);
   context.deviceVoice = createDeviceVoice({});
   context.readAloud = { on: false };
   context.stopRecAudio = () => {};

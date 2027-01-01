@@ -23,6 +23,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { runtimeLock } from './voice-lock.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from '../device-voice.mjs';
+import { pageLightHost } from '../modules/room-host.mjs';
+import { createPageLightRoom } from '../modules/rooms/page-light/index.mjs';
 // the voice's one vocabulary, which corridor.js imports (its lines and words reach the lifted functions from here)
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from '../modules/voice-lines.mjs';
 
@@ -823,7 +825,7 @@ function installActualRender(f) {
   Object.assign(c,{el, $:()=>root, biLabel:(...args)=>{const node=el(args[0],args[1]);node.append(el('span','l-ja'));return node;},
     kanjiWorldVisit:null,readerTicket:null,pageEpoch:0,recordEpoch:1,personalHost:null,retainedRetryView:null,pendingReferenceCollection:null,
     lastRenderedView:'review',publisherOpenRequest:0,olderStartToken:0,guidedRoom:null,deckPlayer:null,deckPresentation:null,
-    radicalVisits:{sync() {}},paperQuestController:null,pageLightController:null,
+    radicalVisits:{sync() {}},paperQuestController:null,pageLightController:createPageLightRoom(pageLightHost(() => c), c),
     sharedDeckMount:null,sharedDeckMountGen:0,deckFrameObserver:null,
     sharedBootDeferredRefs:false,sharedPrefetchSuspended:false,
     maintenanceReports:null,roomTransitionUpdating:false,scheduler:{},fsrsApi:{},SEARCH_SVG:'',

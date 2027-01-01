@@ -9,6 +9,8 @@ import { pathToFileURL } from 'node:url';
 const base = 'prototypes/corridor/';
 const code = path => readFileSync(base + path, 'utf8');
 const load = path => import(pathToFileURL(resolve(base + path)));
+const { pageLightHost } = await load('modules/room-host.mjs');
+const { createPageLightRoom } = await load('modules/rooms/page-light/index.mjs');
 const layer = await load('modules/voice-layer.mjs');
 const speech = await load('modules/nihongo-speech/audio/speech-text.mjs');
 const { neverHeard } = await load('modules/day-articles.mjs');
@@ -540,11 +542,7 @@ test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and 
   }
 });
 
-test('Page Light canListen fails closed while voiceLayer is null or failed, keeps displayAnchor verification, and preserves non-preview',()=>{
-  const corridor=code('corridor.js');
-  const displayFn=area(corridor,'const displayAnchor = anchor =>','const loadIndex = async () =>');
-  const canListenExpr=area(corridor,'canListen:','listen(anchor, button)');
-  const script=displayFn+'\n({canListen: '+canListenExpr.replace(/^canListen:\s*/,'').replace(/,\s*$/,'')+'})';
+test('Page Light canListen fails closed while voiceLayer is null or failed, keeps displayAnchor verification, and preserves non-preview',async ()=>{
   const passage={id:'ise'};
   const origin={passage:'ise',quote:'（V4）神宮の時間。',offset:4,surface:'神宮'};
   const target={passage:'other',quote:'別の文です。',offset:0,surface:'別'};
@@ -553,8 +551,17 @@ test('Page Light canListen fails closed while voiceLayer is null or failed, keep
   const pendingEnv={
     voiceLayer:null,articleNarration:null,window:{},
     D:{passages:[passage],filmSources},
+    S:{view:'page-light',navigationReturns:[{pageLight:{intent:'compare'}}]},
+    recordReady:()=>true, bi:()=>true, tx:(_,en)=>en,
+    el:tag=>Object.assign(elem(tag),{replaceChildren(){}}),
   };
-  const pendingApi=runInNewContext(script,pendingEnv);
+  const room=createPageLightRoom(pageLightHost(()=>pendingEnv),pendingEnv);
+  let pendingApi;
+  room.renderPageLight(pendingEnv.el('main'),async ()=>({
+    prepareReadingLight:async ()=>[],
+    mountPageLight(_host,options){pendingApi=options},
+  }));
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(pendingApi.canListen(origin),false);
   assert.equal(pendingApi.canListen(target),false);
   // 2) Once stored-preview voiceLayer loads, canListen passes displayAnchor(anchor).quote (stripping （V4）) while keeping verified origin untouched.
