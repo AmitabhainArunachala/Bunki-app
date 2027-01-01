@@ -2,6 +2,7 @@
 // Pure functions over caller-supplied data. Nothing here reads a clock, stores state or grades.
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal } from './encounter-library.mjs';
+import { sentenceAround } from './word-guide.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null;
 const isNonblank = (value) => typeof value === 'string' && value.trim() !== '';
@@ -112,6 +113,38 @@ function isUnambiguous(anchor) {
   );
 }
 
+// A capture has no offset. The Reader can record a shorter line only at a real paragraph
+// break. Keep the original dialogue-aware anchor and never promote a fragment to an anchor.
+export function captureLines(article, anchor, tokens = article.tokens) {
+  if (!isUnambiguous(anchor)) return [];
+  const { index, quote, surface } = anchor;
+  const lines = [quote];
+  let cuts;
+  try {
+    const paras = article.paras;
+    if (!Array.isArray(paras) || !paras.length) return lines;
+    cuts = [...paras];
+  } catch {
+    return lines;
+  }
+  if (!cuts.every((at, i) => Number.isInteger(at) && at > 0 && at < tokens.length &&
+      (!i || at > cuts[i - 1]))) return lines;
+  const text = tokens.map(token => token.s).join('');
+  const line = (i, paras) => {
+    const { start, end } = sentenceAround(tokens, i, paras);
+    return tokens.slice(start, end + 1).map(token => token.s).join('');
+  };
+  // A different paragraph can now yield even an old, once-unique quote. Check the whole
+  // source, including words outside the caller's shortlist.
+  if (text.indexOf(quote) !== text.lastIndexOf(quote) &&
+      tokens.some((token, i) => i !== index && token.s === surface && line(i, cuts) === quote))
+    lines.pop();
+  const clipped = line(index, cuts);
+  if (clipped !== quote && line(index) === quote &&
+      text.indexOf(clipped) === text.lastIndexOf(clipped)) lines.push(clipped);
+  return lines;
+}
+
 function indexArticles(articles) {
   const byId = new Map();
   for (const article of listOf(articles)) {
@@ -204,20 +237,16 @@ function captureIdCounts(captures) {
   return counts;
 }
 
-function buildCaptureIndex(anchors) {
+function buildCaptureIndex(anchors, byId) {
   const index = new Map();
   for (const entry of anchors) {
     const anchor = entry.anchor;
-    if (!isUnambiguous(anchor)) continue;
-    const key = captureKey(
-      anchor.passage,
-      anchor.quote,
-      anchor.surface,
-      anchor.word,
-      anchor.reading,
-    );
-    // Two anchors the caller cannot tell apart from a raw row are ambiguous.
-    index.set(key, index.has(key) ? null : entry);
+    const article = byId.get(anchor.passage)[0];
+    for (const quote of captureLines(article, anchor, entry.original.tokens)) {
+      const key = captureKey(anchor.passage, quote, anchor.surface, anchor.word, anchor.reading);
+      // Two anchors the caller cannot tell apart from a raw row are ambiguous.
+      index.set(key, index.has(key) ? null : entry);
+    }
   }
   return index;
 }
@@ -464,7 +493,7 @@ export function projectEncounterEvidence(options) {
   // Only the invitation asks which self-rating still stands. Raw history
   // and every other evidence consumer keep the full sequence.
   const known = new Map();
-  const captureIndex = buildCaptureIndex(anchors);
+  const captureIndex = buildCaptureIndex(anchors, byId);
   const captureIds = captureIdCounts(captures);
   for (const row of listOf(captures)) {
     try {

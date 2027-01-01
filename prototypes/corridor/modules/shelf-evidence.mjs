@@ -170,8 +170,18 @@ function sourceRow(p, hit) {
     if (shelfEnd(p.tokens[end++])) break;
   }
   if (index >= end) return null;
+  // The sealed address counts from the preceding stop. Narrow the displayed
+  // text only after verifying that original address and the exact occurrence.
+  let first = start;
+  if (Array.isArray(p.paras)) {
+    for (const boundary of p.paras) {
+      if (!uint(boundary)) continue;
+      if (boundary <= index) first = Math.max(first, boundary);
+      else end = Math.min(end, boundary);
+    }
+  }
   const { doc, explicitSeq, ...row } = hit;
-  return { ...row, tokens: p.tokens.slice(start, end) };
+  return { ...row, start: first, offset: index - first, tokens: p.tokens.slice(first, end) };
 }
 
 async function pinned(path, expected, { loadShard, sha256, signal }) {
@@ -221,8 +231,7 @@ export async function findShelfExamples(options = {}) {
   const maxLoads = Math.min(16, Math.max(4, cap * 2));
   for (const hit of hits) {
     if (signal?.aborted) return [];
-    const key = hit.doc + ':' + hit.start;
-    if (shown.has(key) || !allowed(eligible, hit)) continue;
+    if (!allowed(eligible, hit)) continue;
     if (!loaded.has(hit.doc)) {
       if (loaded.size >= maxLoads) { incomplete(); continue; }
       let verified = null;
@@ -238,6 +247,8 @@ export async function findShelfExamples(options = {}) {
     }
     const row = sourceRow(loaded.get(hit.doc), hit);
     if (!row || !allowed(eligible, hit)) { incomplete(); continue; }
+    const key = hit.doc + ':' + row.start;
+    if (shown.has(key)) continue;
     if (options.accept && !options.accept({passage:hit.passage, index:hit.index})) continue;
     out.push(hit);
     shown.add(key);
