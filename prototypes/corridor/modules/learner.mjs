@@ -627,7 +627,7 @@ function meHorizons(decks) {
   return rows;
 }
 
-function meCameHome(decks, examples = []) {
+function meCameHome(decks, examples = [], captionFor) {
   // Shared grades have already been checked against their current task. A deck
   // ledger alone has no undo, uncertainty, or pending-acknowledgement evidence.
   const rows = [...examples];
@@ -655,7 +655,8 @@ function meCameHome(decks, examples = []) {
     const item = byKey.get(key);
     if (!item || !['word', 'kanji', 'idiom'].includes(item.t)) continue;
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
-    rows.push({ surface: item.t === 'kanji' ? item.id : item.label || item.id, reading: answer?.status === 'available' ? answer.reading : '', ...h });
+    const reading = answer?.status === 'available' ? answer.reading : '';
+    rows.push({ surface: item.t === 'kanji' ? item.id : item.label || item.id, reading, caption: captionFor?.(item, reading), ...h });
   }
   for (const d of decks) {
     if (d.shared || !d.index || !d.ledger) continue;
@@ -918,7 +919,7 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
 }
 
 function meCameHomePart(decks, active, examples = []) {
-  const home = meCameHome(decks, examples);
+  const home = meCameHome(decks, examples, D.wordCaption);
   if (!home.length && !active) return null;
   const sec = meSection('mended', 'もう一度出会った語', 'Words you came back to');
   if (!home.length) {
@@ -931,12 +932,12 @@ function meCameHomePart(decks, active, examples = []) {
     const li = el('li', 'me-home');
     li.style.setProperty('--i', String(i));
     const word = el('span', 'me-home-w');
-    const surface = el('span', 'me-home-surface', h.surface);
+    const surface = el('span', 'me-home-surface', h.caption?.word || h.surface);
     surface.lang = 'ja';
     surface.dataset.uiContent = 'learning';
     word.append(surface);
     if (h.reading && h.reading !== h.surface) {
-      const reading = el('span', 'me-home-r', h.reading);
+      const reading = el('span', 'me-home-r', h.caption?.reading || h.reading);
       reading.lang = 'ja';
       reading.dataset.uiContent = 'learning';
       word.append(reading);
