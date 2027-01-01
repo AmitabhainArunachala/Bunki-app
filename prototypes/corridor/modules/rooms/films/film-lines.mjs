@@ -487,10 +487,14 @@ function inOrder(captions) {
     });
   }
   rows.sort((a, b) => a.fromMs - b.fromMs);
-  let overlaps = 0;
-  for (let i = 1; i < rows.length; i += 1) if (rows[i - 1].toMs > rows[i].fromMs) overlaps += 1;
-  // It takes more than a few captions to call it the habit of a film.
-  const lingering = rows.length >= 12 && overlaps > rows.length / 2;
+  // A lingering row stays above the next row, then leaves. Several voices can
+  // overlap throughout a film without ever following that two-row pattern.
+  const lingers = (row, i) => {
+    const next = rows[i + 1];
+    return next && row.fromMs < next.fromMs && row.toMs > next.fromMs &&
+      (row.text === next.text || row.toMs <= (rows[i + 2]?.fromMs ?? next.toMs));
+  };
+  const lingering = rows.length >= 12 && rows.filter(lingers).length > rows.length / 2;
   return rows.map((row, i) => {
     const next = rows[i + 1]?.fromMs ?? Infinity;
     const openEnd = row.toMs === null;
@@ -515,8 +519,11 @@ function inOrder(captions) {
     // A word whose second is known is still to be said then, whatever the caption gives as its end.
     const lastWord = last + lettersIn(row.text.slice([...known.keys()].at(-1))) * FASTEST_MS;
     if (known.size > 1) spoken = Math.max(spoken, lastWord);
-    const hurried = lingering && next > row.fromMs && next < Math.min(spoken, toMs);
-    if (lingering && next > row.fromMs) toMs = Math.min(toMs, Math.max(next, spoken));
+    // Even in a rolling file, a dash, name or other change of speaker
+    // leaves the previous voice its own end time.
+    const rolls = lingering && lingers(row, i) && !piecesOf(rows[i + 1].text)[0]?.turn;
+    const hurried = rolls && next < Math.min(spoken, toMs);
+    if (rolls) toMs = Math.min(toMs, Math.max(next, spoken));
     const late = known.size > 1 && toMs < (openEnd ? lastWord : last + 1);
     if (late) toMs = lastWord;
     toMs = pinned(toMs, row.fromMs + 1, LIMITS.lastMs);
@@ -526,6 +533,7 @@ function inOrder(captions) {
       text: row.text,
       fromMs: row.fromMs,
       toMs,
+      rolls,
       openEnd: openEnd || hurried || late,
       known,
       // The places of the words whose second the source gave.
@@ -813,6 +821,14 @@ export function joinCaptions(captions) {
   let heardTo = 0;
   for (const [index, caption] of order.entries()) {
     const next = order[index + 1];
+    // Keep independent simultaneous cues apart. A topic and its predicate
+    // (昨日のことは / もう忘れたよ。) can still be one staggered sentence.
+    const previous = said.runs.at(-1)?.caption;
+    if (previous && !previous.rolls && caption.fromMs < previous.toMs) {
+      const predicate = previous.fromMs < caption.fromMs && /は$/u.test(said.end) &&
+        !caption.text.includes('は') && HARD.test(caption.text);
+      if (!predicate) close();
+    }
     const quiet = !next || next.fromMs - caption.toMs >= 250;
     let firstHere = true;
     const pieces = piecesOf(caption.text, sung.get(caption));
@@ -1060,7 +1076,10 @@ function withoutRepeats(captions) {
       const text = caption.text.slice(cut).trimStart();
       const moved = caption.text.length - text.length;
       const before = out.at(-1);
-      if (text)
+      if (text) {
+        // A repeated row or growing prefix tells us where the new words start.
+        if (before && before.fromMs < caption.fromMs && before.toMs > caption.fromMs)
+          out[out.length - 1] = { ...before, toMs: caption.fromMs };
         out.push({
           ...caption,
           text,
@@ -1068,7 +1087,7 @@ function withoutRepeats(captions) {
             .map((word) => ({ at: word.at - moved, ms: word.ms }))
             .filter((word) => word.at >= 0),
         });
-      else if (before && length <= 50 && caption.toMs !== null)
+      } else if (before && length <= 50 && caption.toMs !== null)
         before.toMs = Math.max(before.toMs ?? 0, caption.toMs);
     } else out.push(caption);
     shown = plain;

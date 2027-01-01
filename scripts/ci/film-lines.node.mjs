@@ -225,6 +225,44 @@ test('a second word time inside a caption gives the exact second of the sentence
   );
 });
 
+test('overlapping voices keep separate words and seconds even when every caption overlaps', () => {
+  for (const count of [2, 11, 13]) {
+    const rows = Array.from({ length: count }, (_, i) => ({
+      fromMs: i * 500,
+      toMs: i * 500 + 4000,
+      text: i % 2 ? '私の横から' : '海を見ながら',
+    }));
+    assert.deepEqual(
+      joinCaptions(rows).map(({ fromMs, toMs, text }) => ({ fromMs, toMs, text })),
+      rows,
+    );
+  }
+});
+
+test('a change of speaker keeps its full overlap even in a two-row pattern', () => {
+  for (const speakers of [
+    ['先生：', '生徒：'],
+    ['- ', '- '],
+  ]) {
+    const captions = Array.from({ length: 14 }, (_, i) => ({
+      text: speakers[i % 2] + (i % 2 ? '並びましょう' : '窓を開けた'),
+      fromMs: 1000 * i,
+      toMs: 1000 * i + 1800,
+    }));
+    const times = ({ fromMs, toMs }) => [fromMs, toMs];
+    assert.deepEqual(joinCaptions(captions).map(times), captions.map(times));
+  }
+});
+
+test('a repeated rolling row still joins the next words when cue times overlap', () => {
+  const { kind, lines } = read(
+    'WEBVTT\n\n00:01.000 --> 00:04.000\n海を\n\n00:03.000 --> 00:06.000\n海を\n見ながら歩いた。\n',
+  );
+  assert.equal(kind, 'rolling');
+  assert.deepEqual(said(lines), ['海を見ながら歩いた。']);
+  assert.deepEqual([lines[0].fromMs, lines[0].toMs], [1000, 6000]);
+});
+
 test('two people who say the same are no rolling captions', () => {
   const same = ['はい。', 'はい。', 'はい。', '行こう。', '行こう。'];
   const captions = same.map((text, i) => ({ fromMs: i * 1000, toMs: i * 1000 + 1000, text }));
