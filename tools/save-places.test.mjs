@@ -436,6 +436,21 @@ describe('Saved and the deck menu share Remove and Undo', () => {
     expect(h.writes).toEqual(['suppress', 'suppress']);
   });
 
+  it('keeps the keyboard on the page for both messages and only holds a retry open', () => {
+    const { api, toast, timers } = removal();
+    for (const retry of [true, false]) {
+      api.showReaderToast('Removed', ['Undo', vi.fn(), retry ? 'Dismiss' : null]);
+      const preventDefault = vi.fn();
+      toast.onmousedown({ preventDefault });
+      expect(preventDefault).toHaveBeenCalledOnce();
+      toast.listeners.pointerenter();
+      toast.listeners.pointerleave();
+      expect(timers.size).toBe(retry ? 0 : 1);
+      for (const hide of timers) hide();
+      expect(toast.hidden).toBe(!retry);
+    }
+  });
+
   it('keeps Undo available after failed writes until success or dismissal', async () => {
     const h = removal();
     expect(await h.remove()).toBe(true);

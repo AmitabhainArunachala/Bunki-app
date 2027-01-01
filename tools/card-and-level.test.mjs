@@ -1187,8 +1187,8 @@ for (const engine of engines) {
       }
     }, 120000);
 
-    /** The SRS Study Room's first card, turned over: its frame and the card back's words, read when they stand still
-     * (they are split again once the room's dictionary is open). */
+    /** The SRS Study Room's first card, turned over: its frame and the card back's words, read once they are split for good
+     * (they are split again when the room's dictionary is open). */
     async function studyRoomBack(page) {
       await page.goto(`${origin}/?room=tray&ui=bi`);
       await page.locator('#primary-tabs #tab-study-room:visible').first().click({ timeout: 30000 });
@@ -1204,16 +1204,51 @@ for (const engine of engines) {
       if (await reveal.count()) await reveal.click();
       else await room.locator('body').press('Space');
       await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 15000 });
-      let words = [];
-      for (let i = 0; i < 20; i += 1) {
-        const now = await room
-          .locator('button.word[data-word]')
-          .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
-        if (now.length && now.join('|') === words.join('|')) break;
-        words = now;
-        await page.waitForTimeout(700);
-      }
+      // 聞い stands by itself only after that second split; a word pressed before it may be gone with the next one
+      await room.locator('button.word[data-word="聞い"]').first().waitFor({ timeout: 40000 });
+      const words = await room
+        .locator('button.word[data-word]')
+        .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
       return { room, words };
+    }
+
+    /** A word touched in the room opens Bunki's own page of it, and the room's small box gives way. */
+    async function openRoomWord(page, room, w) {
+      await room.locator(`button.word[data-word="${w}"]`).first().click();
+      const sheet = page.locator('#sheet:visible');
+      await sheet.locator('.headword').first().waitFor({ timeout: 10000 });
+      await room
+        .locator('aside.word-popover')
+        .first()
+        .waitFor({ state: 'detached', timeout: 10000 });
+      // the covered card may ask for the keyboard at any moment (the engine gives it the focus with every redraw):
+      // the page gets it back, or Escape and its other keys would do nothing
+      await room.evaluate(() => document.querySelector('section.study [data-card]').focus());
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.hasFocus() && !!document.activeElement?.closest('#sheet')),
+        )
+        .toBe(true);
+      return sheet;
+    }
+    /** Undo on the short message: the press takes the card back and leaves the keyboard with the page, from that moment on. */
+    async function undoKeepsTheKeys(page) {
+      const onPage = () => page.evaluate(() => !!document.activeElement?.closest('#sheet'));
+      await expect.poll(onPage, { timeout: 5000 }).toBe(true);
+      await page.locator('#reader-toast-action:visible').click({ timeout: 5000 });
+      expect(await onPage(), 'the keyboard stays with the page').toBe(true);
+    }
+    const roomPassage = (room) =>
+      room.locator('section.study[data-study="back"] .passage').first().innerText();
+    /** One step back from that page: the room's card stands turned over as it did, with the keyboard on it. */
+    async function backToRoomCard(page, room, passage, back = () => page.keyboard.press('Escape')) {
+      await back();
+      await page.locator('#sheet').waitFor({ state: 'detached', timeout: 10000 });
+      await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 10000 });
+      expect(await roomPassage(room), 'the same card').toBe(passage);
+      await expect
+        .poll(() => room.evaluate(() => !!document.activeElement?.matches('[data-card]')))
+        .toBe(true);
     }
 
     test('the SRS Study Room’s Make a card and Unknown are started cards in Today at once; Undo takes the card back', async () => {
@@ -1228,17 +1263,13 @@ for (const engine of engines) {
           2,
         );
         const [made, unknown] = inDictionary;
-        const popover = room.locator('aside.word-popover:visible');
-        const openWord = async (w) => {
-          await room.locator(`button.word[data-word="${w}"]`).first().click();
-          await popover.waitFor({ timeout: 10000 });
-        };
+        const passage = await roomPassage(room);
         const startedCard = (w) => (r) =>
           Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === w)?.started);
 
-        // Make a card: the room's own press, timed from it to the started card in the durable record
-        await openWord(made);
-        const make = popover.locator('button[data-word-action="make-card"]').first();
+        // Make a card: one press on the word's page, timed from it to the started card in the durable record
+        let sheet = await openRoomWord(page, room, made);
+        const make = sheet.locator('button[data-word-action="make-card"]').first();
         await make.waitFor({ state: 'visible', timeout: 5000 });
         const save = await answer(
           page,
@@ -1259,32 +1290,41 @@ for (const engine of engines) {
         expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         expect(save.record.srs).toEqual({});
         await expect.poll(today, { timeout: 5000 }).toContain(`word:${made}`);
-        // the popover says the request is saved, not pending
-        await popover.locator('[data-intent-durability="durable"]').waitFor({ timeout: 5000 });
+        // the page says the word is saved, and offers no second card
+        await sheet.locator('#sheet-take[aria-pressed="true"]').waitFor({ timeout: 5000 });
+        expect(await sheet.locator('button[data-word-action="make-card"]').count()).toBe(0);
 
-        // Undo takes back the card that press made, and the popover offers Make a card again
-        await popover.locator('button[data-word-action="undo-intent"]').first().click();
+        // Undo takes back the card that press made, and the page offers Make a card again
+        await undoKeepsTheKeys(page);
         await waitForAppRecord(page, (r) => !startedCard(made)(r), {
           timeout: TAP_TO_CARD_MS,
           description: 'the room’s Undo took the card back out',
         });
         await expect.poll(today, { timeout: 5000 }).not.toContain(`word:${made}`);
-        await popover.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
+        await sheet.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
 
         // Unknown asks for a card: it is a started card too, with no "still being connected"
-        await room.locator('body').press('Escape');
-        await openWord(unknown);
-        const summary = popover.locator('[data-capture-summary]').first();
-        if (await summary.count()) await summary.click();
-        await popover.locator('.capture-actions button').first().click({ timeout: 5000 });
+        await backToRoomCard(page, room, passage);
+        sheet = await openRoomWord(page, room, unknown);
+        await sheet.locator('button[data-familiarity-tap="unknown"]').click({ timeout: 5000 });
         await waitForAppRecord(page, startedCard(unknown), {
           timeout: TAP_TO_CARD_MS,
           description: 'the room’s Unknown started the word as a card',
         });
         await expect.poll(today, { timeout: 5000 }).toContain(`word:${unknown}`);
-        expect(await room.locator('body').innerText()).not.toMatch(
-          /still being connected|通信は準備中/u,
-        );
+        for (const place of [page, room])
+          expect(await place.locator('body').innerText()).not.toMatch(
+            /still being connected|通信は準備中/u,
+          );
+        // Undo takes that card back as well, and the room's card stands as it did
+        await undoKeepsTheKeys(page);
+        await waitForAppRecord(page, (r) => !startedCard(unknown)(r), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'Undo took the card Unknown made back out',
+        });
+        await expect.poll(today, { timeout: 5000 }).not.toContain(`word:${unknown}`);
+        await page.evaluate(() => document.activeElement.blur()); // Escape reaches the body after focus is lost.
+        await backToRoomCard(page, room, passage);
       } finally {
         await context.close();
       }
@@ -1300,10 +1340,9 @@ for (const engine of engines) {
         expect(DICT['聞く'], '聞く is one').toBeTruthy();
         const { room, words } = await studyRoomBack(page);
         expect(words, 'the first card back says 聞いて').toContain('聞い');
-        const popover = room.locator('aside.word-popover:visible');
-        await room.locator('button.word[data-word="聞い"]').first().click();
-        await popover.waitFor({ timeout: 10000 });
-        const make = popover.locator('button[data-word-action="make-card"]').first();
+        const passage = await roomPassage(room);
+        const sheet = await openRoomWord(page, room, '聞い');
+        const make = sheet.locator('button[data-word-action="make-card"]').first();
         await make.waitFor({ state: 'visible', timeout: 5000 });
         const save = await answer(
           page,
@@ -1325,16 +1364,18 @@ for (const engine of engines) {
         expect(save.record.srs).toEqual({});
         expect(save.record.taken.some((row) => row.id === '聞い')).toBe(false);
         await expect.poll(today, { timeout: 5000 }).toContain('word:聞く');
-        // the popover says Saved, not Pending
-        await popover.locator('[data-intent-durability="durable"]').waitFor({ timeout: 5000 });
+        // the page says the word is saved, and offers no second card
+        await sheet.locator('#sheet-take[aria-pressed="true"]').waitFor({ timeout: 5000 });
+        expect(await sheet.locator('button[data-word-action="make-card"]').count()).toBe(0);
 
-        await popover.locator('button[data-word-action="undo-intent"]').first().click();
+        await undoKeepsTheKeys(page);
         await waitForAppRecord(page, (r) => !startedCard('聞く')(r), {
           timeout: TAP_TO_CARD_MS,
           description: 'the room’s Undo took 聞く back out',
         });
         await expect.poll(today, { timeout: 5000 }).not.toContain('word:聞く');
-        await popover.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
+        await sheet.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
+        await backToRoomCard(page, room, passage, () => page.locator('#sheet-back').click());
       } finally {
         await context.close();
       }
