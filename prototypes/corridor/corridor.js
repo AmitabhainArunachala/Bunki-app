@@ -21829,62 +21829,53 @@ function suppressAssessmentCards(command, guard = null, onCommitted = null) {
 /** guard (D23): an optional check of the latest learner record, run in the producer before any
  * suppression input exists; a throw writes nothing (a word door that no longer names the card). */
 async function performAssessmentSuppression(command, guard = null, access = null, onCommitted = null) {
-  const retryKey = JSON.stringify(command);
+  const retries = assessmentSuppressionRetries, retryKey = JSON.stringify(command);
   const epoch = recordEpoch;
   const isUndo = command.kind === 'undo';
   const allowed = () => !access || access();
   if (!recordWritable(epoch) || !allowed()) return false;
+  const fresh = () => ({
+    epoch, meta: { changeId: practiceIdentity('assessment-suppress'), occurredAt: new Date().toISOString() }, input: null,
+  });
+  // Only a definite refusal can release a Remove identity. A lost reply still needs its receipt.
+  const staleRemove = (failure) => command.kind === 'remove' && (failure?.reason ?? failure?.code) === 'stale-revision' &&
+    !failure.targetCommitDurable && !failure.targetReceipt && !failure.receipt;
+  const sameScope = (identity, scope) => identity && identity.accountId === scope.accountId && identity.learnerId === scope.learnerId;
   let request;
   try {
     let remaining;
     do {
       if (!recordWritable(epoch) || !allowed()) return false;
-      const retained = assessmentSuppressionRetries.get(retryKey);
-      let renewal = null;
-      request = retained?.epoch === epoch ? retained : {
-        epoch,
-        meta: { changeId: practiceIdentity('assessment-suppress'), occurredAt: new Date().toISOString() },
-        input: null,
-      };
+      const retained = retries.get(retryKey);
+      let retainedScope;
+      request = retained?.epoch === epoch ? retained : fresh();
       if (isUndo && retained === request) {
         const current = recordApp.current();
-        if (!current || current.status !== 'active' || !current.snapshot) return false;
-        const identity = current.snapshot.identity;
-        if (!identity ||
-            identity.accountId !== request.input.scope.accountId ||
-            identity.learnerId !== request.input.scope.learnerId) return false;
+        retainedScope = request.input.scope;
+        if (current?.status !== 'active' || !sameScope(current.snapshot?.identity, retainedScope)) return false;
         if (request.validationRefusal) {
           if (current.snapshot.revision < request.input.expectedRevision) return false;
-          if (current.snapshot.revision > request.input.expectedRevision) {
-            renewal = request;
-            request = {
-              epoch,
-              meta: { changeId: practiceIdentity('assessment-suppress'), occurredAt: new Date().toISOString() },
-              input: null,
-            };
-          }
+          if (current.snapshot.revision > request.input.expectedRevision) request = fresh();
         }
       }
       const outcome = await recordApp.suppressAssessmentLearning(request.meta, !access && request.input && !isUndo && !command.removeFromLists ? request.input : (snapshot => {
         if (!recordWritable(epoch)) throw new Error('record-owner-changed');
         if (!allowed()) throw new Error('personal-capture-not-allowed');
         // Retries keep their exact command identity while rechecking this overlay visit.
-        const retainedScope = request.input ? request.input.scope : renewal && renewal.input.scope;
-        if (isUndo && retainedScope &&
-            (snapshot.identity.accountId !== retainedScope.accountId ||
-             snapshot.identity.learnerId !== retainedScope.learnerId)) throw new Error('record-owner-changed');
+        if (retainedScope && !sameScope(snapshot.identity, retainedScope)) throw new Error('record-owner-changed');
         if (!request.input || command.removeFromLists) guard?.(snapshot.record || {});
         if (request.input) return request.input;
         request.input = { expectedRevision: snapshot.revision, scope: snapshot.identity, ...command };
-        assessmentSuppressionRetries.set(retryKey, request);
+        retries.set(retryKey, request);
         return request.input;
       }));
       if (outcome.status !== 'active') {
-        if (isUndo && assessmentSuppressionRetries.get(retryKey) === request) delete request.validationRefusal;
-        recordFailure(outcome.reason, true);
+        if (isUndo && retries.get(retryKey) === request) delete request.validationRefusal;
+        if (staleRemove(outcome) && retries.get(retryKey) === request) retries.delete(retryKey);
+        else recordFailure(outcome.reason, true);
         return false;
       }
-      assessmentSuppressionRetries.delete(retryKey);
+      retries.delete(retryKey);
       if (command.kind === 'remove' && typeof onCommitted === 'function') {
         const suppressionId =
           typeof outcome?.suppressionIds?.[0] === 'string' && outcome.suppressionIds[0]
@@ -21901,9 +21892,9 @@ async function performAssessmentSuppression(command, guard = null, access = null
     } while (remaining > 0 && recordWritable(epoch) && allowed());
     return recordWritable(epoch) && allowed() && remaining === 0;
   } catch (error) {
-    if (isUndo && request?.epoch === epoch && assessmentSuppressionRetries.get(retryKey) === request) {
-      if (error?.code === 'assessment-store-superseded') assessmentSuppressionRetries.delete(retryKey);
-      else if (error?.code === 'invalid-record') request.validationRefusal = true;
+    if (request?.epoch === epoch && retries.get(retryKey) === request) {
+      if (error?.code === 'assessment-store-superseded' || staleRemove(error)) retries.delete(retryKey);
+      else if (isUndo && error?.code === 'invalid-record') request.validationRefusal = true;
       else delete request.validationRefusal;
     }
     return false;

@@ -555,6 +555,114 @@ describe('Saved and the deck menu share Remove and Undo', () => {
     expect(guard).toHaveBeenCalledTimes(2);
   });
 
+  function withAssessmentHost(h, suppressAssessmentLearning) {
+    let serial = 0;
+    h.ctx.suppressAssessmentCards = runInNewContext(
+      corridorDeclarations('corridor.js', [
+        'assessmentSuppressionRetries',
+        'suppressAssessmentCards',
+        'performAssessmentSuppression',
+      ]) + '\nsuppressAssessmentCards',
+      {
+        ...h.ctx,
+        practiceIdentity: () => 'remove-' + ++serial,
+        queueAssessmentWork: (work) => work(),
+        recordApp: { suppressAssessmentLearning },
+        recordFailure(_reason, protect) {
+          if (protect) h.ctx.recordWritable = () => false;
+        },
+      },
+    );
+  }
+
+  it.each([
+    ['stale-revision', false],
+    ['stale-revision', true],
+    ['assessment-store-superseded', true],
+  ])(
+    'retries Remove against the other window’s save after %s (thrown %s)',
+    async (reason, thrown) => {
+      const h = removal({ assessment: true });
+      const commit = h.ctx.suppressAssessmentCards;
+      const identity = { accountId: 'a', learnerId: 'b' };
+      const attempts = [];
+      const bird = word('鳥');
+      let revision = 7;
+      withAssessmentHost(h, async (meta, produce) => {
+        const input = produce({ revision, identity, record: h.S });
+        attempts.push({ meta, input });
+        if (attempts.length === 1) {
+          h.S.taken.push(bird);
+          h.S.lists.Work.push(bird);
+          revision++;
+        }
+        if (input.expectedRevision !== revision) {
+          if (thrown) throw Object.assign(new Error(reason), { code: reason });
+          return { status: 'recovery-required', reason };
+        }
+        await commit(
+          input,
+          () => {},
+          () => {},
+        );
+        return { status: 'active', learningSuppression: { remaining: 0 } };
+      });
+      expect(await h.remove()).toBe(false);
+      const saved = JSON.parse(h.initial);
+      saved.taken.push(bird);
+      saved.lists.Work.push(bird);
+      expect(h.S).toEqual(saved);
+      expect(h.writes).toHaveLength(0);
+      expect(h.ctx.recordWritable()).toBe(true);
+      expect(await h.remove()).toBe(true);
+      expect(attempts.map((a) => a.input.expectedRevision)).toEqual([7, 8]);
+      expect(attempts[1].meta.changeId).not.toBe(attempts[0].meta.changeId);
+      expect(h.writes).toEqual(['suppress']);
+      expect(h.S.taken).toEqual([word('犬'), bird]);
+      expect(h.S.lists).toEqual({ Trip: [word('犬')], Work: [bird] });
+    },
+  );
+
+  it.each([
+    { reason: 'storage-or-source-failure' },
+    { reason: 'stale-revision', targetCommitDurable: true },
+    { reason: 'stale-revision', targetReceipt: { committedRevision: 8 } },
+  ])('does not write twice after a lost Remove reply ($reason, case %#)', async (failure) => {
+    const h = removal({ assessment: true });
+    const writable = h.ctx.recordWritable;
+    const commit = h.ctx.suppressAssessmentCards;
+    const attempts = [];
+    const receipts = new Set();
+    withAssessmentHost(h, async (meta, produce) => {
+      const input = produce({
+        revision: 7 + h.writes.length,
+        identity: { accountId: 'a', learnerId: 'b' },
+        record: h.S,
+      });
+      attempts.push({ meta, input });
+      if (!receipts.has(meta.changeId)) {
+        await commit(
+          input,
+          () => {},
+          () => {},
+        );
+        receipts.add(meta.changeId);
+        return { status: 'recovery-required', ...failure };
+      }
+      return { status: 'active', learningSuppression: { remaining: 0 } };
+    });
+    expect(await h.remove()).toBe(false);
+    expect(h.ctx.recordWritable()).toBe(false);
+    expect(h.writes).toEqual(['suppress']);
+    // Recovery can see the same rows again. Only the original command can claim its receipt.
+    Object.assign(h.S, JSON.parse(h.initial));
+    h.ctx.recordWritable = writable;
+    expect(await h.remove()).toBe(true);
+    expect(attempts[1]).toEqual(attempts[0]);
+    expect(h.writes).toEqual(['suppress']);
+    expect(JSON.stringify(h.S)).toBe(h.initial);
+  });
+
   it('Undo refuses a newer save of the same word in the latest record', async () => {
     const h = removal();
     await h.remove();
