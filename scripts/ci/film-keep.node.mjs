@@ -114,7 +114,7 @@ const EMPTY = {
 let S;
 let known;
 let refusing;
-const D = { dict: DICTIONARY, words: {}, passages: [] };
+const D = { dict: DICTIONARY, words: {}, passages: [], dictionaryCompleteForms: new Set() };
 for (const [word, jlpt] of Object.entries(LISTED)) D.words[word] = { jlpt };
 
 /** The record's own door: one write after the other, a frozen record in, a checked one out. */
@@ -234,6 +234,8 @@ beforeEach(() => {
     phoneticAnnotationRanges: () => [],
     japaneseLookupRecord: find,
     ensureJapaneseLookupRows: async () => {},
+    dictionaryRowsForForm: () => [],
+    ensureDictionaryRowsForForm: async (form) => void D.dictionaryCompleteForms.add(form),
     wordDepth: ({ id }) => ({ depth: known.has(id) ? 'owned' : 'unmet' }),
     learnerModel: () => ({ nodes: {} }),
     learnerLevel: () => null,

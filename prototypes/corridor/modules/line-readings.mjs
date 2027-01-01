@@ -1,5 +1,5 @@
 /** The words of a spoken line, the entry each one opens, and the readings the dictionary is sure of. Fetched with the film room, never at the app's
- * start: its one caller is modules/rooms/films/film-readings.mjs. What it needs of the app is handed in (handIn), as corridor.js
+ * start: its callers are film-readings.mjs and film-known.mjs in modules/rooms/films. What it needs of the app is handed in (handIn), as corridor.js
  * hands it to the film's sentence (rooms/films/film-keep.mjs); it borrows nothing and writes nothing. */
 /** D, the app's dictionary as it stands, and its functions: what a form's rows are, and how a reading is drawn. */
 let app = null;
@@ -108,9 +108,9 @@ const LINE_WORDS = { small: null, kana: null, spoken: null };
 const LINE_SPOKEN = 'なんか=何か:なにか#1188270/adverb わし=-:わし/noun わしゃ=-:わしゃ/noun おれ=俺:おれ/noun おまえ=お前:おまえ/noun てめえ=てめえ#2076920/noun え=え#2122310/interjection ほんと=本当:ほんとう/noun ほんとに=本当に:ほんとうに/adverb やだ=やだ#2710010/interjection ' +
   'すまん=すまん#2083600/interjection あかん=あかん#1000230/interjection ちゃう=ちゃう#2013805/interjection おおきに=おおきに#1412930/interjection せーの=せえの#2708890/interjection せえの=せえの#2708890/interjection ' +
   'おもろい=おもろい#2007560/i-adjective どない=どない#2830844/adverb かなわん=-:かなわん/expression かなわない=-:かなわない/expression やっぱ=やっぱ#2772780/adverb ござる=ござる#1270350/v5aru もん=物:もの#1502390/noun もの=物:もの#1502390/noun ほう=方:ほう#1516930/noun そんなん=そんなん#2839524/noun こんなん=こんなん#2839525/noun すいません=すいません#1985560/interjection せや=せや#2771180/interjection ほんま=ほんま#2001000/noun くん=君:くん#1247260/suffix おいで=おいで#1270400/interjection こっちゃ=こっちゃ#2567210/noun ねえ=ねえ#2029080/interjection なあ=なあ#2029110/interjection 早よ=早い:はやい/adverb はよ=早い:はやい/adverb ' +
-  'そう=そう#2137720/adverb よう=よく#1605870/adverb ほっとく=-:ほっとく/godan verb 放っとく=-:ほっとく/godan verb めっちゃ=-:めっちゃ/adverb じゃんけんぽん=じゃんけん#1005970/noun';
+  'そう=そう#2137720/adverb よう=よく#1605870/adverb ほっとく=-:ほっとく/godan verb 放っとく=-:ほっとく/godan verb めっちゃ=-:めっちゃ/adverb じゃんけんぽん=じゃんけん#1005970/noun どうやって=どうやって#1009010/adverb しかない=しかない#2026790/expression 味見=-:あじみ/noun 毒見=-:どくみ/noun';
 /** What the quick dictionary lists and no line says as one word. */
-const LINE_NEVER = new Set('そうです ならない いいね お化 お主 ないし なのか もんじゃ たらしい 決め'.split(' '));
+const LINE_NEVER = new Set('そうです ならない いいね お化 お主 ないし なのか もんじゃ たらしい 決め かない ために お久しぶり 見す 子供たち この辺 その辺 あの辺 どの辺 あの人'.split(' '));
 function lineSpoken(form) {
   LINE_WORDS.spoken ??= new Map([...LINE_SPOKEN.matchAll(/([^ =]+)=([^ :#/]+)(?::([^ #/]+))?(?:#(\d+))?\/((?:godan verb|[^ ]+))/gu)].map(([, own, head, r = head, seq, p]) => [own, { head: head === '-' ? own : head, r, p, seq, level: 1, none: head === '-' }]));
   return LINE_WORDS.spoken.get(form);
@@ -138,15 +138,26 @@ function lineSmall() {
 }
 /** The words whose kana this is, for one written in kana here and in kanji there (つかまえた: 捕まえる): the graded word first. */
 function lineKana(form) {
-  if (!LINE_WORDS.kana) {
-    const kana = LINE_WORDS.kana = new Map();
-    for (const list of [app.D.dict, app.D.words]) for (const [head, word] of Object.entries(list || {})) if (LINE_HAN.test(head) && word.r && !/^～|;/u.test(head + word.r)) {
-      const heads = kana.get(word.r);
-      if (!heads) kana.set(word.r, [head]); else if (!heads.includes(head)) heads.push(head);
-    }
-  }
-  const heads = LINE_WORDS.kana.get(form);
+  const heads = lineHeads().get(form);
   return heads?.length > 1 ? heads.reduce((best, head) => (lineLevel(head) < lineLevel(best) ? head : best)) : heads?.[0];
+}
+function lineHeads() {
+  if (!LINE_WORDS.kana) for (const some of lineLists((LINE_WORDS.kana = new Map()))) some();
+  return LINE_WORDS.kana;
+}
+/** The work of that table, a thousand words at a time. */
+function lineLists(kana) {
+  return [app.D.dict, app.D.words].flatMap((list) => {
+    const all = Object.keys(list || {});
+    return Array.from({ length: Math.ceil(all.length / 1000) }, (_, i) => () => {
+      for (const head of all.slice(i * 1000, i * 1000 + 1000)) {
+        const { r } = list[head];
+        if (!r || head.startsWith('～') || r.includes(';') || head.includes(';') || !LINE_HAN.test(head)) continue;
+        const heads = kana.get(r);
+        if (!heads) kana.set(r, [head]); else if (!heads.includes(head)) heads.push(head);
+      }
+    });
+  });
 }
 /** A verb or adjective of one kanji that no list has, by the kanji's own reading (斬り捨てる no, 懸ける yes: か.ける). */
 function lineKun(form) {
@@ -158,16 +169,64 @@ function lineKun(form) {
 /** What the app knows of a written form without asking for more: the quick dictionary, the lists, the rows at hand, a kanji's
  * own reading. { head, r, p } or null. */
 function lineEntry(form) {
+  let entry = LINE_FORMS.entries.get(form);
+  if (entry === undefined) LINE_FORMS.entries.set(form, (entry = lineLooked(form)));
+  return entry;
+}
+/** What was found for a form holds until its rows come: a film asks for the same few thousand forms again and again. */
+const LINE_FORMS = { dict: null, rows: new Set(), entries: new Map(), stems: new Map(), last: {} };
+function lineFresh() {
+  const { dict, dictionaryCompleteForms: rows = [] } = app.D, kept = LINE_FORMS;
+  if (kept.dict !== dict || kept.rows.size > (rows.size ?? 0)) {
+    for (const one of [kept.rows, kept.entries, kept.stems]) one.clear();
+    Object.assign(kept, { dict, last: {} });
+    LINE_WORDS.kana = null;
+  }
+  if (kept.rows.size === (rows.size ?? 0)) return;
+  for (const form of rows) if (!kept.rows.has(form)) {
+    kept.rows.add(form);
+    kept.entries.delete(form);
+    kept.stems.delete(form.slice(0, -1));
+  }
+  kept.last = {};
+}
+/** The verbs and adjectives that are this and one more kana: 食べ(る), 書(く). */
+function lineStems(plain) {
+  let stems = LINE_FORMS.stems.get(plain);
+  if (!stems) {
+    stems = LINE_LASTS.flatMap((last) => {
+      const verb = lineEntry(plain + last), state = verb && lineState(verb.head, verb.p);
+      const none = !state || (verb.p && lineClass(verb.p) !== 'V' && !/verb/u.test(verb.p)) || /^(?:する|いる)$|(?:^|[^い出])来る$/u.test(verb.head) || (verb.written && verb.head === '居る');
+      return none ? [] : [{ verb, state, level: verb.level ?? lineLevel(verb.head) }];
+    });
+    LINE_FORMS.stems.set(plain, stems);
+  }
+  return stems;
+}
+/** 本を読む, 背が高い, 一人で, 誰にも: in the lists, and more than one word; 気をつける has a level, and is one, and so is その後. */
+const LINE_PHRASE = /^(?!お|に|その[後間]$)(?=.*\p{Script=Han})(?:.*(?:を|[がにで](?=\p{Script=Han}|ない|ある|いい|しろ)|の(?=\p{Script=Han})|く(?=なる)|い(?=頃)).+|.*[でもに])$/u;
+/** A noun of the rows that is spelled like a listed verb without its ending and read otherwise is another word: 下り (くだり), which
+ * can be written 降り, is not in 雨の降り方. */
+function lineOther(form, row) {
+  const own = form.slice(-1), last = Object.keys(LINE_ROWS).find((one) => LINE_ROWS[one][1] === own);
+  const stems = [last && [form.slice(0, -1) + last, own], [form + 'る', '']].flatMap((one) => {
+    const [head, kana] = one || [], { r, p } = app.D.dict?.[head] || app.D.words?.[head] || {};
+    return r && lineState(head, p) === (kana ? `v5${last}` : 'v1') ? [lineHira(r.slice(0, -1) + kana)] : [];
+  });
+  return stems.length > 0 && !row[5].some((kana) => stems.includes(lineHira(kana)));
+}
+function lineLooked(form) {
   if (form === '出来る') return { head: form, r: 'できる', p: 'ichidan verb' }; // in the lists it stands in kana
   const spoken = lineSpoken(form);
   if (spoken || LINE_NEVER.has(form)) return spoken || null;
   const kin = /^お?[兄姉父母爺婆]ちゃん$/u.test(form) && form.replace('ちゃん', 'さん'); // お姉ちゃん: お姉さん
   if (kin && app.D.dict?.[kin]) return { head: kin, r: app.D.dict[kin].r, p: 'noun' };
-  const quick = app.D.dict?.[form];
+  const quick = app.D.dict?.[form], listed = app.D.words?.[form];
+  if (!quick?.jlpt && !listed?.jlpt && LINE_PHRASE.test(form) && (!quick || /^expression/u.test(quick.p))) return null;
   if (quick) return { head: form, r: quick.r, p: quick.p, alt: quick.alt };
-  const han = LINE_HAN.test(form), listed = app.D.words?.[form];
+  const han = LINE_HAN.test(form);
   if (listed && (listed.jlpt || han) && !/;/u.test(listed.r)) return { head: form, r: listed.r, p: '' };
-  const row = app.D.dictionaryCompleteForms?.has(form) && app.dictionaryRowsForForm(form).find((one) => (han ? one[4].includes(form) : one[1] === form));
+  const row = app.D.dictionaryCompleteForms?.has(form) && app.dictionaryRowsForForm(form).find((one) => (han ? one[4].includes(form) && !lineOther(form, one) : one[1] === form));
   if (row) return { head: form, r: han ? app.lookup(form, row[0])?.r || '' : form, p: /^(?:\([^)]*\) )?to /u.test(row[3]) ? '' : form.endsWith('い') ? 'i-adjective' : 'noun', rare: !row[8] };
   const head = !han && lineKana(form);
   if (head) return { head, r: form, p: app.D.dict?.[head]?.p, written: true };
@@ -199,9 +258,17 @@ const LINE_FUSED = { か: 'け', さ: 'せ', た: 'て', な: 'ね', ま: 'め',
 
 /** The words of one line, in order: { at, end, base, r, kind, sure }. `base` is the dictionary form, `r` its reading. */
 function lineWords(text) {
+  lineFresh();
+  if (LINE_FORMS.last.text !== text) LINE_FORMS.last = { text, words: lineWay(text) };
+  return LINE_FORMS.last.words;
+}
+/** 0 no letter, 2 a kanji, 3 a katakana, 1 another. */
+const lineSign = (one) => (/[^\p{L}\p{N}々〆ヶー・]/u.test(one) ? 0 : /[ァ-ヵー]/u.test(one) ? 3 : LINE_HAN.test(one) ? 2 : 1);
+function lineWay(text) {
   const s = String(text ?? ''), n = s.length, small = lineSmall();
   const best = Array.from({ length: n + 1 }, () => new Map()); // place → class of the word before → the way there
   best[0].set('^', { cost: 0, word: null, from: null });
+  const signs = Array.from({ length: n }, (_, i) => lineSign(s.charAt(i)));
   const pieces = new Map();
   let from = 0;
   for (const piece of linePieces(s)) { pieces.set(from, piece.length); from += piece.length; }
@@ -215,12 +282,12 @@ function lineWords(text) {
     if (counted) add(i + counted[0].length, '#', counted[0].length > 1 ? 9 : 12, { base: counted[0], count: true });
     const kata = /^[\p{Script=Katakana}ー]+/u.exec(s.slice(i, i + 24));
     if (kata) add(i + kata[0].length, 'N', 12, { base: kata[0], unknown: !app.D.dict?.[kata[0]] });
-    for (let size = 1; size <= 12 && i + size <= n; size += 1) {
-      const form = s.slice(i, i + size);
-      if (/[^\p{L}\p{N}々〆ヶー・]/u.test(form)) break;
-      const han = LINE_HAN.test(form);
+    for (let size = 1, han = false, kana = true; size <= 12 && i + size <= n && signs[i + size - 1]; size += 1) {
+      const form = s.slice(i, i + size), sign = signs[i + size - 1];
+      han ||= sign === 2;
+      kana &&= sign === 3;
       if (small.has(form)) for (const { kind, base } of small.get(form)) add(i + size, kind, size === 1 ? 6 : 7, { base, small: true });
-      const plain = /^[ァ-ヶー]+$/u.test(form) ? lineHira(form) : form, entry = lineEntry(form) || (plain !== form && size > 1 ? lineEntry(plain) : null);
+      const plain = kana ? lineHira(form) : form, entry = lineEntry(form) || (plain !== form && size > 1 ? lineEntry(plain) : null);
       if (entry && !(entry.written && size === 1)) {
         const level = entry.level ?? lineLevel(entry.head), kind = lineClass(entry.p);
         if (kind !== 'p' || size > 3) {
@@ -235,12 +302,12 @@ function lineWords(text) {
         }
       }
       // the word without its last kana, and every ending it can have from here
-      for (const last of LINE_LASTS) {
-        const verb = lineEntry(plain + last), state = verb && lineState(verb.head, verb.p);
-        if (!state || (verb.p && lineClass(verb.p) !== 'V' && !/verb/u.test(verb.p)) || /^(?:する|いる)$|(?:^|[^い出])来る$/u.test(verb.head) || (verb.written && verb.head === '居る')) continue;
-        const level = verb.level ?? lineLevel(verb.head), word = { base: verb.head, r: verb.r, stem: size, seq: verb.seq, none: verb.none };
+      for (const { verb, state, level } of lineStems(plain)) {
+        const word = { base: verb.head, r: verb.r, stem: size, state, seq: verb.seq, none: verb.none };
         const own = (han ? 9 : size === 1 ? 14 : size === 2 ? 11.5 : 10) + level * (han ? 0.3 : 0.9) + (verb.written ? (level > 1 ? 4 : 1.5) : 0) + (verb.rare ? 1 : 0) + (!han && small.has(first) ? 1.5 : 0);
         for (const { end, kind, cost } of lineTails(s, i + size, state).values()) if (han || end - i > 1) lineAdd(add, end, kind, own + cost, word);
+        const into = (state === 'v1' ? '' : LINE_ROWS[state[2]]?.[1]) + '込'; // 抱え込む, 考え込む: where no list has it, the first verb's
+        if (han && s.startsWith(into, i + size) && !lineEntry(`${form}${into}む`)) for (const { end, kind, cost } of lineTails(s, i + size + into.length, 'v5む').values()) lineAdd(add, end, kind, own + 2 + cost, { ...word, stem: size + into.length, state: 'v5む' });
         if (state === 'adj' && form.endsWith('し') && s.startsWith(`${form}ゅう`, i)) lineAdd(add, i + size + 2, 'a', own + 2, word); // 苦しゅう
         if (state === 'adj') { // 痛え, うるせえ, すげー
           const from = han && size === 1 ? form : form.slice(0, -1) + (LINE_FUSED[form.slice(-1)] || '?');
@@ -255,7 +322,7 @@ function lineWords(text) {
         if (head && lineState(head.head, head.p) === 'adj') add(i + size, 'V', 11 + lineLevel(head.head) * 0.9, { base: head.head, r: head.r, rough: true });
       }
     }
-    if (/^い(?:ら(?!れ|せ|し)|り(?:ま|そ))/u.test(s.slice(i, i + 3))) for (const { end, kind, cost } of lineTails(s, i + 1, 'v5る').values()) if (end - i > 2) lineAdd(add, end, kind, 9 + cost, { base: '要る', r: 'いる', stem: 1, seq: 1546640 });
+    if (/^い(?:ら(?!れ|せ|し)|り(?:ま|そ))/u.test(s.slice(i, i + 3))) for (const { end, kind, cost } of lineTails(s, i + 1, 'v5る').values()) if (end - i > 2) lineAdd(add, end, kind, 9 + cost, { base: '要る', r: 'いる', stem: 1, state: 'v5る', seq: 1546640 });
     if (first === 'い') for (const { end, kind, cost } of lineTails(s, i + 1, 'v1').values()) if (end - i > 1) lineAdd(add, end, kind, 10 + cost, { base: '居る', r: 'いる', stem: 1 });
     for (const { end, kind, cost } of lineTails(s, i, 'suru').values()) if (end - i > 1 || kind === 'r') lineAdd(add, end, kind, (end - i === 1 ? 11 : 9) + cost, { base: 'する', r: 'する', stem: 0 });
     if (first === '来') for (const { end, kind, cost } of lineTails(s, i + 1, 'rai').values()) lineAdd(add, end, kind, 9 + cost, { base: '来る', r: 'くる', stem: 1 });
@@ -269,7 +336,7 @@ function lineWords(text) {
     const size = pieces.get(i);
     const piece = size ? s.slice(i, i + size) : ''; // no entry: a name, or a word the dictionary lacks
     if (piece && !(LINE_HAN.test(first) && lineEntry(piece)) && !(counted && size > 1)) {
-      add(i + size, 'N', !LINE_HAN.test(first) ? 20 + 3 * size : /\p{Script=Hiragana}/u.test(piece) ? 20 + 4 * size : 13 + 2 * size, { base: piece, unknown: true });
+      add(i + size, 'N', !LINE_HAN.test(piece) ? 20 + 3 * size : /\p{Script=Hiragana}/u.test(piece) ? 20 + 4 * size : 13 + 2 * size, { base: piece, unknown: true });
     }
     const named = /^\p{Script=Hiragana}{2,4}?(?=さん|くん|君|ちゃん|様)/u.exec(s.slice(i, i + 8))?.[0]; // けんじ|さん
     if (named && !small.has(named) && !(lineEntry(named) && lineLevel(lineEntry(named).head) < 4)) add(i + named.length, 'N', 2 + 8 * named.length, { base: named, unknown: true });
@@ -365,7 +432,7 @@ function lineRuby(text, word, r = word.r) {
   const done = polite + base.length - 1;
   for (const more of surface.slice(Math.max(done, out.at(-1)?.[1] ?? 0)).matchAll(/[\p{Script=Han}]/gu)) {
     const at = Math.max(done, out.at(-1)?.[1] ?? 0) + more.index, here = more[0];
-    const kana = here === '来' ? lineComes(surface.slice(at + 1)) : { 行: 'い', 過: 'す', 下: 'くだ', 頂: 'いただ', 欲: 'ほ', 参: 'まい' }[here];
+    const kana = here === '来' ? lineComes(surface.slice(at + 1)) : { 行: 'い', 過: 'す', 下: 'くだ', 頂: 'いただ', 欲: 'ほ', 参: 'まい', 込: 'こ' }[here];
     if (!kana) return null;
     out.push([at, at + 1, kana]);
   }
@@ -382,6 +449,7 @@ function lineMissing(text) {
   for (const [run] of text.matchAll(/[\p{Script=Han}々〆ヶ]+/gu)) for (let i = 0; i < run.length; i += 1) {
     for (let size = 1; size <= 6 && i + size <= run.length; size += 1) forms.add(run.slice(i, i + size));
   }
+  for (const [own] of text.matchAll(/その[後間]/gu)) forms.add(own); // one word, and only the rows have it
   for (const [run] of text.matchAll(/\p{Script=Hiragana}{3,}/gu)) for (const piece of linePieces(run)) if (piece.length > 2 && !app.D.dict?.[piece] && !lineSmall().has(piece)) forms.add(piece);
   if (missing().length) return missing();
   for (const word of lineWords(text)) {
@@ -401,6 +469,7 @@ function lineJoined(text, words) {
     const next = words[i + 1], own = text.slice(word.at, word.end);
     if (word.unknown && word.end - word.at > 1) forms.push(own);
     if (word.polite) forms.push(text.charAt(word.at) + word.base, own);
+    if (word.stem && LINE_HAN.test(own) && own.length <= word.stem + 1) forms.push(own); // 答え|合わせ: no form of 合わす
     if (/さん$/u.test(own + text.slice(word.end, word.end + 2)) && LINE_HAN.test(own)) forms.push(own + 'さん');
     if (!LINE_HAN.test(own) && word.base && !word.unknown && !word.none && !app.D.dict?.[word.base]) forms.push(word.base);
     if (next?.at !== word.end || !/^[NR]$/u.test(word.kind) || word.small || next.small || next.unknown || !/^[NRVTXs]$/u.test(next.kind) || (!LINE_HAN.test(own) && !(next.stem && /^\p{Script=Hiragana}{2,3}$/u.test(own)))) return; // こじ|開ける
@@ -409,24 +478,60 @@ function lineJoined(text, words) {
   });
   return forms.filter((form) => form.length <= 8);
 }
-/** A kanji no word was found for, with the kana behind it: the app's own lookup knows the forms it may be a part of. */
+/** A kanji no word was found for, or none for the kana behind it, with these kana: the app's own lookup knows the forms it may be a part of. */
 function lineDoubts(text) {
   const doubts = [];
-  for (const word of lineWords(text)) {
+  lineWords(text).forEach((word, i, words) => {
     const own = text.slice(word.at, word.end), after = /^\p{Script=Hiragana}{1,6}/u.exec(text.slice(word.end))?.[0];
-    if (word.unknown && after && LINE_HAN.test(own)) doubts.push([own, { after }]);
-  }
+    const cut = word.unknown || (words[i + 1]?.unknown && words[i + 1].at === word.end); // 片|づ|け
+    if (cut && after && LINE_HAN.test(own)) doubts.push([own, { after }]);
+  });
   return doubts;
 }
-/** Those rows, fetched; false when the dictionary doesn't answer. */
-async function ensureLineRows(text) {
-  for (let turn = 0, asked = false; turn < 8; turn += 1) {
-    const missing = lineMissing(text), doubts = missing.length || asked ? [] : lineDoubts(text);
-    if (!missing.length && !doubts.length) return true;
-    asked ||= !missing.length;
-    await Promise.all([...missing.map((form) => app.ensureDictionaryRowsForForm(form)), ...doubts.map(([own, context]) => app.ensureJapaneseLookupRows(own, context))]);
+const SLICE = 8; // ms of work before the page gets its turn
+const turn = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((go) => setTimeout(go, 0)));
+/** One thing after the other, a slice at a time, so that the film and the page go on. */
+export async function inSlices(things, work) {
+  let from = performance.now();
+  for (const thing of things) {
+    if (performance.now() - from > SLICE) {
+      await turn();
+      from = performance.now();
+    }
+    await work(thing);
   }
-  return !lineMissing(text).length;
+}
+/** Those rows, fetched, for one line or a whole film, a hundred lines at a time, each form asked for once (食べる is in every
+ * other line); false when the dictionary doesn't answer. */
+async function ensureLineRows(lines) {
+  lineFresh();
+  if (!LINE_WORDS.kana) { // made once, in slices
+    const kana = new Map();
+    await inSlices([() => linePieces('あ'), ...lineLists(kana)], (some) => void some());
+    LINE_WORDS.kana ??= kana;
+  }
+  for (let all = [lines].flat(), i = 0; i < all.length; i += 100) {
+    const asked = new Set();
+    let open = all.slice(i, i + 100);
+    for (let round = 0; open.length && round < 9; round += 1) {
+      const forms = new Set(), left = [], jobs = [];
+      await inSlices(open, (text) => {
+        const missing = lineMissing(text), doubts = missing.length || asked.has(text) ? [] : lineDoubts(text);
+        if (!missing.length) asked.add(text);
+        if (missing.length || doubts.length) left.push(text);
+        else lineKeep(text);
+        for (const form of missing) forms.add(form);
+        for (const [own, context] of doubts) jobs.push(() => app.ensureJapaneseLookupRows(own, context));
+      });
+      for (const form of forms) jobs.push(() => app.ensureDictionaryRowsForForm(form));
+      await inSlices(Array.from({ length: Math.ceil(jobs.length / 50) }, (_, k) => jobs.slice(k * 50, k * 50 + 50)), (some) => Promise.all(some.map((job) => job())));
+      // the app's first lookup by entry makes a table of its own: that too in a turn of its own
+      if (!i && !round) await inSlices([...forms].slice(0, 1), (form) => void app.lookup(form, app.dictionaryRowsForForm(form)[0]?.[0]));
+      open = left;
+    }
+    if (open.length) return false;
+  }
+  return true;
 }
 /** The reading all the entries of this written form agree on, the common ones before the rest: '' when they don't, null
  * when there is none. */
@@ -458,6 +563,7 @@ const LINE_ALONE = {
   何: [['なん', null, /^(?:[%％]|だ|な[のん]|で[すしもきあ]|[のて]|と[言いかな])/u], ['', null, /^[でとっやら]/u], ['なに', null, /^(?:言[いうえおっわ]|考え|[見食飲買聞笑泣怒思持作着書読探待][べきっいわおみんてるり])/u], ['', null, /^\p{Script=Han}/u], ['なに']], 数: [['かず', null, /^[をがはのにもで]/u]],
   出る: [['', /^R/u], ['でる']], 入る: [['いる', /^R|気に$/u], ['', /(?:恐れ|痛み|念の|堂に)$/u], ['はいる']], 行く: [['', /[をもがは]$/u, null, /^行っ/u], ['いく']], 通る: [['', null, null, /^通っ/u], ['とおる']],
   入れる: [['いれる', /を[^、。]{0,6}$/u], ['いれる', null, null, /^入れ(?:[てとよろ]|ち|なさい|とい)/u]], 触れる: [['ふれる', /に$/u]], 触る: [['', null, null, /^触れ/u], ['さわる']], // 予約しないと入れない: はいれない
+  描く: [['かく', /[絵図画]を$/u]], 背: [['せ', null, /^[がもは](?:高|低|伸|ちい|小)/u]],
   開く: [['ひらく', /を$/u], ['あく', /(?:ドア|扉|戸|鍵|窓|穴)[がはも]$/u]], 良い: [['よい', null, null, /^良[^い]/u]], 早い: [['', null, null, /^早よ$/u], ['はやい']],
 };
 const LINE_GRADED = new Set(('人 中 上 日 前 音 店 時 頭 眼 心 力 本 彼 子 秋 先 字 石 地 門 街 息 娘 裏 詩 歯 客 事 物 私 日本 主人 悪い 大勢 居る 開ける 降る 止まる 着く 支える 回る 破れる 打つ 吐く 早い 出来 包む 破る ' +
@@ -504,6 +610,7 @@ function lineSaid(text, words, at) {
   const surface = text.slice(word.at + (word.polite ? 1 : 0), word.end), single = surface.length === 1;
   const touch = before?.end === word.at ? text.charAt(word.at - 1) : '', number = touch && (before.kind === '#' || /[0-9０-９]$/u.test(touch));
   if (word.unknown || /^[そこあ]の[後他間外]$/u.test(base)) return '';
+  if (word.none && word.kind === 'N') return word.r; // 味見: in no list, and read one way
   if (base === '君' && touch && before.kind === 'N' && /\p{Script=Hiragana}$/u.test(touch)) return before.unknown || lineLevel(before.base) > 4 ? 'くん' : ''; // たかし君
   if (number && !word.polite && (LINE_COUNTED.has(base) || /^[年月日時人分]/u.test(base))) {
     const said = text.slice(before.at, before.end);
@@ -606,15 +713,21 @@ const LINE_SMALL_SEQ = { もん: 2780660, なんて: 2089060, なあ: 2029110, �
  * without one the app looks the text up itself; `said` how the word is read as it stands here; `ruby` [[from, to, kana]], only
  * where that is sure. */
 function lineDoors(text) {
-  const words = lineWords(text), doors = [];
+  const words = lineWords(text), { last } = LINE_FORMS;
+  return (last.doors ??= lineOpened(text, words));
+}
+function lineOpened(text, words) {
+  const doors = [];
+  let word; // the one whose doors are put
   const put = (at, end, door, ruby = [], guess = ruby) => {
     let said = '', from = at;
     for (const [a, b, kana] of guess) { said += text.slice(from, a) + kana; from = b; }
     said += text.slice(from, end);
-    doors.push({ at, end, b: door?.b || text.slice(at, end), ruby, ...(door ? { sense: { door } } : {}), ...(LINE_HAN.test(said) ? {} : { said }) });
+    doors.push({ at, end, word, b: door?.b || text.slice(at, end), ruby, ...(door ? { sense: { door } } : {}), ...(LINE_HAN.test(said) ? {} : { said }) });
   };
   const nothing = (own) => ({ b: own, r: '', seq: '0' }); // no entry of the app's: it says so, and opens no other word
-  words.forEach((word, i) => {
+  words.forEach((one, i) => {
+    word = one;
     const { at, end, base } = word, own = text.slice(at, end), han = LINE_HAN.test(own), sure = han ? lineRead(text, words, i) : '';
     const r = sure || word.r || (LINE_HAN.test(base) ? '' : base);
     const over = (kana) => (kana && lineRuby(text, word, kana) || []).map(([a, b, k]) => [at + a, at + b, k]);
@@ -629,7 +742,8 @@ function lineDoors(text) {
       return put(at, end, /^[\p{Script=Hiragana}ー]+$/u.test(own) ? (row && lineOpens(own, '', row[0])) || nothing(own) : null);
     }
     if (word.polite) {
-      const first = text.charAt(at), whole = lineOpens(own, first + r) || (app.dictionaryRowsForForm(own).some((row) => row[4].includes(own)) && lineOpens(own, ''));
+      const first = text.charAt(at), greets = app.D.dict?.[own]?.p === 'expression'; // お|久しぶり
+      const whole = !greets && (lineOpens(own, first + r) || (app.dictionaryRowsForForm(own).some((row) => row[4].includes(own)) && lineOpens(own, '')));
       if (whole) return open(whole, whole.r.slice(1));
       if (word.stem || /[いきぎしちにびみりえけげせてねべめれ]$/u.test(base)) return open(lineOpens(base, r)); // お許し: 許し
       put(at, at + 1, lineOpens(first, first));
@@ -646,17 +760,57 @@ function lineDoors(text) {
   });
   return doors;
 }
-const LINE_KEPT = new Map(); // the last lines asked for: text → their doors
+/** Where the word ends and its ending begins: 食べ|ちゃった, 沸い|たら, 重|すぎて. A dictionary form is whole, and so is a noun;
+ * of a phrase its first word: 気|をつけて, お世話|になって. */
+function lineStop(text, { at, end, base, stem, state, polite, fused }) {
+  if (stem === undefined || fused) return end;
+  const own = at + (polite ? 1 : 0), first = /^.+?(?=を|[がにで](?:\p{Script=Han}|ない|なる|つく))/u.exec(base);
+  if (first) return own + first[0].length;
+  const from = own + (stem || 1), rest = text.slice(from, end);
+  if (/..する$/u.test(base)) return from - 1; // びっくり|する
+  if (rest.startsWith(base.slice(-1))) return from + 1;
+  if (state === 'adj') return from + (/^く/u.test(rest) ? 1 : /^(?:かっ|けれ)/u.test(rest) ? 2 : 0);
+  return Math.min(end, from + (/^(?:v5|aru)/u.test(state) || rest === 'ろ' ? 1 : 0));
+}
+/** Parts of speech that are no word to learn: particles, endings, what joins or greets. */
+const LINE_SMALL_PARTS = /^(?:particle|conjunction|cop|aux.*|suffix|n-suf|prefix|n-pref|counter|interjection|expression)$/u;
+/** Words that only carry others: 見ること, 行くところ, 読んだもの. */
+const LINE_CARRIERS = /^(?:こと|もの|よう|の|ところ|わけ|はず|ほう|さん)$/u;
+/** What a word is to who learns words: 'word', or 'name' (東京, 森さん), 'number' (三, 30), 'small' (a particle, a greeting, 枚). */
+function lineSort(text, { at, end, word }, record, before) {
+  const own = text.slice(at, end), kana = /^[\p{Script=Hiragana}ー]+$/u.test(own), parts = String(record?.p || '').split(' · ').filter(Boolean);
+  if (/^[0-9０-９一二三四五六七八九十百千万]+[時分秒年月日円歳才]?$/u.test(own) && lineLevel(record?.head) > 4) return 'number'; // 三, 五時
+  if (!record?.m?.length || word.small || LINE_CARRIERS.test(own)) return 'small';
+  if (parts.length ? parts.every((part) => LINE_SMALL_PARTS.test(part)) || (kana && parts.includes('expression')) : kana && !record.jlpt && word.kind !== 'A') return 'small'; // どうやって is a word
+  if (before?.word.kind === '#' && before.end === at && !/verb|adj/u.test(record.p)) return 'small';
+  const glosses = record.m.map((gloss) => gloss.replace(/\([^)]*\)/gu, '').trim()).filter(Boolean);
+  if (lineLevel(record.head) > 4 && glosses.length && glosses.every((gloss) => /^\p{Lu}\p{Ll}/u.test(gloss))) return 'name'; // never 日本 or クリスマス
+  return /^(?![父母兄姉弟妹客皆奥孫嫁])\p{Script=Han}$/u.test(record.head) && parts.includes('noun') && /^(?:さん|くん|君|ちゃん|様|氏)/u.test(text.slice(end)) ? 'name' : 'word';
+}
+/** The words of a line for who asks what he knows of them: each door with the entry it opens, the word in it without お and
+ * without its ending (from, to), its kind and its level (5 the first words, to 1; null: no list teaches it). */
+function lineAsked(text) {
+  const notes = app.phoneticAnnotationRanges(text); // a name's reading in brackets is no word
+  return (LINE_KEPT.get(text) || lineDoors(text)).filter(({ at }) => !notes.some(([from, to]) => at >= from && at < to)).map((door, i, doors) => {
+    const { at, end, word, sense } = door, own = text.slice(at, end);
+    const record = sense ? app.lookup(sense.door.b, sense.door.seq, sense.door.r) : app.japaneseLookupRecord(own, { whole: true });
+    const id = sense?.door.b ?? record?.head ?? own;
+    const whole = at === word.at && end === word.end; // and not お|代官, one word with two doors
+    return { at, end, from: whole && word.polite && id === word.base ? at + 1 : at, to: whole ? lineStop(text, word) : end, id, r: sense?.door.r || record?.r || '', record, kind: lineSort(text, door, record, doors[i - 1]), level: 5 - lineLevel(id) || null };
+  });
+}
+const LINE_KEPT = new Map(); // the last lines whose words all came, a film of them: text → their doors, the same for whoever asks
 /** What a room needs to draw a printed line word by word (the film's sentence): at(text) its doors at once when the words
- * are at hand, ready(text) a promise of them, null when the dictionary doesn't answer; and the app's own pairs, ruby and level. */
+ * are at hand, ready(text) a promise of them, null when the dictionary doesn't answer; and the app's own pairs, ruby and level.
+ * What film-known.mjs asks: rows(texts) fetches all they need, words(text) the words with what is at hand. */
 export const lineReadings = {
   at: (text) => LINE_KEPT.get(text) || (app.D.dictionaryCompleteForms && !lineMissing(text).length && !lineDoubts(text).length ? lineKeep(text) : null),
   ready: async (text) => LINE_KEPT.get(text) || ((await ensureLineRows(text)) ? lineKeep(text) : null),
+  rows: ensureLineRows, words: lineAsked,
   pairs: (token) => app.displayPairs(token), node: (pairs, dials) => app.rubyNode(pairs, dials), above: (word) => app.aboveLearnerLevel(word),
 };
 function lineKeep(text) {
-  const doors = lineDoors(text);
-  LINE_KEPT.set(text, doors);
-  for (const old of LINE_KEPT.keys()) if (LINE_KEPT.size > 24) LINE_KEPT.delete(old);
-  return doors;
+  if (!LINE_KEPT.has(text)) LINE_KEPT.set(text, lineDoors(text));
+  for (const old of LINE_KEPT.keys()) if (LINE_KEPT.size > 2000) LINE_KEPT.delete(old); else break;
+  return LINE_KEPT.get(text);
 }

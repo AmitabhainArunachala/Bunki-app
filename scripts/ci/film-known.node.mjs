@@ -326,18 +326,21 @@ before(() => {
     for (const row of found) app.cacheDictionaryRow(row);
     return found;
   };
+  app.ensureDictionaryRowsForForm = async (form) => app.dictionaryRowsForForm(form);
   const names = [
     'lookup',
     'jaGroupSegments',
     'phoneticAnnotationRanges',
     'japaneseLookupRecord',
+    'dictionaryRowsForForm',
     'wordDepth',
   ];
   handed = {
     S,
     D,
     ...Object.fromEntries(names.map((name) => [name, app[name]])),
-    ensureJapaneseLookupRows: async (text) => void app.dictionaryRowsForForm(text),
+    ensureJapaneseLookupRows: (...given) => app.ensureJapaneseLookupRows(...given),
+    ensureDictionaryRowsForForm: async (form) => app.dictionaryRowsForForm(form),
     learnerModel: () => model,
     learnerLevel: () => level,
   };
@@ -372,7 +375,8 @@ function marked(mark) {
   return { sign, text: bare(body), gap: words('【', '】')[0], others: words('〈', '〉') };
 }
 
-test('200 sentences: where a good teacher would leave the gap, and how often the app does', () => {
+test('200 sentences: where a good teacher would leave the gap, and how often the app does', async () => {
+  await known.readyFor(MARKS.map((mark) => marked(mark).text)); // as gapFor does first
   const met = { same: 0, cut: 0, second: 0, other: 0 };
   const over = (a, b) => a.start < b.end && a.end > b.start;
   for (const mark of MARKS) {
@@ -468,12 +472,29 @@ test('names, particles and endings are no words to ask for', () => {
     ['name', 'word', 'small', 'small', 'small'],
   );
   assert.notEqual(at.田中, 'word');
-  assert.deepEqual([...known.PARTICLES].sort(), [...app.japaneseLookupParticles()].sort());
+  // every particle the app teaches, behind a word
+  for (const one of app.japaneseLookupParticles())
+    assert.ok(
+      !Object.entries(kinds(`猫${one}`)).some(([text, kind]) => text !== '猫' && kind === 'word'),
+      one,
+    );
 });
 
 // ------------------------------------------------------------------ what he knows
 
 const DAY = 86_400_000;
+/** What `work` finds when the dictionary answers like this, and has given no row before. */
+async function dictionaryAnswers(how, work) {
+  const { ensureJapaneseLookupRows, ensureDictionaryRowsForForm } = handed;
+  const { dictionaryCompleteForms } = D;
+  D.dictionaryCompleteForms = new Set();
+  Object.assign(handed, { ensureJapaneseLookupRows: how, ensureDictionaryRowsForForm: how });
+  await work();
+  Object.assign(handed, { ensureJapaneseLookupRows, ensureDictionaryRowsForForm });
+  D.dictionaryCompleteForms = dictionaryCompleteForms;
+}
+const silent = () => new Promise(() => {});
+const noDictionary = () => Promise.reject(new Error('no dictionary'));
 const metKey = (word) => app.encounterKey(app.encounterIdentity({ t: 'word', ...word }));
 /** He looked this word up on so many days, and what he said of it. */
 const met = (word, said = null, days = 1) => ({
@@ -569,12 +590,11 @@ test('gapFor asks the app as it stands: his own words, his level, and a dictiona
   level = null;
   learner({ met: first, ...card(wordIn(text, '予約'), 10) });
   assert.equal(await gap(), '経験');
-  const { ensureJapaneseLookupRows } = handed;
-  handed.ensureJapaneseLookupRows = () => new Promise(() => {});
-  const from = Date.now();
-  assert.equal(await gap(), '経験');
-  assert.ok(Date.now() - from < 3_000, 'two seconds, no longer');
-  handed.ensureJapaneseLookupRows = ensureJapaneseLookupRows;
+  await dictionaryAnswers(silent, async () => {
+    const from = Date.now();
+    assert.equal(await gap(), '経験');
+    assert.ok(Date.now() - from < 3_000, 'two seconds, no longer');
+  });
 });
 
 // ------------------------------------------------------------------ the share of a film
@@ -754,7 +774,7 @@ test('a share stands until what he knows changes, and isn’t said where it can�
   const { lines, known: sure, all } = COUNTED[0];
   const own = lines.slice();
   let asked = 0;
-  const { learnerModel, ensureJapaneseLookupRows } = handed;
+  const { learnerModel } = handed;
   handed.learnerModel = () => ((asked += 1), model);
   await known.shareOf(own);
   await known.shareOf(own);
@@ -766,10 +786,10 @@ test('a share stands until what he knows changes, and isn’t said where it can�
   handed.learnerModel = learnerModel;
   assert.equal(await known.shareOf([]), null);
   assert.equal(await known.shareOf([{ kind: 'sound', text: '拍手', fromMs: 0, toMs: 1 }]), null);
-  handed.ensureJapaneseLookupRows = async () => Promise.reject(new Error('no dictionary'));
   const other = lines.slice();
-  assert.equal(await known.shareOf(other), null, 'no dictionary, no number');
-  handed.ensureJapaneseLookupRows = ensureJapaneseLookupRows;
+  await dictionaryAnswers(noDictionary, async () =>
+    assert.equal(await known.shareOf(other), null, 'no dictionary, no number'),
+  );
   assert.deepEqual(
     await known.shareOf(other),
     { known: sure + 1, all },
@@ -800,16 +820,16 @@ test('newIn: the words of a line he doesn’t know yet, and only where the app h
   assert.ok(!all.includes('買っ'), 'below the level he has chosen');
   for (const never of ['東京', 'ある', 'で', 'を'])
     assert.ok(!all.some((one) => one === never), `never ${never}`);
-  const { learnerModel, ensureJapaneseLookupRows } = handed;
+  const { learnerModel } = handed;
   let asked = 0;
   handed.learnerModel = () => ((asked += 1), model);
   learner(card(reserved, 10));
   for (let i = 0; i < 5; i += 1) assert.ok(!(await marks()).includes('予約'));
   assert.equal(asked, 1, 'his answers are gone through once, until one is added');
   handed.learnerModel = learnerModel;
-  handed.ensureJapaneseLookupRows = async () => Promise.reject(new Error('no dictionary'));
-  assert.equal(await marks(), null, 'no dictionary, no mark');
-  handed.ensureJapaneseLookupRows = ensureJapaneseLookupRows;
+  await dictionaryAnswers(noDictionary, async () =>
+    assert.equal(await marks(), null, 'no dictionary, no mark'),
+  );
   level = null;
   learner({});
 });

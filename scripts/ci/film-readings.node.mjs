@@ -9,7 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { handIn, lineReadings } from '../../prototypes/corridor/modules/line-readings.mjs';
 import { handIn as handToRoom } from '../../prototypes/corridor/modules/rooms/films/film-keep.mjs';
-import { gapFor, newIn } from '../../prototypes/corridor/modules/rooms/films/film-known.mjs';
+import {
+  gapFor,
+  newIn,
+  wordsIn,
+} from '../../prototypes/corridor/modules/rooms/films/film-known.mjs';
 import {
   markDoors,
   readAhead,
@@ -60,6 +64,11 @@ const SAID = `
 勉強中〔べんきょうちゅう〕なんだ。
 彼〔かれ〕が来〔こ〕ないなら、私〔わたし〕も行〔い〕かない。
 不足〔ふそく〕している。
+味見〔あじみ〕してみましょうか。
+毒見〔どくみ〕してくれ。
+雨〔あめ〕の降〔ふ〕り方〔かた〕が変〔か〕わった。
+雨〔あめ〕が降〔ふ〕り出〔だ〕した。
+その後どうなった？
 二〔に〕、三日待〔ま〕って。
 金〔かね〕が無〔な〕かった。
 誰〔だれ〕も来えへん。
@@ -112,6 +121,22 @@ const OPENS = `
 おもろいこと言うやんか。 | 言う>言う:いう やんか>やんか
 忘れとってんから。 | 忘れとって>忘れる:わすれる ん>のだ から>から
 もういいかい。まあだだよ。 | かい>かい まあ>まだ よ>よ
+本を読んでいる人。 | 本>本:ほん 読んでいる>読む:よむ 人>人:ひと
+背が高いね。 | 背>背:せ 高い>高い:たかい
+絵を描くのが好き。 | 絵>絵:え 描く>描く:かく 好き>好き:すき
+あの人は誰にも言わない。 | あの>あの 人>人:ひと 誰>誰:だれ に>に も>も 言わない>言う:いう
+大きくなったね。 | 大きく>大きい:おおきい なった>なる
+急に来たの。 | 急に>急に:きゅうに 来た>来る:くる
+祖父は亡くなりました。 | 祖父>祖父:そふ 亡くなりました>亡くなる:なくなる
+これ、どうやって使うの？ | これ>これ どうやって>どうやって 使う>使う:つかう
+帰るしかない。 | 帰る>帰る:かえる しかない>しかない
+何か分からないの？ | 何か>何か:なにか 分からない>分かる:わかる
+早くしないと遅れる。 | 早く>早い:はやい しない>する と>と 遅れる>遅れる:おくれる
+部屋を片づけます。 | 部屋>部屋:へや 片づけます>片づける:かたづける
+答え合わせをしよう。 | 答え>答え:こたえ 合わせ>合わせ:あわせ しよう>する
+味見してみましょうか。 | 味見>– してみましょう>する か>か
+毒見してくれ。 | 毒見>– してくれ>する
+その後どうなった？ | その後>その後:そのあと どう>どう なった>なる
 `
   .trim()
   .split('\n')
@@ -245,6 +270,7 @@ const D = {
 const rows = new Map();
 let app;
 let awake = true;
+let level = 'N4';
 let touched;
 
 before(() => {
@@ -287,14 +313,13 @@ before(() => {
     },
     ensureDictionaryIndex: async () => {},
   });
-  const given = [...ASKED, 'el', 'jaGroupSegments', 'phoneticAnnotationRanges'];
-  given.push('japaneseLookupRecord', 'ensureJapaneseLookupRows'); // what film-known.mjs asks
+  const given = [...ASKED, 'el', 'jaGroupSegments'];
   handToRoom({
     S,
     ...Object.fromEntries(given.map((name) => [name, app[name]])),
     wordDepth: () => ({}),
     learnerModel: () => ({}),
-    learnerLevel: () => 'N4',
+    learnerLevel: () => level,
   });
   handIn({ S, ...Object.fromEntries(ASKED.map((name) => [name, app[name]])) });
 });
@@ -351,6 +376,16 @@ test('a touched word opens the entry that is meant, with its endings, and none w
   assert.deepEqual(opened, OPENS);
 });
 
+test('what is counted, asked for and marked is the word he touches, under the entry it opens', async () => {
+  for (const [line] of OPENS) {
+    const page = await read(line);
+    for (const { door, id } of wordsIn(line)) {
+      const { asked, context } = touch(page, door.text);
+      assert.equal(id, app.japaneseLookupRecord(asked, context)?.head ?? door.text, line);
+    }
+  }
+});
+
 test('a word gets its reading where the dictionary has one answer, and none where two are left', async () => {
   const shown = [];
   for (const line of SAID) shown.push(drawn(await read(bare(line))));
@@ -388,6 +423,9 @@ test('the card asks for the word he touched, though the door holds it with its e
     ['弟の面倒を見てやってよ。', '見てやって', '見'],
     ['誰にも言わないでね。', '言わないで', '言わ'],
     ['電車が止まってて遅れた。', '電車', '電車'],
+    ['祖父は亡くなりました。', '亡くなりました', '亡くなり'],
+    ['熱いのでお気をつけください。', 'お気をつけ', '気'],
+    ['すぐに仕事を片づけます。', '片づけます', '片づけ'],
   ]) {
     assert.ok(words(await read(text)).includes(touched));
     const { gap } = await gapFor(text, { touched });
@@ -533,18 +571,22 @@ test('marks under the words go onto the doors, with readings or without, and cha
 });
 
 test('a new word has dots under its whole door, and no ending and no small word has any', async () => {
-  for (const [text, stretches, doors] of [
-    ['もう全部食べちゃったの？', ['全部', '食べ'], ['全部', '食べちゃった']],
-    ['もう全部食べちゃったの？', ['食べ', 'ちゃっ'], ['食べちゃった']],
-    ['もう全部食べちゃったの？', ['ちゃっ'], []],
-    ['前に言ってただろう。', ['ただ'], []],
-    ['お医者さんを呼んで。', ['医者'], ['お医者さん']],
-    ['後にしてくれ。', ['後に'], ['後']],
+  level = 'N5'; // and he knows none of them
+  for (const [text, doors] of [
+    ['もう全部食べちゃったの？', 'もう 全部 食べちゃった'],
+    ['前に言ってただろう。', '前 言ってた'],
+    ['お医者さんを呼んで。', 'お医者さん 呼んで'],
+    ['後にしてくれ。', '後'],
+    ['背が高くて、本を読んでいる人。', '背 高くて 本 読んでいる 人'],
+    ['これしかないの？', 'これ'],
+    ['部屋を片づけてね。', '部屋 片づけて'],
+    ['東京で三時に会おう。', '会おう'],
   ]) {
     const page = await read(text);
-    markDoors(page, text, placesOf(text, stretches));
-    assert.deepEqual(dotted(page), doors, `${stretches} in ${words(page).join('|')}`);
+    markDoors(page, text, await newIn(text));
+    assert.equal(dotted(page).join(' '), doors, words(page).join('|'));
   }
+  level = 'N4';
 });
 
 test('what the app calls new is what has dots', async () => {
@@ -605,9 +647,16 @@ test('corridor.js hands in all of it, and nothing fetches the cutter before a fi
   );
   const names = (part) =>
     [...files].flatMap(([path, text]) => (text.includes(`${part}'`) ? [path] : [])).sort();
-  assert.deepEqual(names('/line-readings.mjs'), ['modules/rooms/films/film-readings.mjs']);
+  assert.deepEqual(names('/line-readings.mjs'), [
+    'modules/rooms/films/film-known.mjs',
+    'modules/rooms/films/film-readings.mjs',
+  ]);
+  for (const text of files.values()) assert.doesNotMatch(text, /from '[^']*\/known\.mjs'/u);
   assert.deepEqual(names('films/film-readings.mjs'), []);
   assert.deepEqual(names('./film-readings.mjs'), ['modules/rooms/films/index.mjs']);
-  assert.match(authored('modules/rooms/films/index.mjs'), /await import\('\.\/film-readings\.mjs'\)/u);
+  assert.match(
+    authored('modules/rooms/films/index.mjs'),
+    /await import\('\.\/film-readings\.mjs'\)/u,
+  );
   assert.doesNotMatch(authored('sw.js'), /(?:line-|films\/film-)readings\.mjs'/u, 'nor at install');
 });

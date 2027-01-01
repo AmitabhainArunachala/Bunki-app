@@ -65,9 +65,7 @@ async function comeLate(container, given) {
 const marked = new WeakMap();
 
 /** The doors that stand for these stretches of the sentence get a name of their own, each door whole and once, whatever has
- * been laid on them since; none when another sentence stands there by now. It is a mark under the word: no letter moves.
- * A stretch may be less than its door: its beginning (食べ in 食べちゃった) or a word in it (医者 in お医者さん). An ending is no
- * word (ちゃっ), nor is what reaches out of one in kana alone (the ただ of 言ってた・だろ). */
+ * been laid on them since; none when another sentence stands there by now. It is a mark under the word: no letter moves. */
 export function markDoors(container, text, stretches, name = 'fr-new') {
   const doors = [];
   let said = '';
@@ -76,20 +74,14 @@ export function markDoors(container, text, stretches, name = 'fr-new') {
     else if (node.tagName !== 'RT' && node.tagName !== 'RP') {
       const at = said.length;
       for (const child of node.childNodes) walk(child);
-      if (node.classList?.contains('japanese-lookup-word')) doors.push([node, at, said.length]);
+      if (node.classList?.contains('japanese-lookup-word')) doors.push([node, at]);
     }
   };
   walk(container);
   if (said !== text) return;
   marked.set(container, [text, stretches, name]);
-  for (const [node, from, to] of doors) {
-    const isOne = ({ at, end }) =>
-      (at === from && end <= to) ||
-      /[\p{Script=Han}\p{Script=Katakana}]/u.test(
-        text.slice(Math.max(at, from), Math.min(end, to)),
-      );
-    if (stretches.some(isOne)) node.classList.add(name);
-  }
+  for (const [node, from] of doors)
+    if (stretches.some(({ at }) => at === from)) node.classList.add(name);
 }
 
 function markAgain(container) {
