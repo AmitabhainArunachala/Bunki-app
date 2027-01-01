@@ -520,3 +520,30 @@ test('both entry files are available offline, once, and are included in the pack
     assert.ok(read(path).length > 0);
   }
 });
+
+test('the gloss uses the reader entry at the verified index and ignores a retired visit', async () => {
+  const { ctx, open, options, find, room } = fixture();
+  const seen = [];
+  ctx.readerEntryNode = (token, index, passage) => {
+    assert.equal(token, passage.tokens[index]);
+    return { t: 'word', id: token.b, from: { passage: passage.id, index } };
+  };
+  ctx.go = (node, { invoker }) => seen.push([node, invoker]);
+  open();
+  await settle();
+  const opt = options(),
+    anchor = opt.leaves[0].target;
+  const button = find('page-light-read-target');
+  opt.openWord({ ...anchor, index: 0 }, button);
+  await settle();
+  assert.deepEqual(seen, [
+    [
+      { t: 'word', id: anchor.word, from: { passage: anchor.passage, index: anchor.index } },
+      button,
+    ],
+  ]);
+  opt.openWord(anchor, button);
+  room.destroy();
+  await settle();
+  assert.equal(seen.length, 1);
+});

@@ -395,3 +395,30 @@ for (const language of ['en', 'ja'])
     assert.ok(node(host, 'back'));
     control.destroy();
   });
+
+test('each cited title and gloss opens its own verified passage or word only while mounted', () => {
+  const words = [];
+  const { host, events, control } = start({
+    intent: 'compare',
+    openWord: (anchor, button) => words.push([anchor, button]),
+  });
+  for (const [side, anchor] of [
+    ['origin', from],
+    ['target', to],
+  ]) {
+    const cite = node(host, 'cite-' + side);
+    const gloss = node(host, 'word-' + side);
+    assert.equal(cite.tagName, 'BUTTON');
+    assert.equal(gloss.tagName, 'BUTTON');
+    assert.ok(gloss.textContent.includes(anchor.surface));
+    assert.ok(gloss.textContent.includes(anchor.reading));
+    gloss.click();
+    assert.deepEqual(words.at(-1), [anchor, gloss]);
+    cite.click();
+    assert.deepEqual(events.at(-1), ['read', anchor, cite.id]);
+  }
+  const stale = node(host, 'word-origin');
+  control.destroy();
+  stale.click();
+  assert.equal(words.length, 2);
+});
