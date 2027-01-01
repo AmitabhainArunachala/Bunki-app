@@ -14201,7 +14201,7 @@ async function restoreKept(node, label, took) {
     : tx('元に戻しました', 'Undone'));
   return true;
 }
-/** One list transaction for the strip and Save ▾'s menu. A new bundled reader word is captured with its list membership. */
+/** One list transaction for the strip and Save ▾'s menu. A first save includes the card and its list. */
 async function writeListMembership(node, label, listName, on) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return 'held';
@@ -14210,14 +14210,14 @@ async function writeListMembership(node, label, listName, on) {
   const same = sameItem(node);
   const neutral = on && bundledReaderListWord(node);
   const firstSave = on && !S.taken.some(same);
-  if (firstSave && !neutral) {
-    const kept = await keepWord(node, label);
-    if (!allowed()) return 'held';
-    if (kept.status === 'held') return 'held';
-    if (kept.status === 'failed') return 'capture-failed';
-  }
+  const key = srsKey(node.t, node.id);
+  if (firstSave && capturePending.has(key)) return 'capture-failed';
+  if (firstSave) capturePending.add(key);
+  const epoch = recordEpoch;
   let saved;
   try {
+    const context = firstSave && node.sourceContext ? await captureSourceContext(node) : null;
+    if (!recordWritable(epoch) || !allowed()) return 'not-writable';
     saved = await commitStorePatch((latest) => {
       if (!allowed()) throw new Error('personal-capture-not-allowed');
       const lists = { ...latest.lists };
@@ -14229,30 +14229,27 @@ async function writeListMembership(node, label, listName, on) {
       }
       let item = latest.taken.find(same);
       let patch = {};
-      if (neutral && !item) {
-        if (!bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
-        if (wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
+      if (firstSave && !item) {
+        if (neutral && !bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
+        if (node.t === 'word' && wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
         // M6 · on a list it is a card at once as well: the list is one more place for it, not a waiting room
-        patch = captureStorePatch(latest, node, label, Date.now(), null, { start: true });
+        patch = captureStorePatch(latest, node, label, Date.now(), context, { start: !personalHost, doorReading: !neutral });
         item = patch.taken.at(-1);
       } else {
         if (!item) throw new Error('captured-item-no-longer-available');
         if (node.t === 'word' && wordCaptureState(node, latest) !== 'taken') throw new Error('word-identity-conflict');
       }
-      setOwnRecordValue(lists, listName, members.some(same) ? members : [...members,
-        { t: node.t, id: node.id, label, kind: NODE_KIND[node.t]?.[0], kindEn: NODE_KIND[node.t]?.[1], ts: item.ts,
-          ...(item.sourceContextRef ? { sourceContextRef: item.sourceContextRef } : {}) }]);
-      // SAVE · the record remembers when he last put a word on this list: the chooser offers his recent lists first
+      if (!members.some(same)) setOwnRecordValue(lists, listName, [...members, listRowFor(node, label, item)]);
+      // Use the same write to remember the order of recent lists.
       const memory = saveMemoryWritable() ? withListUsed(latest.saveMemory, listName, Date.now()) : null;
       return { ...patch, lists, ...(memory ? { saveMemory: memory } : {}) };
     });
   } catch { saved = false; }
+  finally { if (firstSave) capturePending.delete(key); }
   if (!allowed()) return 'held';
-  // A separate keep can succeed even if its list write failed. Bundled saves commit both together.
-  if (neutral ? saved : firstSave) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
-  // When the page closes, redraw the room for either durable change.
-  if (S.stack.length && (saved || (firstSave && !neutral))) S.roomStale = true;
-  if (!saved) return neutral ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (!saved) return firstSave ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (firstSave || neutral) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
+  if (S.stack.length) S.roomStale = true;
   return 'ok';
 }
 
@@ -29464,17 +29461,17 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   if (deepWords) patch.deepWords = deepWords;
   return patch;
 }
+async function captureSourceContext(node) {
+  const context = await contextFromTeacherNode(node);
+  const resolved = await resolveTeacherSource(context);
+  const article = (resolved.capture || resolved.publisher)?.candidate.article;
+  return article ? teacherContextModule.sourceSentenceContext(context, article.body.text) : context;
+}
 async function commitCapture(node, label, now = Date.now(), options = {}) {
   const epoch = recordEpoch;
   if (!recordWritable(epoch)) return false;
   try {
-    let context = null;
-    if (node.sourceContext) {
-      context = await contextFromTeacherNode(node);
-      const resolved = await resolveTeacherSource(context);
-      const article = (resolved.capture || resolved.publisher)?.candidate.article;
-      if (article) context = await teacherContextModule.sourceSentenceContext(context, article.body.text);
-    }
+    const context = node.sourceContext ? await captureSourceContext(node) : null;
     if (!recordWritable(epoch)) return false;
     return await commitStorePatch((latest) => {
       const patch = captureStorePatch(latest, node, label, now, context, options);
