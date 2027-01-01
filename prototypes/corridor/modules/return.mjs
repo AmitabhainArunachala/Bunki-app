@@ -316,14 +316,12 @@ function revealMountedScaleCurrent(thread, refit = false) {
   if (!parent || !current || current === outside) return;
   const track = parent.id === 'sheet' && ['kanji', 'part'].includes(thread.dataset.scale);
   if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
-  // the offset this code last left the rail at: any other move is the learner's, and the rail is then theirs
-  let initialLeft = parent.sheetFrame?.left ?? thread.scrollLeft;
   let cancelled = false, observer = null, queued = false;
-  // Give the reader control as soon as a finger, wheel or key takes the rail.
+  // Mandatory snap can change scrollLeft without input. Only the reader's events take the rail.
   // Late fonts, chrome reservations and width changes may otherwise finish
   // after first paint. Observe a room's rail alone until the learner takes over;
   // a sheet's kanji and part rails refit on a resize instead (refitSheetThread).
-  const events = ['pointerdown', 'wheel', 'keydown'];
+  const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
   const cleanup = () => {
     observer?.disconnect();
     for (const type of events) thread.removeEventListener(type, cancel, true);
@@ -333,26 +331,23 @@ function revealMountedScaleCurrent(thread, refit = false) {
   const reveal = () => {
     queued = false;
     if (!observer) cleanup();
-    // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
-    // the offset before they are set (setting them may re-snap the rail)
-    let left0 = thread.scrollLeft;
     const attached = thread.isConnected && thread.parentElement === parent && current.parentElement === thread &&
       current.getAttribute('aria-current') === 'step';
-    const untouched = !cancelled && attached && left0 === initialLeft && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
-    if (observer && !untouched) {
-      // A hidden rail may show again; a moved or replaced one is no longer this mount's to place.
-      if (!cancelled && (!attached || left0 !== initialLeft)) cancel();
+    if (!attached) {
+      if (observer && !cancelled) cancel();
       return;
     }
+    // A one-shot rail still needs its snap padding even when the reader moved it first.
+    const untouched = !cancelled && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
+    if (observer && !untouched) return;
     if (refit) {
       if (!untouched || !thread.clientWidth || thread.matches(':active') || thread.clientWidth === Number(thread.dataset.threadWidth)) return;
       // Discard the previous width's extra room. The sheet can also have a new CSS gutter.
       thread.style.paddingInlineEnd = '';
       delete thread.dataset.threadPad;
-      left0 = thread.scrollLeft; // the old end may have clamped on reset
     }
     // The scrollport can shrink after a late-arriving tool claims its cell.
-    if (!attached) return;
+    const left0 = thread.scrollLeft; // the old end may have clamped on reset
     const style = getComputedStyle(thread);
     if (untouched && style.flexDirection === 'column') {
       if (thread.dataset.threadPad != null) {
@@ -389,7 +384,6 @@ function revealMountedScaleCurrent(thread, refit = false) {
     if (!move) return;
     if (refit || delta || (rest > left0 + 1 && bead.left - (rest - left0) >= left - 1)) {
       thread.scrollLeft = rest;
-      initialLeft = rest;
     }
   };
   const schedule = () => {

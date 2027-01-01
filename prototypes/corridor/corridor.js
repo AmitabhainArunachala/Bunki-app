@@ -42559,10 +42559,7 @@ function mountSheetFrame(sheet, node, bar, thread) {
     const foot = footer?.getBoundingClientRect().height || 0;
     const vv = window.visualViewport, viewport = document.documentElement;
     const keys = vv?.scale === 1 ? Math.max(0, viewport.clientHeight - vv.height - vv.offsetTop) : 0;
-    if (thread && node.t === 'word') {
-      frame.left = thread.scrollLeft;
-      frame.fits = thread.scrollWidth <= thread.clientWidth;
-    }
+    if (thread && node.t === 'word') frame.fits = thread.scrollWidth <= thread.clientWidth;
     if (pins) pins({ bar, barBox, thread, pathBox, pathStyle, width: viewport.clientWidth });
     sheet.toggleAttribute('data-sheet-side', side);
     set('--sheet-keys', keys);

@@ -119,6 +119,59 @@ describe('word frame', () => {
     expect(page.finish()).toEqual({ frame: 1, thread: 1, voice: 1 });
   });
 
+  const strip = (page) => page.sheet.querySelector(':scope > .scale-thread');
+  const visible = (rail) => {
+    const current = rail.querySelector('[aria-current]').getBoundingClientRect();
+    expect(current.left).toBeGreaterThanOrEqual(57);
+    expect(current.right).toBeLessThanOrEqual(rail.clientWidth + 1);
+  };
+  test.each([
+    { name: 'rounds down', snap: -0.63, last: false, before: 300 },
+    { name: 'rounds up', snap: 0.25, last: false, before: 300 },
+    { name: 'ends at the current word', snap: -0.63, last: true, before: 300 },
+    { name: 'fits without scrolling', snap: 0, last: true, before: 60 },
+  ])('the trail $name and still shows the current word at 200%', (row) => {
+    const trail = { ...row, scale: 1 };
+    const page = openWordFrame({ trail });
+    const counts = page.finish();
+    const rail = strip(page);
+    const fits = rail.scrollWidth === rail.clientWidth;
+    expect(rail.scrollLeft).toBe(fits ? 0 : trail.before + trail.snap);
+    expect(counts.thread ?? 0).toBe(fits ? 0 : 1);
+    visible(rail);
+    trail.scale = 2;
+    page.resize();
+    page.settle();
+    visible(rail);
+    if (fits) expect(rail.scrollLeft).toBe(0);
+  });
+
+  test.each(['pointerdown', 'wheel', 'touchstart', 'keydown'])(
+    '%s takes the trail from a queued resize until Back mounts a fresh trail',
+    (event) => {
+      const trail = { scale: 1, snap: 0, last: true, before: 300 };
+      const page = openWordFrame({ trail });
+      page.finish();
+      const rail = strip(page);
+      page.resize();
+      rail.input(event);
+      rail.scrollLeft = 0;
+      trail.scale = 2;
+      page.settle();
+      page.resize();
+      page.settle();
+      expect(rail.scrollLeft).toBe(0);
+      page.sheet.scrollTop = 420;
+      page.sheet.sheetFrame.release();
+      page.sheet.scrollTop = 0;
+      page.ctx.renderSheet({ append() {} }, { prebuilt: page.sheet });
+      page.settle();
+      expect(strip(page)).not.toBe(rail);
+      visible(strip(page));
+      expect(page.sheet.scrollTop).toBe(420);
+    },
+  );
+
   test('speaking and low-contrast controls take their own tones in one pass', () => {
     const page = openWordFrame({ speaking: true });
     expect(page.finish()).toEqual({ frame: 1, voice: 1 });

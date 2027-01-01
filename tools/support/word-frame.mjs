@@ -18,7 +18,7 @@ const fn = (name) => part(app, 'function ' + name + '(', '\n}') + '\n}';
 
 // A committed mutation dirties the layout until the next geometry read or
 // paint. A resize delivery has to leave layout alone, even on a wrapped row.
-export function openWordFrame({ overflow = 0, speaking = false } = {}) {
+export function openWordFrame({ overflow = 0, speaking = false, trail } = {}) {
   let dirty = false,
     observing = false,
     phase = 'open',
@@ -124,7 +124,7 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
       },
       set scrollLeft(v) {
         write();
-        x = v;
+        x = this.snapLeft?.(v) ?? v;
       },
       get scrollTop() {
         return measure(y);
@@ -137,7 +137,6 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
   }
   let footerHeight = 109;
   const bar = box(),
-    thread = box(0, 45, 393, 44),
     foot = box(0, 550, 393, 109),
     dock = box();
   const back = box(5, 0, 44),
@@ -146,15 +145,50 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
   foot.getBoundingClientRect = () => measure({ height: footerHeight });
   bar.querySelector = () => gate;
   bar.querySelectorAll = (q) => (q.includes('button') ? [back, gate, save] : []);
-  const outside = box(12, 45, 44),
-    step = box(58, 45, 80);
-  thread.dataset.scale = 'word';
-  thread.children = [outside, step];
-  thread.replaceWith = noop;
-  thread.querySelector = (q) =>
-    q.includes('scale-out') ? outside : q.includes('aria-current') ? step : null;
-  step.parentElement = thread;
-  step.getAttribute = () => 'step';
+  function makeThread() {
+    const strip = box(0, 45, 393, 44);
+    const outside = box(12, 45, 44),
+      step = box(58, 45, 80);
+    strip.dataset.scale = 'word';
+    strip.children = [outside, step];
+    strip.replaceWith = (next) => {
+      strip.isConnected = false;
+      next.parentElement = sheet;
+      thread = next;
+      sheet.childNodes[1] = next;
+    };
+    strip.querySelector = (q) =>
+      q.includes('scale-out') ? outside : q.includes('aria-current') ? step : null;
+    step.parentElement = strip;
+    step.getAttribute = () => 'step';
+    if (trail) {
+      const handlers = new Map();
+      strip.addEventListener = (type, fn) => handlers.set(type, fn);
+      strip.removeEventListener = (type) => handlers.delete(type);
+      strip.input = (type) => handlers.get(type)?.();
+      const label = (item, start, size) => {
+        item.getBoundingClientRect = () =>
+          box(
+            58 + start * trail.scale - strip.scrollLeft,
+            45,
+            size * trail.scale,
+          ).getBoundingClientRect();
+        return item;
+      };
+      const before = trail.before;
+      strip.children = [outside, label(box(), 0, before - 2), label(step, before, 80)];
+      if (!trail.last) strip.children.push(label(box(), before + 82, 100));
+      // A final word can only reach the sticky edge if the rail grants enough end padding.
+      const end = () =>
+        58 +
+        (before + (trail.last ? 80 : 182)) * trail.scale +
+        (parseFloat(strip.style.paddingInlineEnd) || 12);
+      Object.defineProperty(strip, 'scrollWidth', { get: () => measure(Math.max(393, end())) });
+      strip.snapLeft = (x) => Math.max(0, Math.min(end() - 393, x ? x + trail.snap : 0));
+    }
+    return strip;
+  }
+  let thread = makeThread();
   dock.querySelector = () => foot;
   const node = { t: 'word', id: '学校' },
     S = { stack: [node] },
@@ -195,14 +229,14 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
     querySelector: (q) => (q === '#sheet' ? sheet : null),
     querySelectorAll: () => [],
   };
-  const getComputedStyle = () =>
+  const getComputedStyle = (element) =>
     measure({
       position: 'fixed',
       visibility: 'visible',
       flexDirection: 'row',
       columnGap: '2px',
       paddingInlineStart: '12px',
-      paddingInlineEnd: '12px',
+      paddingInlineEnd: element?.style.paddingInlineEnd || '12px',
       getPropertyValue: () => '',
     });
   function requestAnimationFrame(f) {
@@ -254,7 +288,9 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
     },
     cancelAnimationFrame: (id) => frames.delete(id),
     queueMicrotask: noop,
-    scaleThread: () => thread,
+    scaleThread: makeThread,
+    sanitizeKanjiFamilyExposure: noop,
+    holdRestoredPlace: noop,
     wordGlyphMounts: new WeakMap(),
     keptPages: new Map(),
     pagePrebuilt: null,
@@ -295,6 +331,7 @@ export function openWordFrame({ overflow = 0, speaking = false } = {}) {
   };
   runInNewContext(
     [
+      fn('renderSheet'),
       fn('mountSheetFrame'),
       fn('mountPageEffects'),
       fn('rememberWordPlace'),
