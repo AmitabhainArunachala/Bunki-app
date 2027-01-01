@@ -911,20 +911,19 @@ const promises = {
     };
     for (const [kind, advert] of Object.entries(kinds))
       for (const from of [40_000, 2_000]) {
-        // Its own clock and nothing else can't be told from the film's near the film's beginning.
-        if (kind === 'with its own clock only' && from < 10_000) continue;
         const w = open(M, { advert: { ms: 9_000, ...advert } });
         await w.time.run(3_000);
         const seen = follow(w.player.line(from, from + 2_000));
         await w.time.run(8_000);
         assert.equal(seen.how, null, `${kind}: the line waits`);
         assert.equal(w.player.now(), from - 120, `${kind}: the clock stands at the line`);
+        if (advert.length) assert.equal(w.states.at(-1), 'other', kind);
         assert.equal(await until(w, seen), 'done', kind);
         assert.ok(Math.abs(w.film.heard.at(-1).from * 1000 - from + 120) < 1);
         assert.ok(Math.abs(w.film.position() * 1000 - from - 2_160) < 60);
       }
     // In the middle of the film.
-    for (const kind of Object.keys(kinds).slice(0, 4)) {
+    for (const kind of Object.keys(kinds)) {
       const w = open(M);
       const seen = follow(w.player.line(40_000, 46_000));
       await w.time.run(4_000);
@@ -998,6 +997,124 @@ const promises = {
     }
   },
 
+  async 'a different clock and duration never become the film just because time passed'(M) {
+    const w = open(M, { length: 60 });
+    const seen = follow(w.player.line(20_000, 26_000));
+    await w.time.run(3_000);
+    w.film.advert({ state: 1, ms: 130_000, clock: true, length: 150 });
+    await w.time.run(125_000);
+    assert.equal(seen.how, null);
+    assert.equal(w.states.at(-1), 'other');
+    assert.equal(await until(w, seen), 'done');
+    assert.ok(Math.abs(w.film.position() * 1000 - 26_180) < 60);
+  },
+
+  async 'an end reported with the wrong clock waits for the film itself'(M) {
+    for (const currentTime of [0.1, 60]) {
+      const w = open(M);
+      const seen = follow(w.player.line(20_000, 24_000));
+      await w.time.run(3_300);
+      w.page.hear({
+        origin: YOUTUBE,
+        source: w.film.window,
+        data: JSON.stringify({ event: 'infoDelivery', info: { playerState: 0, currentTime } }),
+      });
+      await w.time.run(100);
+      assert.equal(seen.how, null);
+      assert.equal(await until(w, seen), 'done');
+      assert.ok(Math.abs(w.film.position() * 1000 - 24_180) < 60);
+    }
+  },
+
+  async 'the line waits when only the clock changes and resumes on the film clock'(M) {
+    const w = open(M);
+    const seen = follow(w.player.line(20_000, 24_000));
+    await w.time.run(3_000);
+    const stood = w.player.now();
+    w.film.mute(true);
+    const say = (currentTime) =>
+      w.page.hear({
+        origin: YOUTUBE,
+        source: w.film.window,
+        data: JSON.stringify({ event: 'infoDelivery', info: { currentTime } }),
+      });
+    for (let i = 0; i < 24; i++) {
+      say(18 + i / 4);
+      await w.time.run(250);
+    }
+    assert.equal(seen.how, null);
+    assert.equal(w.player.now(), stood);
+    assert.equal(w.film.sent('pauseVideo').length, 0);
+    say(stood / 1000);
+    for (let i = 1; i <= 15 && !seen.how; i++) {
+      await w.time.run(250);
+      say(stood / 1000 + i / 4);
+    }
+    assert.equal(seen.how, 'done');
+  },
+
+  async 'a shorter duration near the end is not a signal to stop the line'(M) {
+    const w = open(M, { length: 60 });
+    const seen = follow(w.player.line(56_000, 59_500));
+    await w.time.run(3_000);
+    w.film.length = 58;
+    await w.time.run(1_000);
+    assert.equal(seen.how, null);
+    assert.equal(await until(w, seen), 'done');
+    assert.ok(w.film.position() >= 59.5);
+  },
+
+  async 'an ignored seek cannot finish a line as another clock passes through it'(M) {
+    const w = open(M);
+    await w.time.run(2_000);
+    w.film.advert({ state: 1, ms: 8_000, clock: true });
+    await w.time.run(300);
+    const seen = follow(w.player.line(2_000, 4_000));
+    await w.time.run(6_000);
+    assert.equal(seen.how, null);
+    assert.equal(w.player.now(), 1_880);
+    assert.equal(w.film.sent('pauseVideo').length, 0);
+    assert.equal(await until(w, seen), 'done');
+    assert.ok(Math.abs(w.film.position() * 1_000 - 4_180) < 60);
+  },
+
+  async 'a longer estimate can arrive in the first seconds without breaking the line'(M) {
+    const w = open(M, { length: 60 });
+    await w.time.run(2_000);
+    const seen = follow(w.player.line(400, 2_400));
+    await w.time.run(1_500);
+    assert.ok(w.film.position() > 0 && w.film.position() < 2);
+    w.film.length = 90;
+    assert.equal(await until(w, seen), 'done');
+    assert.equal(w.states.includes('other'), false);
+    assert.ok(Math.abs(w.film.position() * 1_000 - 2_580) < 60);
+  },
+
+  async 'changing length estimates before play never start sound or announce an ad'(M) {
+    const w = open(M);
+    await w.time.run(2_000);
+    for (const length of [90, 1_800, 1_804, 1_810, 90, 1_814]) {
+      w.film.length = length;
+      await w.time.run(500);
+    }
+    assert.equal(w.film.sent('playVideo').length, 0);
+    assert.equal(w.states.includes('other'), false);
+    assert.equal(await until(w, follow(w.player.line(20_000, 22_000))), 'done');
+  },
+
+  async 'the first and last fractions of a second stay within their neighbours'(M) {
+    const w = open(M, { length: 60 });
+    await w.time.run(2_000);
+    const first = w.player.line(0, 200, { ceilMs: 250 });
+    assert.equal(await until(w, follow(first)), 'done');
+    assert.equal(w.film.sent('seekTo').length, 0, 'no second start at zero');
+    assert.ok(w.film.position() >= 0.18);
+    const last = w.player.line(59_950, 60_000, { floorMs: 59_900, ceilMs: 60_000 });
+    assert.equal(await until(w, follow(last)), 'done');
+    assert.ok(w.film.heard.at(-1).from >= 59.9);
+    assert.ok(w.film.position() >= 59.94);
+  },
+
   async 'a film that tells its length anew goes on obeying'(M) {
     for (const [when, more] of [
       ['before the press', 3],
@@ -1016,7 +1133,7 @@ const promises = {
       assert.equal(w.film.state, 2);
       assert.deepEqual(w.codes(), []);
     }
-    // An advertisement as long as no advertisement is: the film was longer than it first said.
+    // The duration is corrected before the first delivery.
     const w = open(M);
     if (!w.film) await w.time.run(1_000);
     const seen = follow(w.player.line(1_000, 2_000));
@@ -1301,7 +1418,11 @@ const controls = [
     "if (here === null) {\n      drop('stop');\n      return;",
     'if (here === null) {\n      return;',
   ],
-  ['a second that is told once', '        odd = { ms, at };\n        return;', ''],
+  [
+    'a second that is told once',
+    '        odd = { ms, at, loading: deed === LOADING };\n        return;',
+    '',
+  ],
   ['a press or a jump', 'next === PAUSED && want && !aim && !resting', 'false'],
   ['a press or a jump', "      finish('interrupted');\n      shown = ms;", '      shown = ms;'],
   [

@@ -37,7 +37,6 @@ const AHEAD = 700;
 const RECENT = 2_500; // so long a jump may still be our own
 const SETTLE = 400; // an order is obeyed within this time
 const LENGTHS_APART = 2_000;
-const LONGEST_ADVERTISEMENT = 120_000;
 const MUCH_SHORTER = 0.8; // no film shrinks like this by being told anew
 const LONGEST = 360_000_000;
 const SPEEDS = Object.freeze([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
@@ -256,7 +255,6 @@ export function createFilmPlayer({
   let filmSaid = null;
   let live = false;
   let other = false;
-  let otherSince = null;
   const about = { title: '', maker: '' };
 
   let isReady;
@@ -299,7 +297,7 @@ export function createFilmPlayer({
   const offline = () => view.navigator?.onLine === false;
 
   const guess = (at) => mark.ms + (moving ? (at - mark.at) * rate : 0);
-  const running = () => moving && !aim && !other;
+  const running = () => moving && !aim && !other && !odd;
   // A short line can be over before the film tells its first second. Then it counts from the moment it began to play.
   const reached = (at) => {
     if (running()) return guess(at);
@@ -318,7 +316,8 @@ export function createFilmPlayer({
     if (closed) return;
     let next = ready ? 'still' : 'loading';
     if (broken) next = 'failed';
-    else if (other) next = 'other';
+    // A duration estimate while cued can change several times before play.
+    else if (other && (want || started || deed === PLAYING)) next = 'other';
     else if (want) next = running() ? 'playing' : 'waiting';
     else if (ended) next = 'ended';
     if (next !== phase) {
@@ -412,7 +411,8 @@ export function createFilmPlayer({
     odd = null;
     moving = false;
     place = null;
-    const to = Math.max(0, length && !live ? Math.min(ms, length - 200) : ms);
+    // A line can start inside the last 200 ms. Never seek back into its neighbour.
+    const to = Math.max(0, length && !live && ms >= length ? length - 200 : ms);
     shown = to;
     aim = { ms: to, seek, at: null, from: null, last: null, begun: false, every: ASTRAY, old };
     if (broken && !WORTH_ANOTHER_PRESS.has(broken)) {
@@ -438,7 +438,9 @@ export function createFilmPlayer({
     // While something else is in the frame, the film can't be sent anywhere: it goes when that is over.
     if (!other) {
       mine.at = mine.from = clock();
-      if (mine.seek) command('seekTo', mine.ms / 1000, true);
+      // A late seek to zero would restart a short first line just as we stop it.
+      if (mine.seek && !(deed === CUED && !started && !cued && !mine.ms))
+        command('seekTo', mine.ms / 1000, true);
       wait('start', START, notMoving);
       wait('stall', SILENCE, noAnswer);
     }
@@ -485,8 +487,8 @@ export function createFilmPlayer({
       drop('stop');
       return;
     }
-    const end = length && !live ? Math.min(line.end, length) : line.end;
-    wait('stop', Math.max(0, (end - here) / rate - STOP_LEAD), stop);
+    // A revised duration cannot shorten the line. The frame itself reports ENDED.
+    wait('stop', Math.max(0, (line.end - here) / rate - STOP_LEAD), stop);
   }
 
   function stop() {
@@ -539,7 +541,18 @@ export function createFilmPlayer({
   }
 
   /** false when the message is only the echo of something that has been changed since */
-  function deedSaid(next, at) {
+  function deedSaid(next, at, ms) {
+    // The state and clock can change in one message. Do not let the end of
+    // another clip finish this line before its clock has been checked.
+    if (next === ENDED && line && !resting) {
+      const here = reached(at);
+      if (here === null || (ms !== null && Math.abs(ms - here) > BACK) ||
+          (length ?? line.end) - here > BACK) {
+        if (aim) aim.begun = false;
+        else odd ??= { ms: ms ?? shown, at };
+        return false;
+      }
+    }
     const last = deed;
     deed = next;
     const ran = last === PLAYING || last === LOADING;
@@ -574,7 +587,7 @@ export function createFilmPlayer({
     if (next === ENDED && !resting) {
       const arrived = !aim;
       if (arrived || (aim.at !== null && at - aim.at > SETTLE)) {
-        const end = line && Math.min(line.end, length ?? line.end);
+        const end = line?.end;
         const heardOut = arrived && mark && end - guess(at) < RECENT;
         rest();
         ended = true;
@@ -585,9 +598,16 @@ export function createFilmPlayer({
     return true;
   }
 
+  // A clock that ignored a seek can run through the requested second.
+  // That is not an arrival. Wait for a jump or a new load.
+  const continues = (sample, ms, at) =>
+    sample && Math.abs(ms - sample.ms - (at - sample.at) * rate) < 100;
+
   // The film can't be further from where it was sent than the time it has run since.
   const fits = (jump, ms, at) =>
-    ms >= jump.ms - EARLY && ms <= jump.ms + (at - jump.from) * rate + LATE * Math.max(1, rate);
+    !(line && jump === aim && !jump.begun && continues(jump.stray, ms, at)) &&
+    ms >= jump.ms - (line && jump.seek ? 120 : EARLY) &&
+    ms <= jump.ms + (at - jump.from) * rate + LATE * Math.max(1, rate);
 
   // Sent back a little way, it may still tell the second where it stood before: further than it can have come by now.
   const notYetThere = (ms, at) =>
@@ -596,6 +616,7 @@ export function createFilmPlayer({
   function arrive(ms, at) {
     if (aim.at === null || at - aim.at < DEAF) return;
     if (!fits(aim, ms, at) || notYetThere(ms, at)) {
+      aim.stray = { ms, at };
       aim.begun = false;
       if (at - aim.at < aim.every) return;
       aim.every = Math.min(aim.every * 2, 5_000);
@@ -625,11 +646,28 @@ export function createFilmPlayer({
       if (Math.abs(ms - shown) > 1_000) shown = ms;
       return;
     }
+    if (line && odd?.reset) {
+      if (continues(odd, ms, at) || Math.abs(ms - shown) > AHEAD) {
+        odd = { ms, at, reset: true };
+        return;
+      }
+      // The film is back at the place it left, after the other clock stopped.
+      odd = null;
+      moving = deed === PLAYING;
+      mark = { ms, at, least: ms };
+      return;
+    }
     const jumped = ms < mark.least - BACK || ms > guess(at) + AHEAD;
     if (jumped && !(landed && at - landed.at < RECENT && fits(landed, ms, at))) {
-      // Told once it may be an echo. Told twice, the learner has moved the film.
+      // Told once it may be an echo. A clock change alone, without a
+      // seek loading, can be an unnamed ad. Keep the line open.
       if (!odd || ms < odd.ms - BACK || ms > odd.ms + (at - odd.at) * rate + AHEAD) {
-        odd = { ms, at };
+        odd = { ms, at, loading: deed === LOADING };
+        return;
+      }
+      if (line && odd && (!odd.loading || (odd.ms < 1_000 && odd.ms < mark.least - BACK))) {
+        odd = { ms, at, reset: true };
+        moving = false;
         return;
       }
       finish('interrupted');
@@ -676,16 +714,18 @@ export function createFilmPlayer({
       Math.abs(lengthSaid - length) > LENGTHS_APART);
 
   /** The film's own length, told anew. Nobody had pressed yet, or its seconds go on where they were: an advertisement counts
-   * its own from nothing. And no advertisement is as long as this one would be. */
+   * its own from nothing. Waiting a long time does not identify the film. */
   function ownLength(said, at) {
     if (length === null || Math.abs(lengthSaid - length) <= LENGTHS_APART) return false;
     if (filmSaid && filmSaid !== film.id) return false;
-    if (otherSince !== null && at - otherSince > LONGEST_ADVERTISEMENT) return true;
     // An advertisement's may come before the press, or in one message with the film's own second.
     if (!live && lengthSaid < length * MUCH_SHORTER) return false;
-    if (!other && !want && (deed === -1 || deed === CUED || deed === PAUSED)) return true;
+    if (!want && (!started || !other) && (deed === -1 || deed === CUED || deed === PAUSED))
+      return true;
     if (!mark || aim || said.ms === null || at - mark.at > 5_000) return false;
     const due = mark.ms + (at - mark.at) * rate;
+    // Early duration estimates can grow while the original clock advances.
+    if (lengthSaid > length && said.ms >= mark.least && Math.abs(said.ms - due) < 100) return true;
     return due > 3_000 && Math.abs(said.ms - due) < 500;
   }
 
@@ -757,7 +797,6 @@ export function createFilmPlayer({
     if (said.deed !== null || said.ms !== null) heard = at;
     const was = other;
     other = somethingElse();
-    otherSince = other ? (otherSince ?? at) : null;
     if (other) {
       moving = false;
       odd = null;
@@ -769,7 +808,7 @@ export function createFilmPlayer({
       // Where it stands it may have told before it answers our pause, and not again.
       const since =
         turned === PAUSED && hush && (odd || previous?.at >= hush.at) ? previous.ms : null;
-      const counts = turned === null || deedSaid(turned, at);
+      const counts = turned === null || deedSaid(turned, at, said.ms);
       const ms = said.ms ?? since;
       if (counts && ms !== null && !closed) timeSaid(ms, at);
     }
