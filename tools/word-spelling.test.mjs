@@ -39,7 +39,7 @@ const app = new Script(
     declarations('modules/drift.mjs', 'trayLine'),
     declarations(
       'modules/word-entry.mjs',
-      'keptWordProjection listReading listGloss listToMarkdown wordPresentationKey',
+      'keptWordProjection listReading listGloss listToMarkdown wordPresentationKey roomContextSpread',
     ),
     declarations(
       'modules/study-host.mjs',
