@@ -266,7 +266,7 @@ function entryWords(folder, need) {
     if (!word || !reading || !seq || !/^[a-z0-9-]+$/u.test(slug ?? ''))
       refuse(`the word entries’ list has a row without its word, reading, number or folder`);
     const { voice = {}, html = '' } = read(`${slug}/entry.json`, `the entry of ${word}`);
-    disagree.push(...entryDisagrees({ word, reading, html }));
+    disagree.push(...entryDisagrees({ word, reading, seq, html }));
     for (const clip of new Set(Object.values(voice)))
       need(join(folder, slug, 'voice', `${clip}.mp3`), `a recording of ${word}`);
     return word;

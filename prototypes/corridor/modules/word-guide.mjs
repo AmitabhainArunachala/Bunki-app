@@ -1967,123 +1967,28 @@ export function sharedWordRegister(usages) {
   return shared('pol') ? ['丁寧語', 'polite'] : null;
 }
 
-/* Forms the rule makes and nobody says: 届かれる, 混乱できる, 交通する. Two model families read each word by itself in January
- * 2027 and a third looked for a sentence; a form goes only where none of them had one. The volitional stays with every
- * verb: 混雑しようが、行く. First the forms that go, then the words; * is a noun nobody uses with する. The finished word pages are held to the same list (scripts/word-entries-agree.mjs). */
-export const UNSAID_FORMS = new Map(
-  [
-    [
-      '受身',
-      '光る 位置 成立 浮かぶ 普及 落ち着く 参拝 合同 往復 お参り キラキラ 安定 育つ 育児 一致 一覧 永続 ' +
-        '沿う 遠足 下降 下宿 化合 改札 学問 間に合う 起床 輝く 休戦 休息 急行 共稼ぎ 共学 共働き 協調 ' +
-        '狂う 勤労 傾斜 交わる 航海 合致 再会 在学 在留 作用 殺人 実在 写る 収まる 就業 従事 出現 出直し ' +
-        '潤う 所属 上昇 上達 振動 進歩 尽力 水泳 成熟 成長 生育 生息 生存 生長 精進 静止 専修 尖る 洗面 ' +
-        '全快 増す 存在 対決 対戦 対談 対面 対話 誕生 談話 知り合う 仲直り 宙返り 通用 添う 努力 冬眠 ' +
-        '逃避 同感 独学 読書 忍耐 拝見 拝借 爆発 発育 発芽 発生 発達 発展 反る 繁栄 繁盛 漂う 貧乏 沸騰 ' +
-        '分布 分裂 奮闘 変化 保養 歩行 膨らむ 膨張 命中 遊牧 落下 涼む 臨む 励む 連なる 連帯 瞑想 共存 ' +
-        '兼業 重複 夜行 温まる 群集 凍る 治る 乗り換え 日焼け 広がる 沸く 激変 生き生き 直る ひかる うかぶ ' +
-        'おちつく そだつ そう まにあう かがやく くるう まじわる おさまる うるおう とがる ます しりあう ' +
-        'ただよう ふくらむ すずむ はげむ つらなる あたたまる こおる なおる ひろがる わく',
-    ],
-    [
-      '可能 受身',
-      '沈む 届く 関係 続く 起こる 合う 一定 悪化 一見 該当 葛藤 叶う 乾く 緩む 関連 既存 起伏 窮乏 ' +
-        '興業 響く 均衡 苦心 欠乏 決裂 結晶 孤立 好転 広まる 荒廃 混血 混雑 再発 在住 散る 死亡 治まる ' +
-        '失恋 湿る 実る 渋滞 縮まる 縮む 出血 所在 進展 絶滅 相違 相当 速達 妥当 弾む 窒息 中毒 沈没 ' +
-        '墜落 停滞 伝わる 破裂 敗戦 反響 氾濫 比例 疲労 不自由 不足 腐敗 噴火 紛争 閉口 変遷 変動 片付く ' +
-        '崩壊 飽和 没落 なくなる 矛盾 滅亡 由来 流行る 類似 漏る 老衰 紅葉 出生 流行 歪む 空く 効く ' +
-        '静まる 広々 麻痺 丸々 しずむ とどく つづく かわく かなう ゆるむ ひびく ひろまる ちる みのる ' +
-        'ちぢまる ちぢむ はずむ つたわる かたづく はやる ゆがむ すく しずまる',
-    ],
-    [
-      '可能 受身 命令形',
-      '傾く 基づく 異なる 煙る 渇く 詰まる 及ぶ 済む 際立つ 似合う 重なる 澄む 成り立つ 濁る 透き通る ' +
-        '突き当たる 賑わう 富む 茂る 儲かる 余る 揺らぐ 鈍る 匂う 湧く かたむく もとづく ことなる けむる ' +
-        'つまる およぶ きわだつ にあう かさなる なりたつ にごる すきとおる つきあたる にぎわう とむ しげる ' +
-        'もうかる あまる ゆらぐ にぶる におう',
-    ],
-    [
-      '可能',
-      '混乱 降る 意味 予定 影響 ぐったり ぶるぶる 噂 下痢 恐縮 恐怖 屈折 故障 抗争 行列 止む 失脚 失望 ' +
-        '射す 焦る 衝突 積もる 絶望 遭難 待望 停電 転落 動揺 曇る 敗北 発病 腐る 鳴る 建つ 付属 長引く ' +
-        'わかる 照る やむ つもる くもる くさる ながびく',
-    ],
-    [
-      '可能 受身 使役 命令形',
-      '違う いたす 隔たる 強まる 差し掛かる 散らかる 似通う 出来上がる 障る 食い違う 深まる 足る 劣る ' +
-        '備わる 勝る ちがう へだたる つよまる さしかかる ちらかる にかよう できあがる くいちがう ふかまる ' +
-        'おとる そなわる まさる',
-    ],
-    [
-      '可能・受身 使役',
-      '見える 解ける 覚める 割れる 経る 砕ける 取れる 焼ける 足りる 暮れる 流れる 冷える 満ちる みえる ' +
-        'とける われる くだける やける たりる ながれる ひえる みちる',
-    ],
-    [
-      '可能 受身 使役',
-      '始まる 決まる 見つかる 経つ 減る 高まる 刺さる 弱まる 定まる 閉まる 埋まる はじまる きまる みつかる ' +
-        'たかまる ささる よわまる さだまる しまる うまる',
-    ],
-    [
-      '可能・受身',
-      '過ぎる 冴える 煮える 生える 凍える 破れる 売り切れる 売れる 溶ける 滅びる すぎる さえる にえる ' +
-        'はえる こごえる うりきれる うれる ほろびる',
-    ],
-    [
-      '可能・受身 命令形',
-      '飢える 錆びる 持てる 腫れる 縮れる 衰える 絶える 途絶える 聞こえる 映える 漏れる さびる もてる ' +
-        'ちぢれる おとろえる とだえる きこえる もれる',
-    ],
-    [
-      '*',
-      '原因 統計 交通 寛容 究極 教訓 娯楽 交互 自主 新婚 申し訳 騒動 損害 特産 難問 予算 住居',
-    ],
-    [
-      '可能・受身 使役 命令形',
-      'できる 果てる 更ける 差し支える 焦げる 尽きる 優れる 揺れる 裂ける 恵まれる はてる さしつかえる ' +
-        'こげる つきる すぐれる ゆれる めぐまれる',
-    ],
-    [
-      '命令形',
-      'しおれる 栄える 汚れる 欠ける 枯れる 帯びる 亡くなる 老ける 膨れる さかえる よごれる かれる おびる ' +
-        'ふくれる',
-    ],
-    [
-      '使役',
-      '遠ざかる 壊れる 準じる 消える とおざかる こわれる へる じゅんじる きえる',
-    ],
-    [
-      '使役 命令形',
-      '生まれる 崩れる 放れる 乱れる うまれる くずれる みだれる',
-    ],
-    [
-      '可能 命令形',
-      '凹む 群がる 弱る 病む へこむ むらがる よわる',
-    ],
-    [
-      '受身 使役',
-      '助かる 染まる 整う たすかる そまる ととのう',
-    ],
-    [
-      '受身 命令形',
-      '至る 釣り合う いたる つりあう',
-    ],
-    [
-      '可能 使役',
-      '挟まる はさまる',
-    ],
-    [
-      '可能 使役 命令形',
-      '次ぐ',
-    ],
-  ].flatMap(([forms, words]) => words.split(' ').map((word) => [word, forms.split(' ')])),
+/* A short list, no rule. The dictionary gives every verb a "can do" form, and for these nobody says it: 混雑できる, or 届ける
+ * under 届く, which is another verb, to deliver. Three model families found nobody who says them, and the Diet's minutes
+ * since 1947 never have one (January 2027). A verb somebody can use so stays out of the list, in slang or a trade too: a good form
+ * missing does more harm than an odd one shown. All other forms stay: 雨に降られる, 届け！, 混雑しようが. The finished word
+ * pages are held to the same list (scripts/word-entries-agree.mjs). */
+export const NO_CAN_DO = new Set(
+  (
+    '届く 叶う 緩む 縮む 片付く 漏る 空く 傾く 止む 建つ わかる 照る 違う 勝る 痛む 和らぐ ' +
+    '詰む 込む 曇る 茂る 煙る 鈍る 射す 長引く 隔たる 強まる 弱まる 散らかる 決まる 減る 広まる ' +
+    '治まる 覆る 混む 冷え込む 薄まる 伸び悩む 相次ぐ 細る 見当たる よどむ 立て込む 混雑 渋滞 ' +
+    '悪化 激化 深刻化 鈍化 低迷 難航 続出 点在 充満 酷似 類似 相違 起因 抵触 所在 既存 欠如 ' +
+    '欠乏 荒廃 腐敗 枯渇 老朽 疲弊 困窮 窮乏 混迷 切迫 緊迫 沈滞 低落 故障 雨漏り 陥没 崩落 ' +
+    '増水 渇水 積雪 落雷 出火 山崩れ 急変 暴落 急落 下落 反落 高騰 急騰 暴騰 騰貴 値上がり ' +
+    '目減り 減収 減益 被災 被爆 逝去 死去 急逝 発病 便秘 寝冷え 紅潮 衰弱 萎縮 林立 出土 発祥 ' +
+    '初出 生誕 とどく かなう ゆるむ ちぢむ かたづく すく かたむく てる ちがう まさる やわらぐ ' +
+    'こむ くもる しげる けむる にぶる ながびく へだたる つよまる よわまる ちらかる きまる へる ' +
+    'ひろまる くつがえる ひえこむ うすまる のびなやむ あいつぐ ほそる みあたる たてこむ'
+  ).split(' '),
 );
 /** The rows of a word's table that somebody says. What a text may hold is another question: conjugations() stays whole. */
-export function saidForms(word, rows) {
-  const unsaid = UNSAID_FORMS.get(word);
-  if (!unsaid || !rows) return rows;
-  return unsaid[0] === '*' ? null : rows.filter(([label]) => !unsaid.includes(label));
-}
+export const saidForms = (word, rows) =>
+  NO_CAN_DO.has(word) ? rows?.filter(([label]) => label !== '可能') : rows;
 
 /** Bind corridor's runtime helpers and existing exampleFnv hash before rendering word-guide sections. */
 export function configureWordGuideHost(host) {

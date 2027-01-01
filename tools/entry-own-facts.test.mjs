@@ -587,49 +587,29 @@ describe('the table of forms', () => {
     expect(plain('歩く')).toEqual(expect.arrayContaining(['歩いて', '歩いた']));
   });
 
-  it('leaves out the forms nobody says, and a text is still read with all of them', () => {
+  it('prints no "can do" form for the few words nobody says it of, and a text is still read with all of them', () => {
     const SAID = {
-      届く: ['届きます', '届いて', '届いた', '届かない', '届けば', '届こう', '届かせる', '届け'],
-      混乱: [
-        '混乱します',
-        '混乱して',
-        '混乱した',
-        '混乱しない',
-        '混乱すれば',
-        '混乱しよう',
-        '混乱される',
-      ],
-      降る: [
-        '降ります',
-        '降って',
-        '降った',
-        '降らない',
-        '降れば',
-        '降ろう',
-        '降られる',
-        '降らせる',
-        '降れ',
-      ],
-      教訓: [],
+      届く: '届きます 届いて 届いた 届かない 届けば 届こう 届かれる 届かせる 届け',
+      混雑: '混雑します 混雑して 混雑した 混雑しない 混雑すれば 混雑しよう 混雑される',
+      // somebody can: the form stays (弾む: 謝礼を弾める), and so does every form of a noun rarely used as a verb
+      弾む: '弾みます 弾んで 弾んだ 弾まない 弾める 弾めば 弾もう 弾まれる 弾ませる 弾め',
+      交通: '交通します 交通して 交通した 交通しない 交通できる 交通すれば 交通しよう 交通される',
     };
     for (const [word, forms] of Object.entries(SAID))
-      expect([word, plain(word)]).toEqual([word, forms]);
+      expect([word, plain(word).join(' ')]).toEqual([word, forms]);
     const read = (word) => host.conjugations(word, dict[word].p).map((row) => row[2]);
-    expect(read('混乱')).toContain('混乱できる');
-    expect(read('届く')).toContain('届かれる');
+    expect(read('混雑')).toContain('混雑できる');
+    expect(read('届く')).toContain('届ける');
     // the fault as it was: the rule's whole table
     const old = app({ complete: ['届く'], saidForms: (word, rows) => rows });
-    expect(table('届く', old.lookup('届く'), old)).toContain('届かれる');
+    expect(table('届く', old.lookup('届く'), old)).toContain('届ける');
   });
 
-  it('every line of that list takes something out of a table the page would print', () => {
-    expect(guide.UNSAID_FORMS.size).toBeGreaterThan(200);
-    const idle = [...guide.UNSAID_FORMS].filter(([word, unsaid]) => {
+  it('every word of that list loses exactly that one line of a table the page would print', () => {
+    expect(guide.NO_CAN_DO.size).toBeGreaterThan(50);
+    const idle = [...guide.NO_CAN_DO].filter((word) => {
       const rows = dict[word]?.p && host.conjugations(word, dict[word].p);
-      if (!rows) return false;
-      return unsaid[0] === '*'
-        ? rows.length !== 8
-        : guide.saidForms(word, rows).length !== rows.length - unsaid.length;
+      return rows && guide.saidForms(word, rows).length !== rows.length - 1;
     });
     expect(idle).toEqual([]);
   });
@@ -639,7 +619,7 @@ describe('the table of forms', () => {
       const printed = p ? table(word, { p }) : [];
       return (
         dictionaryTable(word, p)
-          .map((row) => row.split(' ')[1])
+          .map((row) => row.split(' ').at(-1))
           .join() !== printed.join()
       );
     });
