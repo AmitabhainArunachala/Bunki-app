@@ -32040,21 +32040,25 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
     };
     let saved;
     if (report) {
-      // the publication outcome, for the shared answer admission: a lost acknowledgment is not a refusal (review hooks)
+      // Keep a lost acknowledgment distinct from a refusal.
       const result = await commitStorePatchOutcome(producer);
       Object.assign(report, { outcome: result.outcome, reason: result.reason });
       saved = result.outcome === 'published' && result.acknowledged;
     } else saved = await commitStorePatch(producer);
+    if (!saved && failure?.code === 'producer-declined' && ['undo-grade', 'undo-rest'].includes(failure.reason)) {
+      if (recordReady(epoch) && S.review === rv && S.view === 'review') showReaderToast(failure.reason === 'undo-grade'
+        ? tx('このカードには新しい答えがあるので、前の答えは取り消せません。', 'This card has a newer answer, so you can’t undo the earlier one.')
+        : tx('カードを休ませる設定が変わったので、元に戻せません。', 'You can’t undo this rest because the card has changed.'));
+      return false;
+    }
     if (!saved && failure && item?.t === 'question' && S.review === rv) rv.questionError = assessmentQuestionError();
     if (!saved && failure && S.review === rv && rv.ix === ix && rv.queue[ix] === item &&
-        item.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
+        item?.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
       rv.sentenceSourceError = sentencePracticeError(failure);
     if (!saved || !recordReady(epoch) || S.review !== rv || rv.ix !== ix || rv.queue[ix] !== item) return false;
     advance?.();
     if (S.review === rv && !S.focus) {
-      // A real advance moves the sitting on and mints its next attempt. Same-card feedback
-      // (a question or sentence response checked before any grade) keeps this attempt, its
-      // locked prompt and its verified response; only the ephemeral record is refreshed.
+      // Same-card feedback keeps the attempt, locked prompt and verified response.
       if (rv.ix !== ix || rv.queue[rv.ix] !== item) {
         rv.sentenceSourceError = '';
         rv.sentenceSourceChecking = false;
@@ -34243,35 +34247,29 @@ function renderReviewUndo(main, rv) {
     const prevItem = last?.item || rv.queue[previousIndex];
     if (!last || !prevItem) return;
     const key = srsKey(prevItem.t, prevItem.id);
-    // the take-back is built off-side and committed as ONE envelope; only a
-    // durable undo moves the session back — a failed persist keeps the
-    // grade, the history entry, and the glass exactly as they were (P0-4)
+    // Only a durable undo moves the session back (P0-4).
     const now = Date.now();
     return commitReviewAction(rv, rv.queue[rv.ix], (latest) => {
       if (rv.history[rv.history.length - 1] !== last) throw new Error('Review history changed');
       const patch = {};
       if (last.key === 'suspend') {
-      // a rest is taken back whole: wake the card, no schedule was touched
-      if (latest.suspended[key] !== last.afterSuspended) throw new Error('Card rest changed after this action');
+      // Wake the card without rescheduling it.
+      if (latest.suspended[key] !== last.afterSuspended) throw declineWrite('undo-rest');
       const suspended = { ...latest.suspended };
       if (last.prevSuspended === undefined) delete suspended[key];
       else suspended[key] = last.prevSuspended;
       patch.suspended = suspended;
     } else if (last.drill) {
-      // a dojo drill is taken back from the observation ledger, never from
-      // FSRS state — detail 0 files the revocation beside the judgment
+      // Detail 0 revokes the drill observation without changing FSRS.
       patch.obslog = [...(latest.obslog || []), [now, 'dojo', key, 0]];
     } else {
-      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw new Error('Card changed after this grade');
+      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw declineWrite('undo-grade');
       const srs = { ...latest.srs };
       if (last.prev === undefined) delete srs[key];
       else srs[key] = last.prev;
       patch.srs = srs;
-      // the log is append-only: an undo never erases the row it takes back —
-      // it files a revocation pointing at it, so history stays whole
-      if (last.logIx != null) {
-        patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
-      }
+      // The log is append-only. Revoke the exact row by index.
+      if (last.logIx != null) patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
       const st = last.day && latest.stats?.[last.day];
       if (st) {
         const day = { ...st, n: Math.max(0, (st.n || 0) - 1) };
