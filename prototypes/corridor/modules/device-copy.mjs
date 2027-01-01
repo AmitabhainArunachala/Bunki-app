@@ -35,7 +35,7 @@ export const CARRIED = [
   { what: 'practice', how: 'fill', key: /^(?:bunki\.poster\.(?:practice|games\.best)\.v1|bunki_v10_known_kanji)$/u },
 ];
 
-const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const refuse = (why) => { throw Object.assign(new Error('incomplete or inconsistent backup'), { reason: why }); };
 /** In the list of what a file leaves out, beside the titles of collections that were too large: '' stands for all that is
  * beside the record, and these for the collections, the Study Room, the journal or a deck as a whole. */
@@ -63,12 +63,12 @@ function namedText(text, scope) {
 }
 const isLedger = (text, [, family, deck]) => {
   const raw = parsed(text);
-  return plain(raw) && raw.format === LEDGERS[family] && raw.deckId === deck && plain(raw.cards);
+  return isPlain(raw) && raw.format === LEDGERS[family] && raw.deckId === deck && isPlain(raw.cards);
 };
 /** The answers in a Study Room record, by their names. Null for a text that is no such record. */
 function roomAnswers(text) {
   const row = parsed(text);
-  if (!plain(row) || row.format !== 'nsrs-replica-store/v1' || !Number.isSafeInteger(row.storageRevision) || !plain(row.canonical) || !plain(row.local) ||
+  if (!isPlain(row) || row.format !== 'nsrs-replica-store/v1' || !Number.isSafeInteger(row.storageRevision) || !isPlain(row.canonical) || !isPlain(row.local) ||
     row.scope?.learner !== ROOM.scope || row.scope.environment !== ROOM.scope || !/^test-bunki-[\w-]+$/u.test(row.scope.installation)) return null;
   const own = [...Object.values(row.canonical), ...Object.values(row.local)].filter((one) => one?.event && one.event.install !== '@server');
   const reviews = new Set(own.filter((one) => one.event.type === 'review').map((one) => one.event.id)).size;
@@ -137,8 +137,8 @@ async function withDevicePart(text, { storage, scope, personal, room, sha256, fi
 export async function readDevicePart(part, { personal, sha256 }) {
   if (part === undefined) return null;
   if (part?.version > 1) refuse('newer');
-  if (!plain(part) || !same(Object.keys(part).sort(), ['counts', 'left', 'local', 'personal', 'room', 'sha256', 'version']) ||
-    !plain(part.local) || !Object.values(part.local).every((text) => typeof text === 'string') ||
+  if (!isPlain(part) || !same(Object.keys(part).sort(), ['counts', 'left', 'local', 'personal', 'room', 'sha256', 'version']) ||
+    !isPlain(part.local) || !Object.values(part.local).every((text) => typeof text === 'string') ||
     !(part.room === null || (typeof part.room === 'string' && roomAnswers(part.room))) ||
     !Array.isArray(part.personal) || !part.personal.every((text) => typeof text === 'string') ||
     !Array.isArray(part.left) || !part.left.every((title) => typeof title === 'string') || part.version !== 1) refuse('shape');
@@ -171,12 +171,12 @@ function keep(storage, key, text) {
 const MOVES = new Set(['step', 'halves', 'uses', 'ahead', 'shows']);
 const goesOn = (now, was) => was === undefined || was === null || was === false || was === '' || same(now, was) ||
   (Array.isArray(was) ? was.every((one, i) => goesOn(now?.[i], one))
-    : plain(was) && Object.entries(was).every(([name, value]) => goesOn(now?.[name], value)));
+    : isPlain(was) && Object.entries(was).every(([name, value]) => goesOn(now?.[name], value)));
 const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, value]) => MOVES.has(name) || goesOn(now[name], value) ||
   (name === 'text' && String(now.text).startsWith(value)));
 const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
   was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
-const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(plain) ? book : null; };
+const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(isPlain) ? book : null; };
 function putOne(storage, key, text, { what, how, match }, srs) {
   const here = storage.getItem(key);
   if (here === text) return;
@@ -192,7 +192,7 @@ function putOne(storage, key, text, { what, how, match }, srs) {
     return void keep(storage, key, text);
   }
   if (how === 'join') {
-    const rows = [parsed(text), parsed(here)].filter(Array.isArray).flat().filter(plain);
+    const rows = [parsed(text), parsed(here)].filter(Array.isArray).flat().filter(isPlain);
     const all = [...new Map(rows.map((row) => [row.id ?? JSON.stringify(row), row])).values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     return void keep(storage, key, JSON.stringify(all.slice(-LOOKUPS_KEPT)));
   }
@@ -330,7 +330,7 @@ export const personalPort = (library, pin) => ({
   list: personalRows,
   async check(row) {
     const { engine, validateCollection, validateEnrichment } = await tools(library, pin);
-    if (!plain(row) || !plain(row.collection) || row.id !== row.collection.id) refuse('collection');
+    if (!isPlain(row) || !isPlain(row.collection) || row.id !== row.collection.id) refuse('collection');
     await validateCollection(row.collection);
     if (row.enrichment !== undefined) await validateEnrichment(row.enrichment, row.collection);
     engine(row.collection).validate(row.progress);
