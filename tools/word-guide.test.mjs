@@ -1627,6 +1627,63 @@ function makeFakeHost({ lang = 'en', D = {}, fetchData, go, exampleFnv } = {}) {
   };
 }
 
+describe('work before a word opens', () => {
+  it('reads only the requested rows, plain spelling first, including alternatives and endings', () => {
+    const reads = [];
+    const list = new Proxy(
+      {
+        '年; 年、年': { r: 'ねん; とし' },
+        '～年': { r: '～ねん' },
+        年: { r: 'とし' },
+        '年～': { r: 'ねん～' },
+        別: { r: 'べつ' },
+        '朝; 明日': { r: 'あさ' },
+      },
+      {
+        get(target, key) {
+          reads.push(key);
+          return target[key];
+        },
+      },
+    );
+    const rows = wordGuideModule.listRows(list, '年');
+    expect(rows.map(({ plain, readings }) => [plain, readings])).toEqual([
+      [true, ['とし']],
+      [false, ['ねん', 'とし']],
+      [false, ['ねん']],
+      [false, ['ねん']],
+    ]);
+    expect(wordGuideModule.listRows(list, '年')[0]).toBe(rows[0]);
+    expect(wordGuideModule.listRows(list, '～年')).toEqual([]);
+    expect(wordGuideModule.listRows(list, 'constructor')).toEqual([]);
+    expect(reads.sort()).toEqual(['年', '年; 年、年', '～年', '年～'].sort());
+    expect(wordGuideModule.listRows({ 年: { r: 'ねん' } }, '年')[0].readings).toEqual(['ねん']);
+  });
+
+  it('checks spellings before opening the records of longer words', () => {
+    const reads = [];
+    const dict = new Proxy(
+      {
+        付ける: { r: 'つける', m: ['attach'] },
+        学校: { r: 'がっこう', m: ['school'] },
+        '～付ける': { r: 'つける', m: ['attach'] },
+        気を付ける: { r: 'きをつける', m: ['take care'] },
+      },
+      {
+        get(target, key) {
+          reads.push(key);
+          return target[key];
+        },
+      },
+    );
+    wordGuideModule.configureWordGuideHost(makeFakeHost({ D: { dict } }));
+    expect(wordGuideModule.wordsBuiltOn('付ける', 'つける').map((row) => row.word)).toEqual([
+      '気を付ける',
+    ]);
+    expect([...new Set(reads)]).toEqual(['気を付ける']);
+  });
+});
+
 describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv and working guide links', () => {
   it('has zero static imports, zero re-exports, and zero dynamic import() calls', () => {
     const source = readFileSync(WORD_GUIDE_PATH, 'utf8');
