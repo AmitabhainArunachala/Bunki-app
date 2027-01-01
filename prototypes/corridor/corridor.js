@@ -20683,17 +20683,17 @@ function kanjiCourseHookLine(outcome) {
   if (outcome?.reason === 'hook-unavailable') return tx(
     'この版ではコースから復習に記録できません。練習は続けられます。', 'Review recording from this course is unavailable in this version. Practice still works.',
   );
-  // lead 1207: the page's help history is full; nothing was graded, and the learner is told why and what restores it
+  // Page history resets on reload.
   if (outcome?.reason === 'review-history-full') return tx(
     'このページで記録できるヘルプの履歴が上限に達しました。復習に記録するには、ページを読み込み直してください。練習はこのまま続けられます。',
     'This page has kept all the help history it can. Reload the page to record reviews again; practice still works.',
   );
-  // rev 3.2 §7.6: with the journey on, a full review day (128 help events, 96 attempts or 32 visits) lifts at the next day
+  // §7.6: daily limits reset the next study day.
   if (outcome?.reason === 'journey-day-full') return tx(
     '今日記録できるヘルプの履歴が上限に達しました。復習への記録は明日また始まります。練習はこのまま続けられます。',
     "Today's help history is full. Review recording starts again tomorrow; practice still works.",
   );
-  // HOOKS r8 §4: every hook refusal shows its one approved line from srs-core, never a text of this view's own
+  // HOOKS r8 §4 uses the approved refusal line.
   const core = typeof srsCore === 'undefined' ? null : srsCore;
   const words = (lang) => core?.refusalWords(outcome?.reason, lang) ?? core?.refusalWords('not-recorded', lang);
   return tx(words('ja') ?? '復習には記録できませんでした。練習は続けられます。', words('en') ?? 'This could not be recorded for review. Practice still works.');
@@ -20701,25 +20701,23 @@ function kanjiCourseHookLine(outcome) {
 async function reportKanjiCourseAttempt(visit, attemptId, choice) {
   const course = window.BunkiKanjiCourse;
   if (S.kanjiCourse !== visit || S.view !== 'lessons' || !recordReady(visit.epoch) ||
-      visit.pending || visit.feedback?.result.attemptId !== attemptId) return;
+      visit.pending || visit.feedback?.result.attemptId !== attemptId || !course.reviewable(visit.run, attemptId)) return;
   visit.hookOutcomes ||= {};
   if (Object.hasOwn(visit.hookOutcomes, attemptId)) return;
   const caller = typeof kanjiReviewCaller === 'undefined' ? null : kanjiReviewCaller;
   if (typeof window.__KAIRO_HOOKS__?.report !== 'function' || !caller) {
-    // M4 Q-16: inside a quest the self-check is still kept, and counts toward it, with no hook to record it
+    // M4 Q-16 keeps the quest self-check without a hook.
     if (typeof kanjiQuestSelfCheck === 'function' && kanjiQuestSelfCheck(visit, attemptId, choice)) return;
     visit.hookOutcomes[attemptId] = { write: false, reason: 'hook-unavailable' };
     render(); return;
   }
   const checkedAt = Date.now();
   visit.run = course.selfCheck(visit.run, attemptId, choice, checkedAt);
-  // M4: the last required self-check settles the bound quests before anything can replace the run
+  // Settle bound quests before replacing the run.
   if (typeof kanjiQuestSettle === 'function') kanjiQuestSettle(visit);
   const candidate = course.hookCandidate(visit.run, attemptId);
   if (!candidate) return;
-  // HOOKS r8: prepare from the retained ledger, then the one caller, which re-checks the retained record and the binding
-  // before it calls the hook at most once; a preparation that fails reaches no hook
-  // rev 3.2 §7: with the journey on, preparation and its dispatch mark are journey writes, made once the visit shows it waits
+  // Prepare once against the retained ledger. A failure reaches no hook.
   const journeyOn = typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES;
   const prepared = journeyOn ? null : kanjiCoursePrepareReview(visit, attemptId, candidate);
   visit.hookOutcomes[attemptId] = { pending: true };
@@ -21285,9 +21283,7 @@ function renderKanjiCourse(main) {
       main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
       main.append(el('p', 'review-sense', result.correctAnswer ?? prompt.correctAnswer));
     }
-    // Only after a submitted reading has been checked. The course's own
-    // comparison word is not a claim about a particular kanji's pronunciation.
-    // Exclude examples that would preview a different target in this unit.
+    // Only after checking a reading. Never preview another target.
     if (visit.run.schemaVersion === 1 && prompt.kind === 'reading' && result.status === 'wrong') {
       const typed = typeof result.response === 'string' ? result.response.trim() : '';
       if (/^[ぁ-ゖァ-ヶー]{1,24}$/u.test(typed)) {
@@ -21327,6 +21323,9 @@ function renderKanjiCourse(main) {
       }
     }
     if (result.attemptId && ['correct', 'wrong'].includes(result.status)) {
+      const typed = course.reviewable(visit.run, result.attemptId);
+      const refused = typed && typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES &&
+        (visit.journeyRefused || kanjiJourneyFor(visit)?.snapshots.get(result.attemptId)?.refused);
       const outcome = visit.hookOutcomes?.[result.attemptId];
       const inQuest = typeof kanjiQuestBound === 'function' && kanjiQuestBound(visit);
       const hookless = typeof window.__KAIRO_HOOKS__?.report !== 'function' || !(typeof kanjiReviewCaller === 'undefined' ? null : kanjiReviewCaller);
@@ -21335,16 +21334,14 @@ function renderKanjiCourse(main) {
         const status = el('p', 'fine', outcome.pending
           ? tx('復習への記録を確認中…', 'Checking the review write…') : kanjiCourseHookLine(outcome));
         status.id = 'kanji-course-review-status'; status.setAttribute('role', 'status'); main.append(status);
-      } else if (!inQuest && hookless) {
-        main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-      } else {
-        // W12 2000 L1: with no hook, K-20 stays beside Q-16, so the self-check never reads as if it could record
-        if (hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。',
-          'Did you know it?')));
-        if (result.status === 'correct') main.append(button('kanji-course-self-knew', '答えられた・復習に記録', 'I knew it — record for review',
+      } else if (!inQuest && (refused || hookless)) {
+        main.append(el('p', 'fine', kanjiCourseHookLine({ reason: refused || 'hook-unavailable' })));
+      } else if (typed) {
+        if (refused || hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: refused || 'hook-unavailable' })));
+        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。', 'Did you know it?')));
+        if (result.status === 'correct') main.append(button('kanji-course-self-knew', refused || hookless ? '答えられた' : '答えられた・復習に記録', refused || hookless ? 'I knew it' : 'I knew it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'knew')));
-        main.append(button('kanji-course-self-missed', '答えられなかった・復習に記録', 'I missed it — record for review',
+        main.append(button('kanji-course-self-missed', refused || hookless ? '答えられなかった' : '答えられなかった・復習に記録', refused || hookless ? 'I missed it' : 'I missed it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'missed')));
       }
     }
@@ -21360,18 +21357,19 @@ function renderKanjiCourse(main) {
       ? tx('この漢字の学習キーワードを選んでください。', 'Choose the character keyword taught in this unit.')
       : tx('ことば全体の読みを、かなで答えてください。', 'Type the whole word’s reading in kana.')));
     main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
+    const asked = ({ run } = visit) => run.attempts?.[run.cursor]?.attemptId || run, drawn = asked(), owner = drawn.unitId ? prompt.id : drawn; // help renews an old unit's run
     const respond = (action, value) => {
-      if (!current() || visit.feedback || visit.pending) return;
-      // rev 3.2 §7: with the journey on, the answer's snapshot and its feedback are kept before the feedback shows
+      if (!current() || visit.feedback || visit.pending || asked() !== drawn) return;
+      // rev 3.2 §7: journey on: snapshot and feedback are kept before they show
       if (typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES) {
-        visit.pending = true; visit.draft = ''; render();
-        kanjiJourneyAct(visit, action, value).then((result) => { visit.feedback = { prompt, result }; },
-          () => {}).finally(() => { visit.pending = false; redraw(); });
+        visit.pending = true; render();
+        kanjiJourneyAct(visit, action, value).then((result) => {
+          visit.feedback = { prompt, result }; if (visit.draftOf === owner) visit.draft = '';
+        }, () => {}).finally(() => { visit.pending = false; redraw(); });
         return;
       }
       visit.feedback = { prompt, result: kanjiCourseAct(visit, action, value) };
-      visit.draft = '';
-      redraw();
+      visit.draft = ''; redraw();
     };
     if (prompt.kind === 'meaning') {
       const choices = el('div', 'lesson-options');
@@ -21385,9 +21383,7 @@ function renderKanjiCourse(main) {
       label.htmlFor = 'kanji-course-answer';
       const input = el('input', 'search-field');
       input.id = 'kanji-course-answer'; input.lang = 'ja'; input.autocomplete = 'off'; input.spellcheck = false;
-      // A bare form can stand for several words. Give the intended use in
-      // plain Japanese, with no ruby, gloss, linked lookup or audio. The
-      // bundled source windows are pinned in test-kanji-course-ui.
+      // A bare form can stand for several words. Give its use in plain Japanese: no ruby, gloss, lookup, audio. Pinned in test-kanji-course-ui.
       const context = visit.run.schemaVersion === 1 && ({
         本: '私は本を閉じて、台所へ行きました。',
         人: 'ホームには人がたくさんいました。',
@@ -21404,16 +21400,17 @@ function renderKanjiCourse(main) {
         input.setAttribute('aria-describedby', line.id);
         main.append(line);
       }
+      if (visit.draftOf !== owner) { visit.draftOf = owner; visit.draft = ''; }
       input.maxLength = 200; input.required = true; input.value = visit.draft;
+      const keep = () => { if (input.isConnected !== false && asked() === drawn) visit.draft = input.value; };
       let composing = false;
       input.addEventListener('compositionstart', () => { composing = true; });
-      input.addEventListener('compositionend', () => { composing = false; visit.draft = input.value; });
+      input.addEventListener('compositionend', () => { composing = false; keep(); });
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (composing || event.isComposing)) event.preventDefault();
       });
-      input.addEventListener('input', () => { visit.draft = input.value; });
-      const submit = biLabel('button', 'take', '答えを確認', 'Check reading');
-      submit.type = 'submit';
+      input.addEventListener('input', keep);
+      const submit = biLabel('button', 'take', '答えを確認', 'Check reading'); submit.type = 'submit';
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (input.value.trim() && !composing && !event.isComposing) respond('answer', input.value);
@@ -32585,7 +32582,7 @@ function hookCardFacts(latest, item, key, word = null) {
 /** HOOKS r8: the one help-relevance policy (W3's rule and catalog version, rebound to R2 with this branch's srs-core; the
  * version hashes the catalog's pinned files, not the head) whose annotations may exempt help from the cap. It lives here,
  * not in srs-core, because the catalog pins srs-core's bytes */
-const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:dcb5b671b9b160bf33484b7854e343cae68c121bfc2f4790d54611158a03de0a';
+const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:786d0ac683aca4705212b08922b5563fdc7e751c76f34a026e4e2890d56a8eba';
 /** the admitted relevance rule: W3's module (help-relevance.mjs, byte-identical to W3's relevance.mjs) over srsCore with the
  * shipped catalog (data/help-relevance-catalog.json, whose pins a Node test checks against these sources). Null when it
  * cannot be installed: an annotated candidate is then refused, and the course prepares unannotated ones (r7's cap) */
