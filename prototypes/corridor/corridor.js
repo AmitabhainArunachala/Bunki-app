@@ -29,6 +29,7 @@ import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer, placeBeside } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
+import { createFilmDoor, createListeningForms } from './modules/rooms/films/index.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, sentenceAround, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
@@ -6367,7 +6368,7 @@ function back({ instant = false } = {}) {
   }
   // Device Back and the chrome arrow walk list → overview → reading shelf.
   if (S.view === 'levels' && referenceLibrary?.back()) return;
-  if (S.view === 'reader' || S.view === 'tray' || S.view === 'grammar' || S.view === 'levels' || S.view === 'ai' || S.view === 'lessons' || S.view === 'mock' || S.view === 'kagami' || S.view === 'thesaurus' || S.view === 'airead' || S.view === 'feed' || S.view === 'source-inbox' || S.view === 'kanjidex' || S.view === 'yoji' || S.view === 'contextdeck') {
+  if (S.view === 'reader' || S.view === 'tray' || S.view === 'grammar' || S.view === 'levels' || S.view === 'ai' || S.view === 'lessons' || S.view === 'mock' || S.view === 'kagami' || S.view === 'thesaurus' || S.view === 'airead' || S.view === 'feed' || S.view === 'films' || S.view === 'source-inbox' || S.view === 'kanjidex' || S.view === 'yoji' || S.view === 'contextdeck') {
     if (S.view === 'reader' && S.readerReturn?.today && S.readerReturn.today.epoch !== recordEpoch) {
       const { today } = S.readerReturn;
       S.readerReturn = null;
@@ -7412,8 +7413,7 @@ function renderShelfBody(search = null) {
   const inbox = biLabel('button', 'grammar-link', '日本語を持ち込む', 'bring your own text');
   inbox.type = 'button'; inbox.id = 'source-inbox-link';
   inbox.addEventListener('click', () => { keepScroll(); S.view = 'source-inbox'; render(); window.scrollTo(0, 0); });
-  readTools.append(inbox);
-  readTools.append(paperQuestDoor('read'));
+  readTools.append(inbox, filmDoor.door('read')); readTools.append(paperQuestDoor('read'));
 
   // Reference is separate from lessons, mock papers, and My Study.
   const lanes = el('button', 'grammar-link');
@@ -9280,7 +9280,7 @@ async function saveSourcePosition(id) {
 }
 
 function openSourceReading(id, context = null, visit = null) {
-  if (!availableSourceCapture(id)) return false;
+  if (!availableSourceCapture(id) && !filmDoor.film(id)) return false;
   learningSourceVisit = visit;
   keepScroll(); S.sourceCaptureId = id; S.sourceContextReturn = context;
   S.sourceScroll = S.readerPos[`capture:${id}`] || 0; S.view = 'source-reader';
@@ -9289,6 +9289,7 @@ function openSourceReading(id, context = null, visit = null) {
   return true;
 }
 async function leaveSourceReading() {
+  if (filmDoor.film(S.sourceCaptureId)) return filmDoor.leave();
   if (sourceLeaving) return false;
   sourceLeaving = true; clearTimeout(sourcePositionTimer);
   const epoch = recordEpoch, id = S.sourceCaptureId;
@@ -9309,20 +9310,6 @@ addEventListener('scroll', () => {
   }, 900);
 }, { passive: true });
 
-const listeningExcerptDrafts = new Map();
-function listeningExcerptDraft(sourceId) {
-  const key = `${recordEpoch}:${sourceId}`;
-  if (listeningExcerptDrafts.has(key)) return listeningExcerptDrafts.get(key);
-  const state = { recovery: null, draft: null, error: false, pending: false };
-  const epoch = recordEpoch, installation = recordInstallation, app = recordApp;
-  try {
-    state.recovery = sourceInboxModule.createListeningExcerptRecovery({ storage: localStorage,
-      installationText: installation.text, databaseName: installation.databaseName, sourceId,
-      assertCurrent: () => recordWritable(epoch) && installation === recordInstallation && app === recordApp && installation.assertCurrent() === true });
-    state.draft = state.recovery.read();
-  } catch { state.error = true; }
-  listeningExcerptDrafts.set(key, state); return state;
-}
 function appendListeningLink(main, url, seconds, id) {
   const link = sourceInboxModule.listeningResumeLink(url, seconds), time = sourceInboxModule.formatMediaTime(seconds);
   const control = publisherLink(link.timestampLink ? tx(`${time} から元の動画を開く ↗`, `Open source at ${time} ↗`)
@@ -9330,161 +9317,6 @@ function appendListeningLink(main, url, seconds, id) {
   control.id = id; main.append(control);
   if (!link.timestampLink) main.append(el('p', 'teacher-note', tx('プレーヤーで、保存した時間まで進めてください。',
     'Move to the saved time yourself in the player.')));
-}
-function renderListeningSource(main, saved) {
-  const module = sourceInboxModule, inbox = module.parseSourceInbox(S.sourceInbox);
-  const transcript = module.selectListeningTranscript(inbox, saved.id);
-  if (transcript) { renderListeningTranscript(main, saved, transcript); return; }
-  const excerpt = module.selectListeningExcerpt(inbox, saved.id);
-  if (excerpt) {
-    const source = module.selectSourceCapture(inbox, excerpt.sourceId);
-    main.append(el('p', 'feed-meta', tx(`自分で用意した抜粋 · ${module.formatMediaTime(excerpt.startSeconds)}${excerpt.endSeconds === null ? '' : `–${module.formatMediaTime(excerpt.endSeconds)}`}`,
-      `Transcript excerpt supplied by you · ${module.formatMediaTime(excerpt.startSeconds)}${excerpt.endSeconds === null ? '' : `–${module.formatMediaTime(excerpt.endSeconds)}`}`)));
-    appendListeningLink(main, source.encounterUrl, excerpt.startSeconds, 'listening-excerpt-original');
-    const parent = el('button', 'chip', tx('元の出典と、ほかの抜粋', 'Source and other excerpts')); parent.type = 'button'; parent.id = 'listening-excerpt-parent';
-    parent.addEventListener('click', () => openSourceReading(excerpt.sourceId, null, learningSourceVisit)); main.append(parent); return;
-  }
-  if (!saved.encounterUrl) return;
-  const listening = module.selectListeningSource(inbox, saved.id);
-  if (!listening) {
-    const panel = el('details', 'listening-panel'); panel.id = 'listening-setup';
-    panel.append(el('summary', '', tx('あとで聞く出典として残す', 'Use as a listening source')));
-    const form = el('form', 'listening-form'); form.id = 'listening-register-form';
-    const kindLabel = el('label', '', tx('出典の種類', 'Source type')); kindLabel.htmlFor = 'listening-kind';
-    const kind = el('select', 'chat-field'); kind.id = kindLabel.htmlFor;
-    for (const [value, label] of [['video', tx('動画', 'Video')], ['podcast', tx('ポッドキャスト', 'Podcast')]]) {
-      const option = el('option', '', label); option.value = value; kind.append(option);
-    }
-    form.append(kindLabel, kind);
-    const creator = listeningField(form, 'listening-creator', tx('チャンネル・制作者（省略可）', 'Channel or creator (optional)')); creator.maxLength = 500;
-    const save = el('button', 'chip', tx('聞く出典として保存', 'Save listening source')); save.type = 'submit'; save.id = 'listening-register-save'; save.disabled = !recordWritable();
-    const status = el('p', 'teacher-note', tx('保存されるのはリンクだけです。動画は保存されません。',
-      'Only the link is saved, not the video.')); status.setAttribute('role', 'status');
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault(); if (save.disabled || !recordWritable()) return;
-      const epoch = recordEpoch, input = { sourceId: saved.id, kind: kind.value, creator: creator.value }; save.disabled = true;
-      const kept = await commitStorePatch((latest) => ({ sourceInbox: module.registerListeningSource(latest.sourceInbox, input) }));
-      if (kept && recordReady(epoch) && form.isConnected) render();
-      else if (form.isConnected) { status.textContent = tx('まだ保存できていない。入力はここに残る。', 'This has not been saved. Your input stays here.'); save.disabled = !recordWritable(); }
-    });
-    form.append(save, status); panel.append(form); main.append(panel); return;
-  }
-  const section = el('section', 'listening-panel'); section.id = 'listening-source';
-  section.append(el('h2', '', listening.kind === 'video' ? tx('動画を聴く', 'Listening · video') : tx('ポッドキャストを聴く', 'Listening · podcast')));
-  if (listening.creator) section.append(el('p', 'feed-meta', listening.creator));
-  if (listening.position) appendListeningLink(section, saved.encounterUrl, listening.position.seconds, 'listening-resume');
-  const form = el('form', 'listening-form'); form.id = 'listening-position-form';
-  const time = listeningField(form, 'listening-position', tx('最後に確認した時間（分:秒 または 時:分:秒）', 'Last confirmed time (m:ss or h:mm:ss)'),
-    listening.position ? module.formatMediaTime(listening.position.seconds) : ''); time.maxLength = 20; time.placeholder = '1:13';
-  const save = el('button', 'chip', tx('この位置を覚えておく', 'Keep this listening place')); save.type = 'submit'; save.id = 'listening-position-save'; save.disabled = !recordWritable();
-  const status = el('p', 'teacher-note', listening.position ? tx(`確認した位置 ${module.formatMediaTime(listening.position.seconds)}`, `Saved place ${module.formatMediaTime(listening.position.seconds)}`)
-    : tx('聞いた位置はまだ保存していない。元のアプリで確認した時間を入力する。', 'No listening place saved yet. Enter the time you confirmed in the original player.'));
-  status.id = 'listening-position-status'; status.setAttribute('role', 'status');
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault(); if (save.disabled || !recordWritable()) return;
-    const epoch = recordEpoch; save.disabled = true;
-    try {
-      const input = { sourceId: saved.id, seconds: module.parseMediaTime(time.value), revision: crypto.randomUUID(),
-        confirmedAt: new Date().toISOString(), expectedRevision: listening.position?.revision || null };
-      let failure = null;
-      const kept = await commitStorePatch((latest) => {
-        try { return { sourceInbox: module.confirmListeningPosition(latest.sourceInbox, input) }; }
-        catch (error) { failure = error; throw error; }
-      });
-      if (!kept) throw failure || new Error('position-save-failed');
-      if (recordReady(epoch) && form.isConnected) render();
-    } catch (error) {
-      if (status.isConnected) status.textContent = error?.code === 'invalid-media-time'
-        ? tx('1:13 や 1:02:30 の形で入力する。位置はまだ変わっていない。', 'Enter a time such as 1:13 or 1:02:30. The saved place has not changed.')
-        : error?.code === 'listening-position-conflict'
-          ? tx('保存位置が変わった。この出典を開き直して確認する。', 'The saved place changed. Reopen this source to check it before saving again.')
-          : tx('位置を保存できなかった。入力した時間はここに残る。', 'The listening place could not be saved. Your entered time stays here.');
-    } finally { if (form.isConnected) save.disabled = !recordWritable(); }
-  });
-  form.append(save, status); section.append(form);
-  renderTranscriptImportForm(section, saved);
-  renderListeningExcerptForm(section, saved, listening);
-  for (const link of (inbox.transcripts || []).filter((entry) => entry.sourceId === saved.id)) {
-    const open = el('button', 'source-inbox-title', tx(`${link.document.input.name} · ${link.document.cues.length} 個の字幕`,
-      `${link.document.input.name} · ${link.document.cues.length} ${link.document.cues.length === 1 ? 'caption' : 'captions'}`));
-    open.type = 'button'; open.dataset.listeningTranscript = link.captureId;
-    open.addEventListener('click', () => openSourceReading(link.captureId, null, learningSourceVisit)); section.append(open);
-  }
-  for (const link of (inbox.excerpts || []).filter((entry) => entry.sourceId === saved.id)) {
-    const capture = module.selectSourceCapture(inbox, link.captureId);
-    const open = el('button', 'source-inbox-title', `${module.formatMediaTime(link.startSeconds)} · ${[...capture.candidate.article.body.text.trim()].slice(0, 70).join('')}`);
-    open.type = 'button'; open.dataset.listeningExcerpt = link.captureId;
-    open.addEventListener('click', () => openSourceReading(link.captureId, null, learningSourceVisit)); section.append(open);
-  }
-  main.append(section);
-}
-function renderListeningExcerptForm(section, saved, listening) {
-  const module = sourceInboxModule, state = listeningExcerptDraft(saved.id);
-  const panel = el('details', 'listening-panel'); panel.id = 'listening-excerpt-panel'; panel.open = !!state.draft;
-  panel.append(el('summary', '', tx('字幕・書き起こしの抜粋を残す', 'Keep a transcript excerpt')));
-  panel.append(el('p', 'teacher-note', tx('文章を貼り付け、直してから保存します。',
-    'Paste the text and correct it before saving.')));
-  const form = el('form', 'listening-form'); form.id = 'listening-excerpt-form';
-  const initial = state.draft?.input || { text: '', start: listening.position ? module.formatMediaTime(listening.position.seconds) : '', end: '' };
-  const start = listeningField(form, 'listening-excerpt-start', tx('抜粋の開始時刻', 'Excerpt starts at'), initial.start); start.maxLength = 20; start.placeholder = '1:13';
-  const end = listeningField(form, 'listening-excerpt-end', tx('終了時刻（省略可）', 'Ends at (optional)'), initial.end); end.maxLength = 20; end.placeholder = '1:40';
-  const body = listeningField(form, 'listening-excerpt-text', tx('自分で用意した抜粋', 'Transcript excerpt supplied by you'), initial.text, true); body.maxLength = module.SOURCE_INBOX_LIMITS.text;
-  const save = el('button', 'chip', tx('抜粋と時刻を保存', 'Save excerpt and time')); save.type = 'submit'; save.id = 'listening-excerpt-save';
-  // Treat excerpts like all other source text editors.
-  const status = el('p', 'teacher-note'); status.id = 'listening-excerpt-status'; status.setAttribute('role', 'status');
-  protectSourcePaste(body, status);
-  keepSourceEditPlace(body, () => state.draft);
-  const refresh = () => {
-    save.disabled = state.pending || !recordWritable() || !body.value.trim() || !start.value.trim();
-    status.textContent = state.error ? tx('下書きを端末に保存できない。閉じる前に文章と時刻をコピーする。',
-      'This draft could not be saved on this device. Copy the text and times before closing.')
-      : tx('下書きはこの端末にあります。', 'Draft on this device.');
-  };
-  const remember = () => {
-    const input = { text: body.value, start: start.value, end: end.value };
-    if (state.draft && JSON.stringify(state.draft.input) === JSON.stringify(input)) return;
-    state.draft = { revision: crypto.randomUUID(), editedAt: new Date().toISOString(), input };
-    try { if (!state.recovery) throw new Error('draft-unavailable'); state.recovery.edit(input, state.draft.revision, state.draft.editedAt); state.error = false; }
-    catch { state.error = true; }
-  };
-  form.addEventListener('input', () => { remember(); refresh(); });
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault(); if (save.disabled || !recordWritable()) return;
-    remember(); const submitted = state.draft, epoch = recordEpoch; state.pending = true; save.disabled = true;
-    const place = sourceEditPoint(submitted);
-    try {
-      const input = { id: submitted.revision, capturedAt: submitted.editedAt, text: submitted.input.text,
-        startSeconds: module.parseMediaTime(submitted.input.start), endSeconds: submitted.input.end.trim() ? module.parseMediaTime(submitted.input.end) : null };
-      if (input.endSeconds !== null && input.endSeconds <= input.startSeconds) throw new Error('invalid-excerpt-range');
-      const kept = await commitStorePatch((latest) => ({ sourceInbox: module.addListeningExcerpt(latest.sourceInbox, saved.id, input) }));
-      if (!kept || !recordWritable(epoch)) throw new Error('excerpt-save-failed');
-      let cleared = false;
-      try { cleared = state.recovery?.consume(submitted.revision) === true; } catch { state.error = true; }
-      if (cleared && state.draft?.revision === submitted.revision) state.draft = null;
-      if (form.isConnected && !state.draft) openSubmittedReading(submitted, place, learningSourceVisit);
-      else if (status.isConnected) status.textContent = tx('抜粋を保存した。ここに残った下書きは、閉じる前に確認する。',
-        'The excerpt is saved. Check the draft still here before closing.');
-    } catch (error) {
-      if (status.isConnected) status.textContent = error?.code === 'invalid-media-time' || error?.message === 'invalid-excerpt-range'
-        ? tx('開始・終了時刻を確認する。終了は開始より後にする。下書きは残っている。', 'Check the times; the end must be after the start. Your draft is kept.')
-        : tx('抜粋はまだ保存できていない。下書きはここに残る。', 'The excerpt has not been saved. Your draft stays here.');
-    } finally { state.pending = false; if (form.isConnected) save.disabled = !recordWritable() || !body.value.trim() || !start.value.trim(); }
-  });
-  form.append(save, status); panel.append(form); section.append(panel); refresh();
-}
-const listeningTranscriptDrafts = new Map();
-function listeningTranscriptDraft(sourceId) {
-  const key = `${recordEpoch}:${sourceId}`;
-  if (listeningTranscriptDrafts.has(key)) return listeningTranscriptDrafts.get(key);
-  const state = { recovery: null, draft: null, error: false, pending: false, loading: false, fileRequest: 0, preview: null };
-  const epoch = recordEpoch, installation = recordInstallation, app = recordApp;
-  try {
-    state.recovery = sourceInboxModule.createListeningTranscriptRecovery({ storage: localStorage,
-      installationText: installation.text, databaseName: installation.databaseName, sourceId,
-      assertCurrent: () => recordWritable(epoch) && installation === recordInstallation && app === recordApp && installation.assertCurrent() === true });
-    state.draft = state.recovery.read();
-  } catch { state.error = true; }
-  listeningTranscriptDrafts.set(key, state); return state;
 }
 function transcriptTime(milliseconds) {
   const seconds = Math.floor(milliseconds / 1000), fraction = milliseconds % 1000;
@@ -9496,164 +9328,20 @@ function appendTranscriptTime(main, saved, selection, id) {
   main.append(el('p', 'feed-meta', tx(`選んだ字幕の時刻 ${transcriptRangeLabel(range)}`, `Caption time ${transcriptRangeLabel(range)}`)));
   appendListeningLink(main, saved.encounterUrl, Math.floor(range.startMs / 1000), id);
 }
-function renderListeningTranscript(main, saved, transcript) {
-  const transcriptDoc = transcript.document, input = transcriptDoc.input;
-  main.append(el('p', 'feed-meta', tx(`自分で用意した${input.origin === 'file' ? 'ファイル' : '文章'} · ${input.name} · ${transcriptDoc.cues.length} 個の字幕`,
-    `Supplied by you · ${input.origin === 'file' ? 'file' : 'pasted text'} · ${input.name} · ${transcriptDoc.cues.length} ${transcriptDoc.cues.length === 1 ? 'caption' : 'captions'}`)));
-  const first = transcriptDoc.cues[0], context = S.sourceContextReturn;
-  const selection = context?.sourceId === saved.id && context.sourceDigest === transcriptDoc.bodySha256 &&
-    transcriptDoc.body.slice(context.start, context.end) === context.quote ? context : { sourceDigest: transcriptDoc.bodySha256,
-    start: first.start, end: first.end, quote: transcriptDoc.body.slice(first.start, first.end) };
-  appendTranscriptTime(main, saved, selection, 'transcript-original-time');
-  const actions = el('div', 'teacher-actions');
-  const parent = el('button', 'chip', tx('元の出典と字幕へ', 'Source and transcripts')); parent.type = 'button'; parent.id = 'transcript-parent';
-  parent.addEventListener('click', () => openSourceReading(transcript.sourceId, null, learningSourceVisit));
-  const download = el('button', 'chip', tx('用意した字幕をダウンロード', 'Download supplied transcript')); download.type = 'button'; download.id = 'transcript-download';
-  download.addEventListener('click', () => {
-    const blob = new Blob([input.text], { type: input.format === 'webvtt' ? 'text/vtt;charset=utf-8' : 'text/plain;charset=utf-8' });
-    const link = el('a'); link.href = URL.createObjectURL(blob);
-    link.download = input.origin === 'file' ? input.name : `transcript.${input.format === 'webvtt' ? 'vtt' : 'srt'}`; document.body.append(link);
-    link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  });
-  actions.append(parent, download); main.append(actions);
-  const index = el('details', 'listening-panel'); index.id = 'transcript-cues';
-  index.append(el('summary', '', tx('字幕の時刻から読む', 'Read from a caption time')));
-  let shown = 0;
-  const more = el('button', 'chip', tx('字幕をもっと表示', 'Show more captions')); more.type = 'button'; more.id = 'transcript-cues-more';
-  const addRows = () => {
-    const limit = Math.min(transcriptDoc.cues.length, shown + 50);
-    for (; shown < limit; shown++) {
-      const cue = transcriptDoc.cues[shown], quote = transcriptDoc.body.slice(cue.start, cue.end);
-      const open = el('button', 'source-inbox-title', `${transcriptRangeLabel(cue)} · ${[...quote].slice(0, 60).join('')}`);
-      open.type = 'button'; open.dataset.transcriptCue = String(shown);
-      open.addEventListener('click', () => openSourceReading(saved.id, { sourceId: saved.id, sourceDigest: transcriptDoc.bodySha256,
-        start: cue.start, end: cue.end, quote }, learningSourceVisit)); index.insertBefore(open, more);
-    }
-    more.hidden = shown === transcriptDoc.cues.length;
-  };
-  more.addEventListener('click', addRows); index.append(more); addRows(); main.append(index);
-}
-function renderTranscriptImportForm(section, saved) {
-  const module = sourceInboxModule, state = listeningTranscriptDraft(saved.id), epoch = recordEpoch;
-  state.fileRequest++; state.loading = false; state.preview = null;
-  const panel = el('details', 'listening-panel'); panel.id = 'transcript-import-panel'; panel.open = !!state.draft;
-  panel.append(el('summary', '', tx('時刻付き字幕を持ち込む', 'Import a timed transcript')));
-  panel.append(el('p', 'teacher-note', tx('用意した UTF-8 の .vtt / .srt ファイル（1 MB 以内）、または字幕の文章を使う。取り込む前に内容を確認できる。',
-    'Use a UTF-8 .vtt or .srt file (up to 1 MB), or paste timed subtitles. Preview the text before keeping it.')));
-  const form = el('form', 'listening-form'); form.id = 'transcript-import-form';
-  const label = el('label', '', tx('字幕ファイルを選ぶ', 'Choose a subtitle file')); label.htmlFor = 'transcript-import-file';
-  const file = el('input', 'chat-field'); file.type = 'file'; file.id = label.htmlFor; file.accept = '.vtt,.srt,text/vtt,application/x-subrip';
-  const paste = el('button', 'chip', tx('字幕を編集・貼り付け', 'Edit or paste subtitles')); paste.type = 'button'; paste.id = 'transcript-use-paste';
-  const formatLabel = el('label', '', tx('字幕の形式', 'Subtitle format')); formatLabel.htmlFor = 'transcript-import-format';
-  const format = el('select', 'chat-field'); format.id = formatLabel.htmlFor;
-  for (const [value, title] of [['webvtt', 'WebVTT (.vtt)'], ['srt', 'SubRip (.srt)']]) { const option = el('option', '', title); option.value = value; format.append(option); }
-  form.append(label, file, paste, formatLabel, format);
-  const body = listeningField(form, 'transcript-import-text', tx('字幕の内容（時刻を含む）', 'Subtitle text, including times'), '', true);
-  body.maxLength = module.TRANSCRIPT_LIMITS.characters; body.spellcheck = false;
-  const name = el('p', 'feed-meta'); name.id = 'transcript-import-name';
-  const preview = el('button', 'chip', tx('内容を確認', 'Preview transcript')); preview.type = 'button'; preview.id = 'transcript-preview';
-  const save = el('button', 'chip', tx('字幕と時刻を保存', 'Save transcript and times')); save.type = 'submit'; save.id = 'transcript-import-save';
-  const summary = el('div', 'transcript-preview'); summary.id = 'transcript-preview-content';
-  const status = el('p', 'teacher-note'); status.id = 'transcript-import-status'; status.setAttribute('role', 'status');
-  protectSourcePaste(body, status);
-  let editingCopy = false;
-  const defaults = () => ({ origin: 'paste', format: 'webvtt', name: 'Pasted transcript', text: '' });
-  state.updateControls = () => {
-    if (!form.isConnected) return;
-    preview.disabled = state.loading || state.pending || !recordWritable(epoch) || !state.draft?.input.text.trim();
-    save.disabled = preview.disabled || state.preview?.revision !== state.draft?.revision;
-  };
-  const refresh = (replace = false) => {
-    const input = state.draft?.input || defaults();
-    if (replace) { body.value = input.text; format.value = input.format; }
-    body.readOnly = input.origin === 'file' && !editingCopy; format.disabled = body.readOnly;
-    name.textContent = input.origin === 'file' ? input.name : tx('貼り付けた字幕', 'Pasted subtitles');
-    preview.disabled = state.loading || state.pending || !recordWritable(epoch) || !input.text.trim();
-    save.disabled = preview.disabled || state.preview?.revision !== state.draft?.revision;
-    status.textContent = state.loading ? tx('字幕ファイルを開いている…', 'Opening the subtitle file…')
-      : state.error ? tx('下書きを端末に保存できない。閉じる前に文章をコピーするか、元のファイルを残す。', 'This draft could not be saved on this device. Copy the text or keep the original file before closing.')
-        : tx('下書きはこの端末にあります。', 'Draft on this device.');
-  };
-  const remember = (input) => {
-    if (JSON.stringify(state.draft?.input) === JSON.stringify(input)) return;
-    state.draft = { input, revision: crypto.randomUUID(), editedAt: new Date().toISOString() }; state.preview = null; summary.replaceChildren();
-    try { if (!state.recovery) throw new Error('draft-unavailable'); state.recovery.edit(input, state.draft.revision, state.draft.editedAt); state.error = false; }
-    catch { state.error = true; }
-  };
-  body.addEventListener('input', () => { remember({ ...defaults(), format: format.value, text: body.value }); refresh(); });
-  format.addEventListener('change', () => { remember({ ...defaults(), format: format.value, text: body.value }); refresh(); });
-  paste.addEventListener('click', () => {
-    state.fileRequest++; state.loading = false;
-    // Changing the input mode alone is not an edit. Keep the original file,
-    // including byte-exact line endings, until the learner changes the text.
-    editingCopy = true; refresh(); body.focus();
-  });
-  file.addEventListener('change', async () => {
-    const selected = file.files?.[0]; file.value = ''; if (!selected || !recordWritable(epoch)) return;
-    const request = ++state.fileRequest, revision = state.draft?.revision; state.loading = true; refresh(); let message = null;
-    try {
-      const extension = selected.name.toLowerCase().match(/\.(vtt|srt)$/u)?.[1];
-      if (!extension || selected.size > 1000000 || selected.name.length > 255) throw new Error('file-format');
-      const bytes = await selected.arrayBuffer();
-      if (request !== state.fileRequest || !form.isConnected || !recordWritable(epoch)) return;
-      if (revision !== state.draft?.revision) { message = tx('ファイルを開く間に下書きが変わった。必要なら同じファイルをもう一度選ぶ。',
-        'Your draft changed while the file opened. Choose the file again to use it.'); return; }
-      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-      if (text.length > module.TRANSCRIPT_LIMITS.characters) throw new Error('file-capacity');
-      const next = { origin: 'file', format: extension === 'vtt' ? 'webvtt' : 'srt', name: selected.name, text };
-      if (module.previewListeningTranscript(next).status !== 'available') {
-        message = tx('字幕の形式か時刻を確認する。前の下書きは変えていない。',
-          'Check the subtitle format and times. Your draft is unchanged.'); return;
-      }
-      const previous = state.draft?.input;
-      if (previous?.text && previous.text !== next.text &&
-          !window.confirm(tx('今の字幕の下書きを選んだファイルで置き換えますか？',
-            'Replace your current subtitle draft with the selected file?'))) {
-        message = tx('今の下書きを残した。', 'Your draft is unchanged.'); return;
-      }
-      if (!form.isConnected || !recordWritable(epoch) || state.fileRequest !== request || state.draft?.revision !== revision) return;
-      if (!previous?.text) remember(next);
-      else if (!replaceSourceDraft(state, next)) {
-        message = tx('新しい字幕を端末に保存できなかった。今の下書きを残した。',
-          'The new subtitles could not be saved. Your draft is unchanged.'); return;
-      }
-      state.preview = null; summary.replaceChildren(); editingCopy = false; refresh(true);
-    } catch { message = tx('このファイルは開けなかった。UTF-8 の .vtt / .srt（1 MB・24万文字以内）を選ぶ。前の下書きは残っている。',
-      'This file could not open. Choose a UTF-8 .vtt or .srt file within 1 MB and 240,000 characters. Your previous draft is kept.'); }
-    finally { if (request === state.fileRequest) { state.loading = false; if (form.isConnected) { refresh(); if (message) status.textContent = message; } } }
-  });
-  preview.addEventListener('click', () => {
-    if (preview.disabled) return;
-    try {
-      const result = module.previewListeningTranscript(state.draft.input);
-      if (result.status !== 'available') throw new Error('transcript-unavailable');
-      state.preview = { revision: state.draft.revision, document: result.document }; summary.replaceChildren();
-      summary.append(el('p', 'feed-meta', tx(`${result.document.cues.length} 個の字幕 · 最初の${Math.min(3, result.document.cues.length)}件`, `${result.document.cues.length} ${result.document.cues.length === 1 ? 'caption' : 'captions'} · first ${Math.min(3, result.document.cues.length)} shown`)));
-      for (const cue of result.document.cues.slice(0, 3)) summary.append(el('p', 'teacher-source-quote',
-        `${transcriptRangeLabel(cue)}\n${result.document.body.slice(cue.start, cue.end)}`));
-      refresh();
-    } catch { state.preview = null; summary.replaceChildren(); refresh(); status.textContent = tx('字幕を読み取れなかった。形式・時刻・空行を確認する。下書きと元のリンクは残っている。',
-      'The transcript could not be read. Check the format, times and blank lines. Your draft and source link are kept.'); }
-  });
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault(); if (save.disabled || !recordWritable(epoch)) return;
-    const submitted = state.draft; state.pending = true; refresh();
-    try {
-      const kept = await commitStorePatch((latest) => ({ sourceInbox: module.addListeningTranscript(latest.sourceInbox, saved.id,
-        { id: submitted.revision, capturedAt: submitted.editedAt, input: submitted.input }) }));
-      if (!kept || !recordWritable(epoch)) throw new Error('transcript-save-failed');
-      let cleared = false;
-      try { cleared = state.recovery?.consume(submitted.revision) === true; } catch { state.error = true; }
-      if (cleared && state.draft?.revision === submitted.revision) { state.draft = null; state.preview = null; }
-      if (form.isConnected && !state.draft) openSourceReading(submitted.revision, null, learningSourceVisit);
-      else if (status.isConnected) status.textContent = tx('字幕を保存した。ここに残った下書きは、閉じる前に確認する。', 'The transcript is saved. Check the draft still here before closing.');
-    } catch { if (status.isConnected) status.textContent = tx('字幕はまだ保存できていない。下書きと元の出典は残っている。', 'The transcript has not been saved. Your draft and source are kept.'); }
-    finally { state.pending = false; state.updateControls?.(); }
-  });
-  form.append(name, preview, summary, save, status); panel.append(form); section.append(panel); refresh(true);
-  keepSourceEditPlace(body, () => state.draft);
-}
+/** What rooms/films/index.mjs gets of the app. */
+const filmHost = {
+  S, tx, bi, el, render, back, recordReady, recordWritable, commitStorePatch, declineWrite, keepDoorReturn, openSourceReading,
+  resumeLearningSource, ensureSourceInboxModule, ensureTeacherContextModule, appendJapaneseLookup, listeningField, transcriptRangeLabel,
+  appendListeningLink, appendTranscriptTime, protectSourcePaste, keepSourceEditPlace, replaceSourceDraft, sourceEditPoint, openSubmittedReading,
+  wordPref, setWordPref, newId: () => crypto.randomUUID(),
+  quiet: () => { stopReadAloud(); voiceLayer?.stop(); retireCardSpeech(); stopRecAudio(); },
+  sourceViewed: (id) => !!currentRecordNoteView()?.sourceReferenceViews?.some((view) => view.captureId === id),
+  get sources() { return sourceInboxModule; }, get recordEpoch() { return recordEpoch; }, get lastView() { return lastRenderedView; },
+  get recordInstallation() { return recordInstallation; }, get recordApp() { return recordApp; }, get learningSourceVisit() { return learningSourceVisit; },
+};
+const filmDoor = createFilmDoor(filmHost), listeningForms = createListeningForms(filmHost);
 function renderSourceReading(main) {
+  if (filmDoor.view(main)) return;
   const back = el('button', 'chip', learningSourceVisit ? learningSourceBackLabel() : tx(`← ${ROOM_NAMES.rooms['source-inbox'][0]}へ`, `← ${ROOM_NAMES.rooms['source-inbox'][1]}`)); back.type = 'button'; back.id = 'source-reader-back';
   back.addEventListener('click', () => { void leaveSourceReading(); }); main.append(back);
   const saved = availableSourceCapture(S.sourceCaptureId);
@@ -9671,7 +9359,7 @@ function renderSourceReading(main) {
     const link = publisherLink(tx('元のリンクを開く ↗', 'Open source link ↗'), saved.encounterUrl, 'publisher-original');
     link.id = 'source-reader-original'; main.append(link);
   }
-  renderListeningSource(main, saved);
+  listeningForms.renderListeningSource(main, saved);
   if (fileCapture) renderFileSource(main, saved, fileCapture);
   const details = el('details', 'publisher-details'); details.append(el('summary', '', tx('出典と保存について', 'Source and capture details')),
     el('p', 'feed-meta', tx('自分で貼り付けた内容。選んだ文章を先生へ送るには、先生の画面でこの端末の許可を与える。「全文を聞く」を押すと、読み上げる文を音声サーバーへ送る。',
@@ -11303,6 +10991,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
   if (anchor.classList.contains('japanese-lookup-word')) setLookupStop(anchor);
   // M12 · the rows of every form the one resolver may answer with (japaneseLookupEntryRecord)
   await ensureJapaneseLookupRows(text, context).catch(() => {});
+  const sourceContext = context.source ? await context.source().catch(() => null) : null;
   if (!anchor.isConnected) return;
   const record = context.kanjiOnly ? null : japaneseLookupRecord(text, context);
   const hasKanjiEntry = [...text].length === 1 && !!D.kanji[text];
@@ -11321,6 +11010,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     ...(kanjiOnly ? { kanjiOnly: true } : {}), ...(readMiss ? { readMiss: true } : {}) };
   const entryNode = record ? { t: 'word', id: token.b, ...(record.seq ? { seq: record.seq, reading: record.r } : {}) }
     : hasKanjiEntry ? { t: 'kanji', id: text } : null;
+  if (sourceContext && entryNode) entryNode.sourceContext = sourceContext;
   // Ladder · the English under the word: the gloss its box leads with (the record above; R4: boxLeadGloss), a lone kanji's
   // meaning, or nothing
   const english = record?.m?.length ? boxLeadGloss(record) : (context.kanjiOnly || hasKanjiEntry) ? String(D.kanji[text]?.m || '').toLowerCase() : '';
@@ -11338,7 +11028,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard',
       inheritSourceContext: context.inheritSourceContext !== false });
   }, { record, entryAvailable: context.entry !== false && (!!record || hasKanjiEntry), from: context.from || null, sentence: context.sentence?.() || null,
-    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null, look: context.look, save: context.save });
+    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null, look: context.look, save: context.save, sourceContext });
   // G1 · a page opened while the lookup was answering keeps a word below it from floating a card over it
   if (!mini) return;
   japaneseLookupMini = { mini, anchor };
@@ -13136,7 +12826,7 @@ const SAVE_PRESS_MS = 600;
  *   onClose  how the surface hears the slip go (removeMini) · follow: the anchor moves (the sky), the slip follows */
 function showMini(span, token, onEntry, { focusEntry = false, from = null, reader = false, record, entryAvailable = true, sentence = null,
   look = null, kind = 'word', save = 'default', host = null, note = null, source = null, key = null, kanji = reader, onClose = null, follow = false,
-  nodeFor = null, entryNode = null, why = '', wordNote = null } = {}) {
+  nodeFor = null, entryNode = null, why = '', wordNote = null, sourceContext = null } = {}) {
   // G1 · no card from the layer below ever floats over a page: with a page open, only a word on that page gets a slip
   if (!slipAllowed(span)) return null;
   // R2 · a lone kanji the text reads by one of its own readings, with no word entry read so (寺 read じ, 訳 read やく), is
@@ -13144,7 +12834,7 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   if (kind === 'word' && token.kanjiOnly && D.kanji?.[token.b]) {
     const meaning = String(D.kanji[token.b].m || '').toLowerCase();
     kind = 'kanji';
-    nodeFor = { t: 'kanji', id: token.b };
+    nodeFor = { t: 'kanji', id: token.b, ...(sourceContext ? { sourceContext } : {}) };
     look = { reading: token.r, ...(meaning ? { gloss: tx(`漢字 · ${meaning}`, `kanji · ${meaning}`), glossLang: 'en' } : {}), ...(look || {}) };
     kanji = false;
   }
@@ -13159,7 +12849,7 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   try { removeMini({ keep: standing }); } finally { ladderRefreshing = false; }
   const other = nodeFor || { t: kind, id: token.b };
   const { g: answer, held, node: captureNode, state: miniState, identityHeld, heldReason = null } = kind === 'word'
-    ? wordSaveFacts(token, { reader, from, record })
+    ? wordSaveFacts(token, { reader, from, record, sourceContext })
     : { g: null, held: false, node: other, state: save === 'default' ? wordCaptureState(other) : null, identityHeld: false };
   const label = look?.label || token.b;
   const g = slipWordDisplay(answer, token);
@@ -13585,7 +13275,9 @@ function placeFloating(card, r) {
   // A clipped card meets the chrome edge: a gutter here can expose half a title glyph. On a page the edge is the page's
   // own bar (G1: Back is never covered)
   const onPage = !!card.dataset.page;
-  const ceiling = Math.max(8, frameFoot(onPage, fixedEdge) ?? 0);
+  // under a film, a word's card never covers it
+  const filmFoot = card._kept?.anchor?.closest?.('#film-stage')?.filmFoot?.() ?? 0;
+  const ceiling = Math.max(8, frameFoot(onPage, fixedEdge) ?? 0, filmFoot <= r.top ? filmFoot : 0);
   // the deck's grade dock is a floor too: the slip never covers the four grades (it sits above a word in the lower third)
   // G5 · nor the 層 mark at the foot, where the card would stand over it (it sits beside 音, so on a phone it takes no
   // more room than 音 does)
@@ -30250,7 +29942,7 @@ function renderLearningSource(container, item, review = false, disclosure = item
     } catch (error) { if (note.isConnected) note.textContent = teacherSourceError(error); }
     finally { button.disabled = false; }
   });
-  section.append(button, note); container.append(section);
+  section.append(...filmSource(context), button, note); container.append(section);
 }
 
 /* Source sentences keep their own immutable prompts and responses, while
@@ -30680,6 +30372,10 @@ async function openSentenceResponseQuestion(state, entryId, responseId) {
     }
   }
 }
+import { filmSource, handIn, sentenceCard } from './modules/rooms/films/film-keep.mjs';
+handIn({ S, D, tx, el, wordPref, lookup, dictionaryRowsForForm, ensureDictionaryRowsForForm, kanjiReadingsInWord, displayPairs, rubyNode, aboveLearnerLevel, jaGroupSegments, phoneticAnnotationRanges, japaneseLookupRecord, ensureJapaneseLookupRows, wordDepth, learnerModel, learnerLevel,
+  assertLearningSource, currentSentenceListeningCue, get practice() { return sentencePracticeModule; }, get contexts() { return teacherContextModule; },
+  get sources() { return sourceInboxModule; }, quiet() { stopReadAloud(); voiceLayer?.stop(); retireCardSpeech(); stopRecAudio(); stopSentenceListening(); } });
 async function commitSentenceChoice(state, context, start, end, modes) {
   if (state.pending || !modes.length || !recordWritable() || !preserveVisibleDrafts()) return;
   const epoch = recordEpoch, at = new Date().toISOString(), id = crypto.randomUUID();
@@ -30703,31 +30399,8 @@ async function commitSentenceChoice(state, context, start, end, modes) {
   }
   const kept = await commitStorePatch((latest) => {
     try {
-      assertLearningSource(latest, context);
-      const tokenSpan = context.sourceKind === 'bundled-passage'
-        ? sentencePracticeModule.prepareBundledSentencePractice(context,
-          D.passages.find((p) => p.id === context.sourceId).tokens.map((token) => token.s)).tokenSpan : null;
-      if (listeningCue && JSON.stringify(currentSentenceListeningCue(context)) !== JSON.stringify(listeningCue)) throw new Error('listening-cue-changed');
-      let candidate;
-      if (state.kind === 'kanji-reading') {
-        const prepared = sentencePracticeModule.prepareBundledKanjiReading(context,
-          D.passages.find(p => p.id === context.sourceId), state.readingCue.focusKanji);
-        if (JSON.stringify(prepared.readingCue) !== JSON.stringify(state.readingCue) ||
-            modes.length !== 1 || modes[0] !== 'kanji-reading') throw new Error('reading-cue-changed');
-        candidate = sentencePracticeModule.createKanjiReadingPractice({ ...prepared, at, id, current: latest.sentencePractice });
-      } else candidate = sentencePracticeModule.createSentencePractice({ context, start, end, tokenSpan, modes, at, id,
-        current: latest.sentencePractice, listeningCue });
-      const sentencePractice = sentencePracticeModule.acceptSentencePractice(latest.sentencePractice, candidate);
-      const saved = sentencePractice.entries.find((row) => row.plan.id === candidate.plan.id); savedId = saved.plan.id;
-      const contexts = teacherContextModule.selectTeacherContext(latest.teacherContexts, context);
-      const patch = { sentencePractice, teacherContexts: { ...contexts, activeRef: latest.teacherContexts?.activeRef || null } };
-      if (modes.some(mode => ['cloze', 'kanji-reading'].includes(mode)) && !latest.taken.some((row) => row.t === 'sentence' && row.id === savedId)) {
-        patch.taken = [...latest.taken, { t: 'sentence', id: savedId, label: context.quote,
-          kind: state.kind === 'kanji-reading' ? '文中の語の読み' : '文の穴埋め',
-          kindEn: state.kind === 'kanji-reading' ? 'word reading in context' : 'sentence cloze',
-          ts: Date.parse(at), started: Date.parse(at), sourceContextRef: context.id }];
-      }
-      return patch;
+      const card = sentenceCard(latest, { context, start, end, modes, at, id, listeningCue, readingCue: state.kind === 'kanji-reading' ? state.readingCue : null });
+      savedId = card.id; return card.patch;
     } catch (error) { failure = error; throw error; }
   });
   state.pending = false;
@@ -35387,7 +35060,7 @@ function renderStudyHall(main, doors) {
   list.append(doors.levels);
   more.append(list);
 
-  hall.append(decks, focus, tests, more);
+  hall.append(filmDoor.door('learn'), decks, focus, tests, more);
   main.append(hall);
 }
 
@@ -35463,7 +35136,7 @@ function renderReviewHall(main) {
     }
   }
 
-  hall.append(decks, focus, cards);
+  hall.append(filmDoor.door('learn'), decks, focus, cards);
   main.append(hall);
 }
 
@@ -43057,7 +42730,7 @@ function mountPageEffects(sheet, node) {
  * whose own render reads the stack (the galaxy's hero chrome, the levels' return door), the writing room, and rooms
  * that run a live session keep render(); the page is the same element either way (buildPage). */
 const LAYER_ROOMS = new Set(['reader', 'shelf', 'archive', 'search', 'tray', 'saved', 'list', 'browse', 'srs-stats',
-  'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'source-inbox', 'source-reader', 'airead', 'me',
+  'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'films', 'source-inbox', 'source-reader', 'airead', 'me',
   'settings', 'kagami', 'deckplay', 'guided']);
 function layerPathFor(view = S.view) {
   return !!S.ready && !personalHost && !S.strokes && LAYER_ROOMS.has(view) && !!document.querySelector('#app > main');
@@ -45404,7 +45077,7 @@ const ROOM_NAMES = Object.freeze({
     entry: ['野', 'Field'], drift: ['銀河', 'Galaxy'],
     tray: ['今日', 'Today'], shelf: ['本棚', 'Bookshelf'], reader: null, 'paper-quest': ['三枚のしおり', 'Three Lost Bookmarks'], 'page-light': ['透かし読み', 'Hold to the light'], archive: ['過去のニュース', 'Archive'],
     publisher: ['保存記事', 'Saved article'], feed: ['ニュースと雑誌', 'News & magazines'], airead: ['読み物', 'Your reading'],
-    'source-inbox': ['持ち込んだ日本語', 'Your own text'], 'source-reader': ['持ち込んだ日本語', 'Your own text'],
+    films: ['映画', 'Films'], 'source-inbox': ['持ち込んだ日本語', 'Your own text'], 'source-reader': ['持ち込んだ日本語', 'Your own text'],
     review: ['復習', 'Review'], focus: ['時間を決めて練習', 'Timed practice'], probe: ['読みの確認', 'Reading check'],
     dojo: ['次の稽古', 'Up next'], deckplay: ['デッキ', 'Deck'], contextdeck: ['一語一段落', 'One word, one paragraph'],
     saved: ['保存した語とリスト', 'Saved words & lists'], list: ['保存した語とリスト', 'Saved words & lists'],
@@ -45440,7 +45113,7 @@ const PRIMARY_TABS = [
   { id: 'today', ...tabWords(ROOM_NAMES.line.tray), view: 'tray', views: ['tray', 'list', 'browse', 'review', 'aiquiz'] },
   // John, 2026-12-19: the whole Nihongo Study app, the same engine and cards, as a room of Bunki under this name
   { id: 'study-room', ...tabWords(ROOM_NAMES.line.studyRoom), view: 'study-room', views: ['study-room'] },
-  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
+  { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'films', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'learn', ...tabWords(ROOM_NAMES.line.dojo), view: 'dojo', views: ['dojo', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'ai', 'speak'] },
   { id: 'words', ...tabWords(ROOM_NAMES.line.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'me', ...tabWords(ROOM_NAMES.line.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -45458,7 +45131,7 @@ const PRIMARY_TABS = [
 const PLACES_TABS = [
   { id: 'review', ...tabWords(ROOM_NAMES.places.dojo), view: 'dojo', due: true, views: ['dojo', 'review', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'saved', 'list', 'browse', 'aiquiz'] },
   { id: 'study-room', ...tabWords(ROOM_NAMES.line.studyRoom), view: 'study-room', views: ['study-room'] },
-  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
+  { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'films', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'dictionary', ...tabWords(ROOM_NAMES.places.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'tests', ...tabWords(ROOM_NAMES.places.tests), view: 'tests', views: ['tests', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'speak'] },
   { id: 'progress', ...tabWords(ROOM_NAMES.places.me), view: 'me', views: ['me', 'kagami', 'srs-stats', 'settings'] },
@@ -46309,7 +45982,7 @@ const ROOM_IDS = {
   contextdeck: 'contextdeck', personaldeck: 'personal', aiquiz: 'quiz',
   levels: 'reference', ai: 'tutor', lessons: 'lessons', mock: 'jlpt',
   kagami: 'progress', thesaurus: 'word-web', airead: 'personal-reading',
-  feed: 'feed', publisher: 'publisher', 'source-inbox': 'source-inbox',
+  feed: 'feed', publisher: 'publisher', films: 'films', 'source-inbox': 'source-inbox',
   'source-reader': 'source-reader', 'sentence-practice': 'sentence-practice',
   kanjidex: 'kanji', yoji: 'idioms', grammar: 'grammar', guided: 'guided',
   search: 'search', me: 'me', settings: 'settings', saved: 'saved', tests: 'tests',
@@ -46801,6 +46474,7 @@ function render() {
     else if (S.view === 'airead') renderAiReading(main);
     else if (S.view === 'feed') renderFeed(main);
     else if (S.view === 'publisher') renderPublisherReading(main);
+    else if (S.view === 'films') filmDoor.shelf(main);
     else if (S.view === 'source-inbox') renderSourceInbox(main);
     else if (S.view === 'source-reader') renderSourceReading(main);
     else if (S.view === 'sentence-practice') renderSentencePractice(main);

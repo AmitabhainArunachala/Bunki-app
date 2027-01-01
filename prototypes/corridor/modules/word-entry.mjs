@@ -350,7 +350,7 @@ function placeSaveMenu(pop, invoker, place = null) {
     .focus({ preventScroll: true });
 }
 
-function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
+function wordSaveFacts(token, { reader = false, from = null, record, sourceContext = null } = {}) {
   // a caller that already chose the entry (the shared lookup door) hands it over as is
   // N2 · a te-form auxiliary's card leads with its senses for the te-form, however its entry is looked up (teFormRecord)
   const g = record !== undefined ? record : reader ? readerQuickRecord(token)
@@ -359,7 +359,7 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
   const special = g?.senseName ? (g.senseKind || (token?.sense?.reading ? 'reading' : 'name')) : null;
   const held = !!special || (reader && !D.dict[token.b]) || !g?.m?.some(meaning => typeof meaning === 'string' && meaning.trim());
   const node = { t: 'word', id: token.b, ...(token.seq ? { seq: token.seq, reading: token.r || g?.r } : {}),
-    ...(from ? { from, ctxScope: 'sent' } : {}) };
+    ...(from ? { from, ctxScope: 'sent' } : {}), ...(sourceContext ? { sourceContext } : {}) };
   // R · a reading of its own the core does not carry, with no entry named yet, rides the node, so its Save waits
   // (wordCaptureState) instead of saving the core's word for a reading the core does not have
   const own = !token.b || token.b === token.s ? String(token.r || '') : '';

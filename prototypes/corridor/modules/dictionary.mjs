@@ -1166,7 +1166,9 @@ function appendJapaneseLookup(container, text, context = {}) {
       }
       // M12 · what stands around the word in its text: the word's own earlier pieces, and the kana after it, so the door
       // can open the inflected word in front of the reader (受け|て|いる: 受ける; japaneseLookupEntryRecord)
-      const around = { ...context, before: group.slice(0, at).join(''), after: japaneseLookupAfter(inOrder, first + at) };
+      const own = offset - segment.length;
+      const around = { ...context, before: group.slice(0, at).join(''), after: japaneseLookupAfter(inOrder, first + at),
+        ...(context.source ? { source: () => context.source(own) } : {}) };
       // The visible word is its own accessible name; the shared help says what it does. G3 · a word is a span, not a
       // button: the paragraph is one VoiceOver stop, and its words rove (installProseWordRoving, below)
       const word = el('span', 'japanese-lookup-word', segment);
@@ -1182,12 +1184,13 @@ function appendJapaneseLookup(container, text, context = {}) {
       });
       word.addEventListener('keydown', event => lookupWordKey(event, word));
       word.addEventListener('focus', () => setLookupStop(word));
-      let menuRecord = null;
+      let menuRecord = null, sourceContext = null;
       const occurrence = () => context.itemId ? lookupOccurrence(word) : null;
       let menuOccurrence = null;
       const current = () => word.isConnected ? word : menuOccurrence && findLookupOccurrence(menuOccurrence);
-      const entry = () => menuRecord ? { t: 'word', id: menuRecord.head || segment, ...(menuRecord.seq ? { seq: menuRecord.seq, reading: menuRecord.r } : {}) }
-        : [...segment].length === 1 && D.kanji[segment] ? { t: 'kanji', id: segment } : null;
+      const met = () => (sourceContext ? { sourceContext } : {});
+      const entry = () => menuRecord ? { t: 'word', id: menuRecord.head || segment, ...(menuRecord.seq ? { seq: menuRecord.seq, reading: menuRecord.r } : {}), ...met() }
+        : [...segment].length === 1 && D.kanji[segment] ? { t: 'kanji', id: segment, ...met() } : null;
       wireReaderWordMenu(word, {
         target: { kind: 'word', id: segment }, label: segment, copyText: segment,
         prepare: async () => {
@@ -1195,12 +1198,13 @@ function appendJapaneseLookup(container, text, context = {}) {
           if (context.beforeOpen && !(await context.admit?.())) return false;
           await ensureJapaneseLookupRows(segment, around).catch(() => {});
           menuRecord = context.kanjiOnly ? null : japaneseLookupRecord(segment, around);
+          if (around.source) sourceContext = await around.source().catch(() => null);
         },
         resolveAnchor: current,
         get entryAvailable() { return !!entry(); },
         // a lone kanji's door keeps the kanji, as its slip does
         save: () => context.kanjiOnly ? { g: null, held: false, node: entry(), state: wordCaptureState(entry()), identityHeld: false } : wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
-          ...(menuRecord?.seq ? { seq: menuRecord.seq } : {}) }, { record: menuRecord }),
+          ...(menuRecord?.seq ? { seq: menuRecord.seq } : {}) }, { record: menuRecord, ...met() }),
         quickLook: () => { const anchor = current(); if (anchor) void openJapaneseLookup(anchor, segment, around); },
         openEntry: async mode => {
           if (!entry() || (context.beforeOpen && !(await context.beforeOpen()))) return;

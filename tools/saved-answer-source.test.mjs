@@ -112,7 +112,10 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 64 since a backup holds what stands beside the record (2026-12-30): corridor.js reads modules/device-copy.mjs
     // 65 since the words for the harvested grammar points (2027-01-01): modules/learner.mjs reads modules/grammar-notes.mjs
     // 66 since a saved sentence is found by its checksum (2027-01-01): corridor.js reads the voice's event.mjs
-    assert.equal(Object.keys(report.pins.before).length, 66);
+    // 67 since films play in the app (2027-01-01): corridor.js reads modules/rooms/films/index.mjs, which also took its forms
+    // of a listening source
+    // 68 since a film's sentence becomes a card (2027-01-01): corridor.js reads modules/rooms/films/film-keep.mjs
+    assert.equal(Object.keys(report.pins.before).length, 68);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -159,6 +162,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/reader-english.mjs',
       'modules/reader-sense-boundaries.mjs',
       'modules/return.mjs',
+      'modules/rooms/films/film-keep.mjs',
+      'modules/rooms/films/index.mjs',
       'modules/save-places.mjs',
       'modules/shape-families.mjs',
       'modules/shape-labels.mjs',

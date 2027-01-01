@@ -251,6 +251,10 @@ export const KEPT_AS_STORED = {
     why: 'the check that an article names its source',
     places: ['dayText(row.attribution)'],
   },
+  'modules/rooms/films/index.mjs': {
+    why: 'kept with a film’s sentence and compared when the card leads back; shown later through the door',
+    places: ['attribution: article.source.attribution'],
+  },
   'modules/example-evidence.mjs': {
     why: 'the check that an example names its source',
     places: ['typeof source?.attribution', 'source.attribution.trim()'],
