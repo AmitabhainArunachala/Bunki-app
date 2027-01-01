@@ -11,7 +11,7 @@
  *     shows no scale at rest, and auto (not measured yet) keeps the level and says so;
  *   - the door, in every world, keeps each word ink at 3:1 or more on the universe's ground, and by
  *     day the universe keeps a sky of its own rather than the page's flat ground;
- *   - Me, at fixed clocks: N1 · July 2027, 268 days on 9 Oct 2026 with the literal sitting
+ *   - Me, at fixed clocks after choosing a sitting: N1 · July 2027, 268 days on 9 Oct 2026 with the literal sitting
  *     (Sun 4 Jul 2027 / 2027年7月4日), "today" on the day, "passed" after it, never a negative count;
  *     then his three fields by his own names. */
 /* global window, document, getComputedStyle, innerWidth, localStorage */
@@ -498,6 +498,32 @@ try {
         await page.goto(`${host.origin}/index.html?room=me&ui=${c.lang}`);
         await page.waitForFunction(() => document.body.dataset.ready === '1');
         await page.waitForTimeout(500);
+        const unset = await page.locator('.me-horizons').textContent();
+        check(
+          `${engine} ${c.lang} · no level or test until chosen`,
+          (c.lang === 'ja'
+            ? unset.includes('レベルは未設定')
+            : unset.includes('No level chosen yet')) &&
+            !/\bN[1-5]\b/u.test(unset) &&
+            (await page.locator('.me-n1-when, .me-n1-days, .me-n1-date').count()) === 0 &&
+            (await page.locator('#me-goal-change').isVisible()),
+          unset,
+        );
+        if (c.days !== null) {
+          await page.locator('#me-goal-change').click();
+          await page.locator('[data-goal-level="N1"]').click();
+          await page.locator('[data-goal-sitting="2027-7"]').click();
+        } else {
+          // For the day itself and a past exam, restore a previously chosen sitting.
+          await page.evaluate(() => {
+            localStorage.setItem(
+              'bunki-goal-v1',
+              JSON.stringify({ v: 1, level: 'N1', year: 2027, month: 6 }),
+            );
+          });
+        }
+        await page.reload();
+        await page.locator('.me-n1-count').waitFor();
         const n1 = await page.evaluate(() => ({
           seal: document.querySelector('.me-n1-seal')?.textContent,
           when: document.querySelector('.me-n1-when')?.textContent,

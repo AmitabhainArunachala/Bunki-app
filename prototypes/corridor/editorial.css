@@ -5348,7 +5348,7 @@ body[data-view='search'] #chrome-search { visibility: hidden; pointer-events: no
    K · KEEP HIS RECORD SAFE (2026-10-16). Two quiet truths about the record, in the world's own pigments.
    ========================================================================== */
 /* 記録の帯 — the record band (corridor.js syncRecordBand). While his learning is not being saved, one opaque line
-   stands flush under the top bar in every room, never dismissible while the condition holds. By day it is the
+   stands flush under the top bar in every room, with a compact status after Close. By day it is the
    world's ink laid as a band with the paper showing through as its words (白抜き, the slip's head band — contract §6:
    藍 #14171d / 墨 #211e17 under #faf6ea), the world's red lit by its paper as its one seal, and the Export key the B
    family turned to the band (a hairline of the paper). It is flat: a band of ink is the frame's weight, not a
@@ -5376,7 +5376,23 @@ body[data-view='search'] #chrome-search { visibility: hidden; pointer-events: no
   letter-spacing: 0.01em;
   pointer-events: auto;
 }
-.record-band[hidden] { display: none; }
+.record-band[hidden], .record-status[hidden] { display: none; }
+.store-warning-live :is(#record-reload, #record-close) { pointer-events: auto; min-height: 44px; min-width: 44px; }
+.record-status {
+  position: fixed;
+  top: max(var(--record-band-top, 0px), env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 35;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--bars-ground);
+  background: var(--bars-ink);
+  font: 600 var(--type-chrome)/1.3 var(--font-ui);
+  text-decoration: underline;
+  cursor: pointer;
+}
 /* the band takes its place in the frame: the room starts below it and below the alert's reason (corridor.js
    reserveRecordFrame), so nothing of the room hides under them (a search field, a room's tools); as the page
    scrolls, the room passes under them as it passes under the bar */

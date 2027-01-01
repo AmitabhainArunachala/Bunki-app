@@ -187,6 +187,24 @@ describe('kotoba player engine: a card deleted on its first showing does not hol
     suspended: Object.fromEntries(ids.map((id) => [id, { at: T.toISOString(), by: 'delete' }])),
   });
 
+  it('counts waiting siblings without changing which cards start today', () => {
+    const state = deleted(['p1']);
+    const paused = engine.buildQueue(mcd, state, T, 0);
+    const ready = engine.buildQueue(mcd, state, T, 15);
+    expect(paused).toMatchObject({ active: 2, unseen: 2, queue: [] });
+    expect(ready).toMatchObject({ active: 2, unseen: 2, queue: ['p2'] });
+    expect(ready.unseen - ready.fresh.length).toBe(1);
+    const first = engine.buildQueue(mcd, emptyState('demo'), T, 15, {
+      skip: engine.skipFor('read'),
+    });
+    expect(first).toMatchObject({ active: 3, unseen: 3, queue: ['p1'] });
+    expect(engine.buildQueue(mcd, { ...state, groupsOff: ['g'] }, T, 15)).toMatchObject({
+      active: 0,
+      unseen: 0,
+      queue: [],
+    });
+  });
+
   it('the next passage becomes the first, skipping the culled passage’s 字 cards', () => {
     expect(engine.buildQueue(mcd, deleted(['p1']), T, 5).fresh).toEqual(['p2']);
     expect(engine.buildQueue(mcd, deleted(['p1', 'p2']), T, 5).fresh).toEqual(['p3']);
