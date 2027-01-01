@@ -923,6 +923,7 @@ const SAVES =
     'undoAddedCapture',
     'keepWord',
     'saveWord',
+    'refreshSavedCounts',
     'toggleWordSave',
     'keepStudyRoomWord',
   ]) +

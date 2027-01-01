@@ -117,12 +117,23 @@ function moveLists(lists, row, to) {
   return next;
 }
 
+/** The first row per card, as in todayQueue. Keep the stored rows and their order intact for Undo. */
+function savedCards(rows, range = null) {
+  const seen = new Set();
+  return (rows || []).filter((item) => {
+    const key = `${item.t}:${item.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return !range || (Number.isFinite(item.ts) && item.ts >= range[0] && item.ts < range[1]);
+  });
+}
+
 /** The items saved in [from, to), newest first, each with its place. */
 function savedBetween(record, from, to) {
-  return (record?.taken || []).filter((item) => Number.isFinite(item?.ts) && item.ts >= from && item.ts < to)
+  return savedCards(record?.taken, [from, to])
     .map((item, index) => ({ item, index }))
     .sort((a, b) => (b.item.ts - a.item.ts) || (b.index - a.index))
     .map(({ item }) => ({ item, place: placeOf(item, record) }));
 }
 
-export { SAVE_MEMORY_VERSION, emptySaveMemory, saveMemoryReadable, validSaveMemory, memoryOf, withListUsed, withListRenamed, withListDropped, withBoxOpened, timesOpened, listsByRecency, listsHolding, placeOf, moveLists, savedBetween };
+export { SAVE_MEMORY_VERSION, emptySaveMemory, saveMemoryReadable, validSaveMemory, memoryOf, withListUsed, withListRenamed, withListDropped, withBoxOpened, timesOpened, listsByRecency, listsHolding, placeOf, moveLists, savedBetween, savedCards };
