@@ -1,0 +1,1415 @@
+/* films.css: a film in its own room, one sentence at a time (film-room.mjs). It stands under `body`, beside the page.
+   Three grounds, told apart by themselves: the film, its sentence and the list. What is opened lies above them, lighter and
+   with a soft shadow. No boxes, no rules. The one red is what has been kept. Nothing here ever lies over the film's frame.
+   Every colour is made from the look's own names, every size is a step of the app's own. */
+
+/* ---- the light is the door's (FILMS_LOOK in index.mjs): the shelf, the room and the quick look over it have the same ---- */
+
+/* its own sheet (depth.css) paints it with a night head on white paper: here it is of one piece with the room */
+:root:not(#\#) body #mini[data-film-light][data-film-light] {
+  --mini-paper: var(--fr-raised);
+  --mini-band: var(--fr-raised);
+  --mini-head: var(--fr-paper);
+  --mini-head-2: var(--fr-paper);
+  --mini-head-ink: var(--color-ink);
+  --mini-head-ink-2: var(--color-ink-2);
+  --mini-reading: var(--color-ink-2);
+  --mini-gold: var(--color-accent);
+  --mini-edge: var(--color-rule-soft);
+  --mini-rule: var(--color-rule-soft);
+  --dp-night: var(--fr-paper);
+  --dp-night-mid: var(--fr-paper);
+  --dp-night-glow: var(--fr-paper);
+  --dp-star: var(--color-ink);
+  border-color: transparent;
+  box-shadow: var(--fr-lift);
+}
+/* the shade under its upper edge is made for a night head; on white it is a smear */
+:root:not(#\#) body #mini[data-film-light='on'][data-film-light] .mini-head {
+  box-shadow: inset 0 -1px 0 var(--color-rule-soft);
+}
+
+.film-room {
+  --fr-gutter: 56px;
+  --fr-list: clamp(376px, 22vw, 400px);
+  --fr-strip: 28px;
+  --fr-rows: 2;
+  --fr-field: max(148px, calc(var(--fr-rows) * var(--type-hero) * 1.7 + 44px));
+  --fr-free: 100dvh;
+  --fr-given: 0px;
+  --fr-film: max(
+    200px,
+    min(
+      100dvh - var(--fr-strip) - var(--fr-field) - var(--fr-given),
+      (100vw - var(--fr-gutter) - var(--fr-list)) * 9 / 16
+    )
+  );
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template:
+    round(down, var(--fr-film), 1px) var(--fr-strip) minmax(0, 1fr) / var(--fr-gutter)
+    minmax(0, 1fr) var(--fr-list);
+  overflow: hidden;
+  outline: 0;
+  background: linear-gradient(
+      var(--fr-around) calc(var(--fr-film) + var(--fr-strip)),
+      var(--fr-paper) calc(var(--fr-film) + var(--fr-strip) + 84px)
+    )
+    var(--fr-paper);
+  color: var(--color-ink);
+  font-family: var(--bars-font);
+  font-size: var(--type-body);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+  transition:
+    opacity var(--motion-room) var(--ease-enter),
+    visibility 0s;
+}
+/* not `display: none`: the film would load again and the list forget where it stood */
+.film-room[data-hidden='true'] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    visibility 0s var(--motion-fast);
+}
+/* what is hidden is hidden, whatever the lines below say about its kind */
+.film-room.film-room [hidden] {
+  display: none;
+}
+.film-room button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.film-room :is(button, input, textarea, .fr-line):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.fr-ear {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- the signs: one hand, one size, as large as a finger, nothing around them ---- */
+
+.film-room .fr-sign {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--color-ink);
+  transition:
+    color var(--motion-press) linear,
+    transform var(--motion-press) var(--ease-standard);
+}
+.film-room button svg {
+  width: 28px;
+  height: 28px;
+}
+.film-room .fr-sign:active {
+  transform: scale(0.9);
+}
+.fr-full {
+  fill: currentColor;
+}
+/* a word that can be pressed: room around it, and it answers */
+.film-room .fr-word {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--color-rule-soft);
+  color: var(--color-ink);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color var(--motion-press) linear;
+}
+.film-room .fr-word:active {
+  background: var(--color-rule);
+}
+
+/* ---- the edge: the way back, and the film's name written down it ---- */
+
+.fr-back {
+  grid-area: 1 / 1;
+  justify-self: center;
+  margin-top: 6px;
+}
+.film-room .fr-title {
+  grid-area: 1 / 1;
+  justify-self: center;
+  align-self: start;
+  max-height: calc(100% - 76px);
+  margin: 64px 0 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-family: var(--bars-font);
+  font-size: var(--type-body);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
+}
+
+/* The app's notes and its bug sign stand in every other room at the top right, where this one has its own signs. Here they
+   are two signs at the foot of the edge, on a phone two lines of the sheet; each presses the real one. */
+html[data-film-open~='notes'] .pl-rail,
+html[data-film-open~='report'] .br-rail {
+  display: none !important;
+}
+.fr-tools {
+  z-index: 2;
+  grid-area: 3 / 1;
+  place-self: end center;
+  display: grid;
+  margin-bottom: 8px;
+}
+.film-room .fr-tools .fr-sign {
+  color: var(--color-muted);
+}
+
+/* ---- the film, and under it the fine line ---- */
+
+.fr-film,
+.fr-line {
+  grid-area: 1 / 2;
+  place-self: center;
+  width: round(down, var(--fr-film) * 16 / 9, 2px);
+}
+.fr-film {
+  position: relative;
+  height: round(down, var(--fr-film), 1px);
+  background: var(--fr-around);
+}
+.fr-film iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.fr-line {
+  position: relative;
+  z-index: 2;
+  grid-row: 2;
+  height: var(--fr-strip);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fr-strokes {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fr-all {
+  fill: color-mix(in oklab, var(--color-ink) 34%, transparent);
+}
+.fr-gone .fr-all,
+.fr-now {
+  fill: var(--color-ink);
+}
+.fr-gone {
+  height: 100%;
+}
+.fr-kept {
+  fill: var(--color-signal);
+}
+
+/* the scene that goes onto the card just made: a bracket over the strokes of its sentences; it moves when another length is
+   chosen, and goes with the choice */
+.fr-round {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 0;
+  box-sizing: border-box;
+  height: 17px;
+  border: 1.5px solid var(--color-signal);
+  border-bottom: 0;
+  pointer-events: none;
+  transition:
+    transform var(--motion-room) var(--ease-enter),
+    width var(--motion-room) var(--ease-enter);
+}
+
+/* ---- the sentence: the strongest thing beside the film ---- */
+
+.fr-place {
+  position: relative;
+  z-index: 1;
+  grid-area: 3 / 1 / 4 / 3;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 8px 244px calc(16px + var(--fr-given)) var(--fr-gutter);
+  overflow: hidden;
+}
+/* In the middle of its field, and never out of reach at its upper edge. A reading keeps clear of the line above it: a letter
+   and its reading take 1.47 of a letter in Chromium, a little less in Safari; what is over is air, 9 px, and 6 at the last step. */
+.film-room .fr-text {
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--type-hero) * 32);
+  margin: auto 0;
+  color: var(--color-ink);
+  font-family: var(--bars-ja);
+  font-size: var(--type-hero);
+  font-weight: 800;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+/* Readings in ink: red means one thing here. Safari stacks them on the tall measures of the sentence's own font, a fifth
+   of a line higher than they are; the system's Mincho has none of that, and stands next to it like its small cut. */
+.film-room.film-room .fr-text rt {
+  color: var(--color-ink-2);
+  font-family: 'Hiragino Mincho ProN', var(--bars-ja);
+  font-weight: 600;
+}
+/* a reading wider than its word hangs over the kana beside it, a quarter or half a letter */
+.fr-text .fr-left-1 {
+  margin-left: -0.25em;
+}
+.fr-text .fr-left-2 {
+  margin-left: -0.5em;
+}
+.fr-text .fr-right-1 {
+  margin-right: -0.25em;
+}
+.fr-text .fr-right-2 {
+  margin-right: -0.5em;
+}
+.film-room .fr-place[data-size='2'] .fr-text {
+  font-size: var(--type-display);
+  line-height: 1.74;
+}
+.film-room .fr-place[data-size='3'] .fr-text {
+  font-size: var(--type-title);
+  line-height: 1.78;
+}
+.film-room .fr-place[data-size='4'] .fr-text {
+  font-size: var(--type-section);
+  line-height: 1.72;
+}
+/* longer than its place, in a very small window: no letter is out of reach, and at the edge they fade instead of being cut */
+.fr-place[data-size='4'] {
+  padding-top: 2px;
+  padding-bottom: calc(4px + var(--fr-given));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.film-room .fr-place[data-more='true'] .fr-text {
+  margin-bottom: 24px;
+}
+.fr-place[data-more='true']::after {
+  content: '';
+  position: sticky;
+  bottom: -8px;
+  flex: none;
+  height: 28px;
+  margin-top: -28px;
+  background: linear-gradient(transparent, var(--fr-paper));
+  pointer-events: none;
+}
+/* A word he doesn't know yet: thin dots in the air under it, and nothing else. They lie where its letters end, so that the
+   reading of the next line keeps clear of them, and no letter moves for them. */
+.film-room.film-room[data-marks='on'] .fr-text .fr-new:not(.fr-touched) {
+  background: radial-gradient(circle at 1px 1px, var(--color-ink-2) 0.9px, transparent 1.2px) 0
+    calc(100% - 0.05em) / 5px 2px repeat-x;
+}
+/* in a silence the last sentence stays, paler; so does one whose second nobody has measured, and a clap or music */
+.film-room
+  .fr-place:is([data-quiet='true'], [data-unsure='true'], [data-kind='sound'], [data-kind='song'])
+  .fr-text {
+  color: var(--color-muted);
+}
+.film-room .fr-place[data-kind='sound'] .fr-text {
+  font-size: var(--type-section);
+  line-height: 1.85;
+}
+/* the word he has touched, as long as the quick look is open */
+.film-room.film-room .fr-text .fr-touched,
+.film-room.film-room .fr-text .fr-touched rt {
+  color: var(--color-accent);
+}
+.film-room.film-room .fr-text .fr-touched {
+  box-shadow: inset 0 -3px var(--color-accent);
+}
+/* its meaning comes under it: the sentence stays where it stands, and the line goes under the word alone */
+.film-room .fr-place[data-touched='true'] .fr-text {
+  margin-top: var(--fr-stands);
+}
+.film-room.film-room .fr-text .fr-touched.has-en {
+  box-shadow: none;
+}
+.film-room .fr-text .tok-en {
+  margin-top: 0;
+}
+.film-room .fr-text .tok-en-text {
+  color: var(--color-ink);
+  font-family: var(--bars-font);
+  font-size: var(--type-lead);
+}
+/* the sentence a card sent him back to */
+.fr-place[data-sent='true'] .fr-text {
+  position: relative;
+}
+.fr-place[data-sent='true'] .fr-text::before {
+  content: '';
+  position: absolute;
+  inset: 0.5em auto 0.25em -14px;
+  width: 4px;
+  background: var(--color-ink);
+}
+.film-room .fr-told {
+  margin: auto 0;
+  color: var(--color-ink);
+  font-size: var(--type-section);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.fr-signs {
+  position: relative;
+  z-index: 2;
+  grid-area: 3 / 2;
+  display: flex;
+  justify-self: end;
+  align-self: center;
+  margin: -6px 12px 0 0;
+  transform: translateY(calc(var(--fr-given) / -2));
+}
+.film-room .fr-signs .fr-sign {
+  width: 54px;
+  height: 56px;
+}
+.film-room .fr-play[data-runs='true'] .fr-play-drawn,
+.film-room .fr-play[data-runs='false'] .fr-pause-drawn {
+  display: none;
+}
+.film-room .fr-rate {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 54px;
+  height: 40px;
+  color: var(--color-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* it repeats: the sign stands on a line until it is pressed again */
+.film-room .fr-again[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--color-ink);
+}
+.film-room .fr-keep[data-going='true'] svg {
+  opacity: 0.5;
+}
+/* without a sentence there is nothing to go back to, to say again or to keep */
+.film-room:not([data-bare='no']) .fr-signs > :is(.fr-before, .fr-again, .fr-keep) {
+  visibility: hidden;
+}
+/* the one red: he has kept it */
+.film-room .fr-keep[data-kept='true'],
+.film-room .fr-row[data-mark='kept'] .fr-mark {
+  color: var(--color-signal);
+}
+.fr-keep[data-kept='true'] path,
+.fr-row[data-mark='kept'] .fr-mark path {
+  fill: currentColor;
+}
+.fr-keep[data-fresh='true'][data-kept='true'] svg,
+.fr-row[data-fresh='true'] .fr-mark svg {
+  animation: fr-stamped var(--motion-room) var(--ease-enter);
+}
+@keyframes fr-stamped {
+  from {
+    opacity: 0;
+    transform: scale(1.5) translateY(-6px);
+  }
+}
+/* how much of the film goes onto its card: there for a few seconds, under the red sign */
+.fr-scenes {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: flex;
+  animation: fr-comes var(--motion-room) var(--ease-enter);
+}
+@keyframes fr-comes {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.film-room .fr-scene {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 44px;
+  padding: 0 6px;
+  color: var(--color-muted);
+  font-size: var(--type-lead);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.film-room .fr-scene[aria-pressed='true'] {
+  color: var(--color-ink);
+  box-shadow: inset 0 -3px var(--color-signal);
+  border-radius: 0;
+}
+
+/* ---- what the room has to say: at the foot of the list, never for long ---- */
+
+.fr-note {
+  z-index: 3;
+  grid-area: 1 / 3 / -1 / 4;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 40px 20px 18px;
+  background: linear-gradient(transparent, var(--fr-ground) 28px);
+  color: var(--color-ink);
+  line-height: 1.5;
+}
+
+/* ---- the list: the other ground, from top to bottom ---- */
+
+.fr-side {
+  z-index: 1;
+  grid-area: 1 / 3 / -1 / 4;
+  display: grid;
+  grid-template: 56px auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--fr-ground);
+}
+/* Rows never stand cut in half: they rest at the beginning of one (film-room.mjs), and while they move they fade at both ends. */
+.fr-side::before,
+.fr-side::after {
+  content: '';
+  z-index: 1;
+  grid-area: 3 / 1;
+  height: 12px;
+  background: linear-gradient(var(--fr-ground), transparent);
+  pointer-events: none;
+}
+.fr-side::after {
+  align-self: end;
+  height: 44px;
+  background: linear-gradient(transparent, var(--fr-ground));
+}
+.fr-head {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 10px 0 20px;
+  background: var(--fr-ground);
+}
+.fr-head .fr-machine {
+  margin-right: auto;
+  margin-left: -8px;
+}
+.fr-head .fr-light[aria-pressed='true'] path:not(.fr-foot-of),
+.fr-panel .fr-light[aria-pressed='true'] path:not(.fr-foot-of) {
+  fill: currentColor;
+}
+.film-room .fr-head .fr-typed {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  appearance: none;
+  background: var(--color-rule-soft);
+  box-shadow: none;
+  color: var(--color-ink);
+  font-family: var(--bars-font);
+  font-size: var(--type-lead);
+}
+.film-room.film-room .fr-typed:focus-visible {
+  outline: 0;
+}
+.fr-typed::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+.fr-typed::-webkit-search-cancel-button {
+  display: none;
+}
+.film-room[data-find='true'] .fr-head > :is(.fr-find, .fr-more, .fr-machine, .fr-light, .fr-help) {
+  display: none;
+}
+
+.fr-list {
+  position: relative;
+  grid-area: 3 / 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+}
+.film-room .fr-rows {
+  position: relative;
+  margin: 0 0 40px;
+  padding: 0;
+  list-style: none;
+}
+.film-room .fr-row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+.film-room .fr-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  padding: 9px 40px 9px 20px;
+  border-radius: 0;
+  color: var(--color-ink-2);
+  text-align: start;
+}
+.fr-time {
+  color: var(--color-muted);
+  font-size: var(--type-body);
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+}
+/* always half a letter wider than its letters: so many stand on a line in every browser */
+.fr-said {
+  width: calc(round(down, 100% - 0.5em, 1em) + 0.5em);
+  font-family: var(--font-reading);
+  font-size: var(--type-body);
+  line-height: 26px;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+.fr-row:is([data-kind='sound'], [data-unsure='true']) .fr-said {
+  color: var(--color-muted);
+}
+/* the one being said: a stroke at the edge and full ink, nothing runs along */
+.film-room .fr-open[aria-current] {
+  box-shadow: inset 4px 0 var(--color-ink);
+  color: var(--color-ink);
+}
+.fr-open[aria-current] .fr-said {
+  font-weight: 700;
+}
+.fr-open[aria-current] .fr-time {
+  color: var(--color-ink);
+}
+/* what he searched for */
+.film-room .fr-hit {
+  padding: 2px 0;
+  border-radius: 2px;
+  background: var(--color-accent);
+  color: var(--fr-paper);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.film-room .fr-hit-long {
+  white-space: normal;
+}
+.film-room .fr-mark {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-muted);
+}
+.film-room .fr-row[data-mark='refused'] .fr-mark {
+  color: var(--color-signal);
+}
+.film-room .fr-nothing {
+  margin: 0;
+  padding: 12px 20px;
+  color: var(--color-ink-2);
+}
+
+/* ---- two small sheets that hang from the signs; the list begins under them ---- */
+
+.fr-sheet {
+  position: relative;
+  z-index: 2;
+  grid-area: 2 / 1;
+  align-self: start;
+  padding: 8px 10px 10px 20px;
+  background: var(--fr-raised);
+  box-shadow: var(--fr-lift);
+  clip-path: inset(-80px 0); /* its shadow falls on the list, never on the film beside it */
+  animation: fr-comes var(--motion-room) var(--ease-enter);
+}
+.film-room .fr-about {
+  display: none;
+  margin: 6px 0 2px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.fr-set,
+.fr-last,
+.fr-key {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.fr-set-name {
+  margin-right: auto;
+  color: var(--color-ink-2);
+}
+.fr-speeds {
+  display: flex;
+}
+.film-room .fr-speed {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.film-room .fr-speed[aria-pressed='true'] {
+  border-radius: 0;
+  box-shadow: inset 0 -3px var(--color-ink);
+  color: var(--color-ink);
+  font-weight: 800;
+}
+.fr-apart {
+  min-width: 4.2em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.fr-panel[data-words='false'] :is(.fr-set-timing, .fr-set-ear, .fr-set-marks) {
+  display: none;
+}
+.film-room .fr-outside {
+  flex: 1;
+  flex-direction: row-reverse;
+}
+.fr-set-light,
+.fr-tools-too {
+  display: none;
+}
+.film-room .fr-way {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.fr-last {
+  flex-wrap: wrap;
+}
+.fr-set-marks {
+  flex: 1 0 100%;
+}
+.film-room .fr-marks[aria-pressed='false'] {
+  color: var(--color-muted);
+}
+.fr-marks[aria-pressed='false'] path:last-child {
+  display: none;
+}
+.film-room .fr-keys {
+  margin: 0;
+  padding: 12px 20px;
+}
+.film-room .fr-key {
+  min-height: 34px;
+}
+.film-room .fr-key :is(dt, dd) {
+  margin: 0;
+}
+.film-room .fr-key dt {
+  width: 104px;
+}
+.film-room .fr-key kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 800;
+}
+.film-room .fr-key dd {
+  color: var(--color-ink-2);
+}
+
+/* ---- no words yet: one line and two ways; the film has the whole width ---- */
+
+.film-room .fr-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 auto;
+}
+.film-room[data-bare='none'] .fr-told {
+  margin-bottom: 0;
+}
+.fr-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: auto;
+}
+.fr-own[data-shows='steps'] + .fr-ways {
+  margin-top: 28px;
+}
+.fr-own[data-shows='paste'] {
+  margin-bottom: auto;
+}
+.film-room .fr-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 32px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  counter-reset: fr-step;
+  list-style: none;
+}
+.film-room .fr-steps li {
+  position: relative;
+  margin: 0;
+  padding-left: 34px;
+  color: var(--color-ink);
+  line-height: 1.5;
+  counter-increment: fr-step;
+}
+.fr-steps li::before {
+  content: counter(fr-step);
+  position: absolute;
+  top: -5px;
+  left: 0;
+  font-size: var(--type-section);
+  font-weight: 800;
+}
+.film-room .fr-field {
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  height: 96px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--fr-raised);
+  color: var(--color-ink);
+  font-family: var(--font-reading);
+  font-size: var(--type-body);
+  line-height: 1.6;
+  resize: none;
+}
+.fr-field::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+.fr-own[data-shows='steps'] > :not(.fr-steps),
+.fr-own[data-shows='paste'] > .fr-steps,
+.film-room .fr-file {
+  display: none;
+}
+.film-room[data-bare='none'] {
+  --fr-list: var(--fr-gutter);
+  --fr-field: 188px;
+}
+.film-room[data-bare='none'] .fr-side {
+  display: contents;
+}
+.film-room[data-bare='none'] .fr-side::before,
+.film-room[data-bare='none'] .fr-side::after {
+  display: none;
+}
+.film-room[data-bare='none'] .fr-head {
+  grid-area: 1 / 3;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 6px 0 0;
+  background: none;
+}
+.film-room[data-bare='none'] .fr-place {
+  padding-right: 100px;
+}
+.film-room[data-bare='none'] .fr-signs {
+  grid-area: 3 / 3;
+  justify-self: center;
+  margin: 0;
+}
+.film-room[data-bare='none'] .fr-signs > :not(.fr-play) {
+  display: none;
+}
+.film-room[data-bare='none'] :is(.fr-sheet, .fr-note) {
+  grid-area: 3 / 2;
+  place-self: end;
+  margin: 0 16px 12px 0;
+}
+.film-room[data-bare='none'] .fr-sheet {
+  clip-path: none;
+}
+.film-room[data-bare='none'] .fr-note {
+  padding: 0;
+  background: none;
+}
+.film-room[data-bare='none'] .fr-keys {
+  columns: 2;
+}
+
+/* ---- the film large: no list, the sentence under it ---- */
+
+.film-room[data-large='true'] {
+  --fr-list: var(--fr-gutter);
+  --fr-edge: max(0px, (100vw - 2 * var(--fr-gutter) - var(--fr-film) * 16 / 9) / 2);
+}
+.film-room[data-large='true'] .fr-place {
+  padding-left: calc(var(--fr-gutter) + var(--fr-edge));
+}
+.film-room[data-large='true'] .fr-signs {
+  margin-right: calc(var(--fr-edge) - 12px);
+}
+.film-room[data-large='true'] .fr-side {
+  display: none;
+}
+.film-room[data-large='true'] .fr-note {
+  grid-area: 3 / 2;
+  justify-self: start;
+  padding: 0 0 6px;
+  background: none;
+}
+
+/* ---- a narrow window on a desk: the sentence has the whole width, the signs stand under it ---- */
+
+@media (min-width: 801px) and (max-width: 1100px) and (min-height: 481px) and (orientation: landscape) {
+  .film-room[data-bare='no'] .fr-place {
+    padding-right: 16px;
+    padding-bottom: 64px;
+  }
+  .film-room[data-bare='no'] .fr-signs {
+    align-self: end;
+    margin: 0 4px 4px 0;
+  }
+  .film-room[data-bare='no'] .fr-rate {
+    position: static;
+    height: 56px;
+  }
+  .film-room[data-bare='no'] .fr-scenes {
+    top: 6px;
+    right: 100%;
+  }
+}
+
+/* ---- a phone held upright: film, sentence, list, and four signs under the thumb ---- */
+
+@media (max-width: 720px) and (orientation: portrait),
+  (max-width: 480px),
+  (max-width: 800px) and (min-height: 481px) and (orientation: landscape) {
+  .film-room,
+  .film-room[data-large='true'],
+  .film-room[data-bare='none'] {
+    --fr-strip: 34px;
+    --fr-letter: calc(var(--type-headword) * 0.685);
+    --fr-field: calc(var(--fr-rows) * var(--fr-letter) * 1.82 + 16px);
+    --fr-film: max(200px, min(100vw * 9 / 16, 46dvh));
+    grid-template:
+      calc(44px + env(safe-area-inset-top, 0px)) calc(var(--fr-film) - var(--fr-given)) var(
+        --fr-strip
+      )
+      var(--fr-field) minmax(0, 1fr) calc(60px + env(safe-area-inset-bottom, 0px)) / minmax(0, 1fr);
+    background: linear-gradient(
+        var(--fr-around) calc(44px + env(safe-area-inset-top, 0px) + var(--fr-film)),
+        var(--fr-paper) calc(70px + env(safe-area-inset-top, 0px) + var(--fr-film))
+      )
+      var(--fr-paper);
+  }
+  .fr-back {
+    grid-area: 1 / 1;
+    justify-self: start;
+    align-self: end;
+    margin: 0;
+  }
+  .film-room .fr-title {
+    grid-area: 1 / 1;
+    justify-self: stretch;
+    align-self: end;
+    max-height: none;
+    margin: 0 146px 0 46px;
+    line-height: 44px;
+    letter-spacing: 0;
+    writing-mode: horizontal-tb;
+  }
+  .fr-film {
+    grid-area: 2 / 1;
+    width: 100%;
+    height: 100%;
+  }
+  .fr-line {
+    z-index: 3;
+    grid-area: 3 / 1;
+    width: 100%;
+  }
+  /* as high as a finger, down to the first reading; the film above it stays free */
+  .fr-line::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
+  /* Longer than its field, it stands over the list: the film and the list keep their places. */
+  .fr-place {
+    z-index: 2;
+    grid-area: 4 / 1 / 6 / 2;
+    align-self: start;
+    min-height: min(var(--fr-field), var(--fr-free));
+    max-height: min(100%, var(--fr-free));
+    margin-top: -5px;
+    padding: 0 16px 6px;
+  }
+  .fr-place[data-size='4'] {
+    padding: 0 16px 4px;
+    background: var(--fr-paper);
+  }
+  .film-room[data-large='true'] .fr-place {
+    padding-left: 16px;
+  }
+  /* it begins right under the fine line, 24 px at most from the strokes to its first letter */
+  .film-room .fr-text {
+    margin: 0;
+    font-size: var(--fr-letter);
+    line-height: 1.82;
+  }
+  .film-room .fr-place:is([data-size='2'], [data-size='3']) .fr-text {
+    font-size: var(--type-section);
+    line-height: 1.85;
+  }
+  .film-room .fr-told {
+    font-size: var(--type-lead);
+  }
+  .fr-side,
+  .film-room[data-large='true'] .fr-side {
+    display: contents;
+  }
+  .fr-head,
+  .film-room[data-bare='none'] .fr-head {
+    grid-area: 1 / 1;
+    flex-direction: row;
+    justify-self: end;
+    align-self: end;
+    height: 44px;
+    padding: 0 4px;
+    background: none;
+  }
+  .fr-head .fr-machine {
+    margin: 0;
+  }
+  .film-room[data-find='true'] .fr-head {
+    z-index: 3;
+    justify-self: stretch;
+    padding-left: 12px;
+    background: var(--fr-around);
+  }
+  .fr-list {
+    grid-area: 5 / 1;
+    background: var(--fr-ground);
+  }
+  .fr-side::before {
+    grid-area: 5 / 1;
+    align-self: start;
+  }
+  .fr-side::after {
+    grid-area: 5 / 1;
+  }
+  /* while the keys are open only what was found is there */
+  .film-room[data-find='true'] .fr-list {
+    z-index: 3;
+    grid-area: 4 / 1 / 7 / 2;
+  }
+  .film-room[data-find='true'] .fr-side::before {
+    z-index: 3;
+    grid-area: 4 / 1;
+  }
+  .film-room[data-find='true'] .fr-side::after {
+    z-index: 3;
+    grid-area: 6 / 1;
+  }
+  .film-room[data-find='true'] .fr-signs {
+    display: none;
+  }
+  .film-room .fr-open {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding-right: 36px;
+    padding-left: 16px;
+  }
+  .film-room .fr-mark {
+    right: 0;
+  }
+  .fr-signs,
+  .film-room[data-bare='none'] .fr-signs {
+    z-index: 3;
+    grid-area: 6 / 1;
+    place-self: stretch;
+    margin: 0;
+    padding: 0 8px env(safe-area-inset-bottom, 0px);
+    background: var(--fr-ground);
+    transform: none;
+  }
+  .film-room .fr-signs .fr-sign {
+    flex: 1;
+    height: 60px;
+  }
+  .film-room .fr-rate {
+    position: static;
+    height: 60px;
+  }
+  .fr-scenes {
+    top: auto;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    justify-content: flex-end;
+    padding: 20px 8px 0;
+    background: linear-gradient(transparent, var(--fr-ground) 20px);
+  }
+  .film-room .fr-scene {
+    min-width: 64px;
+  }
+  .fr-note,
+  .film-room[data-large='true'] .fr-note,
+  .film-room[data-bare='none'] .fr-note {
+    grid-area: 5 / 1;
+    place-self: end stretch;
+    margin: 0;
+    padding: 28px 16px 10px;
+    background: linear-gradient(transparent, var(--fr-ground) 24px);
+  }
+  .fr-sheet,
+  .film-room[data-bare='none'] .fr-sheet {
+    z-index: 4;
+    grid-area: 5 / 1 / 7 / 2;
+    place-self: end stretch;
+    max-height: var(--fr-sheet-most, none);
+    margin: 0;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)) 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--fr-lift-up);
+  }
+  /* it gave some of its room to a long sentence: what is under its edge fades, and is a pull away */
+  .fr-sheet[data-more='true']::after {
+    content: '';
+    position: sticky;
+    bottom: calc(-6px - env(safe-area-inset-bottom, 0px));
+    display: block;
+    height: 26px;
+    margin-top: -4px;
+    background: linear-gradient(transparent, var(--fr-raised));
+    pointer-events: none;
+  }
+  /* the word's card rises from below here, so its shadow falls upwards as well */
+  :root:not(#\#) body #mini[data-film-light][data-film-light] {
+    box-shadow: var(--fr-lift), var(--fr-lift-up);
+  }
+  .fr-last {
+    justify-content: space-between;
+  }
+  .fr-set-light {
+    display: flex;
+    gap: 4px;
+  }
+  .fr-tools {
+    display: none;
+  }
+  .fr-set-marks {
+    flex: none;
+  }
+  .fr-set-marks .fr-set-name {
+    display: none;
+  }
+  .fr-tools-too {
+    display: flex;
+    justify-content: space-between;
+  }
+  .film-room .fr-outside {
+    flex: none;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .fr-head :is(.fr-light, .fr-help) {
+    display: none;
+  }
+  .film-room[data-bare='none'] {
+    --fr-field: 148px;
+  }
+  .film-room[data-bare='none'] .fr-place {
+    min-height: 100%;
+    margin-top: 0;
+    padding: 10px 16px;
+    background: none;
+  }
+  .film-room[data-bare='none'] .fr-signs {
+    background: none;
+  }
+  .film-room .fr-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+/* a tablet held upright has the phone's order and the Mac's letters */
+@media (min-width: 721px) and (orientation: portrait) {
+  .film-room {
+    --fr-list: 0px;
+    --fr-film: calc((100vw - 2 * var(--fr-gutter)) * 9 / 16);
+    grid-template:
+      calc(var(--fr-film) - var(--fr-given)) var(--fr-strip) var(--fr-field) minmax(0, 1fr)
+      / var(--fr-gutter) minmax(0, 1fr) var(--fr-gutter);
+    background: linear-gradient(
+        var(--fr-around) var(--fr-film),
+        var(--fr-paper) calc(var(--fr-film) + 120px)
+      )
+      var(--fr-paper);
+  }
+  .fr-place {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .fr-signs {
+    grid-area: 3 / 2 / 4 / -1;
+  }
+  .fr-side,
+  .fr-note {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+}
+
+/* ---- a phone on its side: film left, sentence and signs right ---- */
+
+@media (max-width: 1000px) and (max-height: 480px) and (orientation: landscape) {
+  .film-room,
+  .film-room[data-large='true'],
+  .film-room[data-bare='none'] {
+    --fr-left: calc(56vw + env(safe-area-inset-left, 0px) / 2);
+    --fr-film: max(200px, (var(--fr-left) - env(safe-area-inset-left, 0px)) * 9 / 16);
+    --fr-strip: 28px;
+    grid-template: 44px minmax(0, 1fr) 60px / var(--fr-left) minmax(0, 1fr);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(
+        to right,
+        var(--fr-around) calc(var(--fr-left) - 20px),
+        var(--fr-paper) calc(var(--fr-left) + 60px)
+      )
+      var(--fr-paper);
+  }
+  .fr-film,
+  .fr-line {
+    grid-area: 1 / 1 / 4 / 2;
+    place-self: start stretch;
+    width: auto;
+    margin-left: env(safe-area-inset-left, 0px);
+  }
+  .fr-line {
+    margin-top: var(--fr-film);
+  }
+  .fr-line::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -16px;
+  }
+  .fr-back {
+    grid-area: 1 / 2;
+    justify-self: start;
+    margin: 0 0 0 4px;
+  }
+  .film-room .fr-title {
+    display: none;
+  }
+  .film-room .fr-about {
+    display: block;
+  }
+  .fr-note,
+  .film-room[data-large='true'] .fr-note,
+  .film-room[data-bare='none'] .fr-note {
+    grid-area: 1 / 1 / 4 / 2;
+    place-self: end stretch;
+    margin: 0;
+    padding: 0 16px 10px calc(16px + env(safe-area-inset-left, 0px));
+    background: none;
+  }
+  .fr-place,
+  .film-room[data-bare='none'] .fr-place {
+    grid-area: 2 / 2;
+    padding: 2px calc(16px + env(safe-area-inset-right, 0px)) 4px 20px;
+  }
+  .film-room .fr-text {
+    font-size: calc(var(--type-headword) * 0.685);
+    line-height: 1.82;
+  }
+  .film-room .fr-place:is([data-size='2'], [data-size='3']) .fr-text {
+    font-size: var(--type-section);
+    line-height: 1.85;
+  }
+  .film-room .fr-place[data-size='4'] .fr-text {
+    font-size: calc(var(--type-headword) * 0.56);
+    line-height: 1.76;
+  }
+  .film-room .fr-told {
+    font-size: var(--type-lead);
+  }
+  .fr-side,
+  .film-room[data-large='true'] .fr-side {
+    display: contents;
+  }
+  .film-room :is(.fr-list, .fr-find, .fr-here, .fr-help, .fr-set-ear),
+  .fr-head .fr-light,
+  .fr-side::before,
+  .fr-side::after {
+    display: none;
+  }
+  .fr-head,
+  .film-room[data-bare='none'] .fr-head {
+    grid-area: 1 / 2;
+    flex-direction: row;
+    justify-self: end;
+    padding: 0 calc(4px + env(safe-area-inset-right, 0px)) 0 0;
+    background: none;
+  }
+  .fr-head .fr-machine {
+    margin: 0;
+  }
+  .fr-sheet,
+  .film-room[data-bare='none'] .fr-sheet {
+    z-index: 4;
+    grid-area: 2 / 2;
+    place-self: stretch;
+    margin: 0;
+    clip-path: inset(0);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding-right: calc(12px + env(safe-area-inset-right, 0px));
+  }
+  .fr-set-light {
+    display: flex;
+    gap: 4px;
+  }
+  .fr-tools {
+    display: none;
+  }
+  .fr-set-marks {
+    flex: none;
+  }
+  .fr-set-marks .fr-set-name {
+    display: none;
+  }
+  .fr-tools-too {
+    display: flex;
+    justify-content: space-between;
+  }
+  .film-room .fr-outside {
+    flex: none;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .film-room[data-large='true'] .fr-place {
+    padding-left: 20px;
+  }
+  .fr-signs,
+  .film-room[data-bare='none'] .fr-signs {
+    grid-area: 3 / 2;
+    place-self: stretch;
+    margin: 0 calc(8px + env(safe-area-inset-right, 0px)) 0 8px;
+    transform: none;
+  }
+  .film-room .fr-signs .fr-sign {
+    flex: 1;
+    height: 60px;
+  }
+  .film-room .fr-rate {
+    position: static;
+    height: 60px;
+  }
+  .fr-scenes {
+    top: auto;
+    right: 0;
+    bottom: 100%;
+    background: var(--fr-paper);
+  }
+  .film-room .fr-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* ---- for a hand on a mouse, and for eyes that want it still ---- */
+
+@media (hover: hover) {
+  .film-room .fr-tools .fr-sign:hover {
+    color: var(--color-ink);
+  }
+  .film-room :is(.fr-sign, .fr-speed, .fr-scene, .fr-outside, .fr-rate, .fr-way):hover {
+    background: var(--color-rule-soft);
+  }
+  .film-room .fr-word:hover {
+    background: var(--color-rule);
+  }
+  .film-room .fr-open:hover {
+    color: var(--color-ink);
+  }
+  .fr-line:hover .fr-all {
+    fill: color-mix(in oklab, var(--color-ink) 60%, transparent);
+  }
+  .fr-line:hover .fr-gone .fr-all {
+    fill: var(--color-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-room,
+  .film-room * {
+    animation: none;
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .film-room .fr-open[aria-current] {
+    border-left: 4px solid;
+  }
+  .fr-all,
+  .fr-now {
+    fill: CanvasText;
+  }
+  .fr-kept {
+    fill: Highlight;
+  }
+}

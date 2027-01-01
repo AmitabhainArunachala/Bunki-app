@@ -62,6 +62,9 @@ const ASKS = {
   'modules/library.mjs#nearArchive': ORDER,
   'modules/library.mjs#renderRadicalPage': ORDER,
   'modules/library.mjs#shelfDailySix': ORDER,
+  'modules/line-readings.mjs#lineReadings': READINGS, // a film's sentence, drawn as the articles are
+  'modules/rooms/films/film-known.mjs#gapFor': WHICH, // the word a kept sentence asks for
+  'modules/rooms/films/film-known.mjs#newIn': WHICH, // the words of a sentence that are marked as new
   'modules/study-host.mjs#decksInOrder': ORDER,
   'modules/study-host.mjs#focusPool': WHICH,
   'modules/study-host.mjs#guidedDoorLine': WHICH,
@@ -164,6 +167,10 @@ const CARRIED = {
     'poster/poster-app.mjs#mountKanjiPoster > host',
     'poster/poster-app.mjs#mountKanjiPoster > levelFollowed',
     'corridor.js#keepNavigationReturn > pendingReferenceCollection',
+  ],
+  'the gap in a film card: a safe tap wins, otherwise words below the level rank lower': [
+    'modules/rooms/films/film-known.mjs#gapFor > level',
+    'modules/rooms/films/film-known.mjs#gapIn > level',
   ],
   'the deck of the day, by its name': ['corridor.js#todayDeckNext > print'],
   'the goal in Me: the level stands chosen there, and is kept when the learner sets the goal': [
