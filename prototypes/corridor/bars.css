@@ -8,9 +8,34 @@
    handlers stay. Rule of this file: it never sets `display` to show a bar or a bar's own child, so whatever the app
    hides (a focus room, a disabled Back, the night reader) stays hidden. */
 
+/* The bars' face. Like every face of the app it is `swap`: the words stand at once and take their face when it
+   arrives. index.html asks for the file before any stylesheet, so on most visits it is there before the bars are. */
 @font-face {
-  font-family: GM; font-weight: 400 800; font-style: normal; font-display: block;
+  font-family: GM; font-weight: 400 800; font-style: normal; font-display: swap;
   src: url("fonts/eb-garamond-88603384163d301a.woff2") format("woff2");
+}
+/* Until then: a serif the device has, Latin only, set to GM's measure (the bars' own words, measured in both
+   engines, tools/bars-first-words.test.mjs), so that no word goes elsewhere when GM takes its place. GM grows wider
+   with its weight and the device's bold does not: one face for each weight the bars use. Japanese never falls to it. */
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 400 549; font-style: normal;
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"), local("Tinos");
+  size-adjust: 96%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 550 649; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 95.3%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 650 749; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 97.2%; unicode-range: U+0020-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "GM stand-in"; font-display: swap; font-weight: 750 800; font-style: normal;
+  src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"), local("Tinos Bold");
+  size-adjust: 98.6%; unicode-range: U+0020-024F, U+2010-2027;
 }
 
 /* ── each look's ground, ink, line and stamp ──────────────────────────── */
@@ -19,7 +44,7 @@ html {
   --bars-line: color-mix(in srgb, var(--bars-ink) 85%, transparent);
   --bars-seal: var(--bars-ink); --bars-seal-ink: var(--bars-ground);
   --bars-dim: color-mix(in srgb, var(--bars-ink) 76%, var(--bars-ground));
-  --bars-font: GM, "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
+  --bars-font: GM, "GM stand-in", "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
   --bars-ja: "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", serif;
   --bars-ease: cubic-bezier(.32, .72, 0, 1);
   --bars-word: 1rem; --bars-step: 1rem; --bars-weight: 700; --bars-pad: 2px; --bars-in: 8px;
@@ -45,9 +70,17 @@ html[data-tint='akane'] { --bars-seal: #d98a75; --bars-line: #8f5a4c; }
 
 /* a phone: the narrower it is, the closer the words stand; never under 44 wide each */
 @media (max-width: 479.98px) { html { --bars-in: 6px; } }
-@media (max-width: 344.98px) { html { --bars-in: 3px; --bars-w-notes: 3rem; } }
 @media (min-width: 900px) {
   html { --bars-word: 1.125rem; --bars-step: 1.0625rem; --bars-weight: 600; --bars-pad: 1.25rem; --bars-in: .8125rem; --bars-w-notes: 4.625rem; --bars-w-look: 5.75rem; --bars-edge: calc(var(--bars-pad) + var(--bars-in)); }
+}
+
+/* Seven 44px targets plus the two gutters leave 8px at 320. Keep those pixels for the
+   captions when the reader enlarges the type. A larger report glyph needs no wider target. */
+@media (max-width: 429.98px) {
+  html { --bars-w-bug: 44px; --bars-w-notes: clamp(50px, 3rem, 58px); --bars-in: clamp(0px, 100vw - 19rem, 2px); }
+}
+@media (max-width: 374.98px) {
+  html { --bars-w-notes: 50px; --bars-in: 0px; }
 }
 
 /* a station's type size: outside the layer and not important, so a reader's larger type still enlarges it */
@@ -56,7 +89,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 @layer bars {
 
 /* ══ THE HEAD · a room's bar and a word page's bar ════════════════════ */
-:is(body:not(.zen):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
+:is(body:not(.zen):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
   box-sizing: border-box !important;
   height: calc(45px + env(safe-area-inset-top, 0px)) !important; min-height: 0 !important;
   padding: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + var(--bars-w-notes) + var(--bars-w-look) + env(safe-area-inset-right, 0px)) 1px calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
@@ -174,7 +207,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 
   /* language: both are printed in full ink, the one in use is underlined */
   & > .lang-switch > button {
-    display: inline-flex !important; font-size: 0 !important; padding-inline: calc(var(--bars-in) - 3px) !important;
+    display: inline-flex !important; font-size: 0 !important; padding-inline: max(0px, calc(var(--bars-in) - 3px)) !important;
   }
   & > .lang-switch > button::before, & > .lang-switch > button::after {
     display: inline-block !important; position: static !important; inset: auto !important; width: auto !important; height: 1.5rem !important;
@@ -193,7 +226,8 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
     & > .lang-switch > button[data-lang='bi']::before, & > .lang-switch > button:not([data-lang='bi'])::after { border-bottom-color: transparent !important; }
   }
   /* the narrowest phones: Home is its sign */
-  @media (max-width: 344.98px) {
+  @media (max-width: 374.98px) {
+    & > .bar-gate { width: 46px !important; }
     & > .bar-home > .bar-home-word { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
     & > .bar-home > .bar-home-mark { display: inline !important; position: static !important; margin: 0 !important; color: inherit !important; opacity: 1 !important; font: 800 1.0625rem/44px var(--bars-ja) !important; }
   }
@@ -215,8 +249,79 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
   }
 }
 @media (min-width: 900px) {
-  :is(body:not(.zen):not(.ui-bi):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
+  :is(body:not(.zen):not(.ui-bi):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
 }
+/* Reserve the same space before Menu in rooms, articles and sheets, whatever opened them.
+   On a wide screen Back includes the chevron and its gap. Allow three kana for ホーム. */
+body {
+  --bars-back-slot: 44px;
+  --bars-home-slot: max(44px, calc(3.1 * var(--bars-word) + 2 * var(--bars-in)));
+  @media (min-width: 375px) { &.ui-bi { --bars-home-slot: max(44px, calc(2.6 * var(--bars-word) + 2 * var(--bars-in))); } }
+  @media (max-width: 374.98px) { --bars-home-slot: 44px; }
+  @media (min-width: 900px) { --bars-back-slot: calc(1.0625rem + 2.1 * var(--bars-word) + 2 * var(--bars-in)); }
+
+  &:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar)[data-bar]:has(> .bar-gate) {
+    & > :is(#back, #sheet-back) { width: var(--bars-back-slot) !important; }
+    & > :is(#bar-home, #sheet-home) { width: var(--bars-home-slot) !important; }
+  }
+}
+/* The initial drift has no Home button and its disabled Back gives up its place on a phone.
+   The native link leaves a stalled load. Once the room changes, the app owns Home again. */
+#opening-home { display: none; }
+body[data-opening-bar] {
+  &[data-view='drift']:not([data-ready]):not(.zen) {
+    & #app > .chrome[data-bar='room']:has(> .bar-gate) {
+      & > #back:disabled { visibility: hidden !important; }
+      & > .bar-gate { margin-left: var(--bars-home-slot) !important; }
+      @media (max-width: 520px) {
+        & > .bar-gate { margin-left: calc(var(--bars-back-slot) + var(--bars-home-slot)) !important; }
+      }
+    }
+    &:has(#app:not([inert]) > .chrome:not([inert]) > .bar-gate[aria-expanded='false']) > #opening-home {
+      display: block; position: fixed; z-index: 21; top: env(safe-area-inset-top, 0px);
+      left: calc(env(safe-area-inset-left, 0px) + var(--bars-pad) + var(--bars-back-slot));
+      width: var(--bars-home-slot); text-align: center; text-decoration: none; color: var(--bars-ink);
+      font: var(--bars-weight) var(--bars-word) / 44px var(--bars-font); letter-spacing: .005em; white-space: nowrap;
+    }
+    &.ui-bi > #opening-home [lang='ja'], &:not(.ui-bi) > #opening-home [lang='en'] { display: none; }
+    @media (max-width: 374.98px) {
+      & > #opening-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      & > #opening-home::before { content: '宙'; font: 800 1.0625rem/44px var(--bars-ja); }
+    }
+
+    /* The two destinations have no tabs until ready. Keep their buttons on a second line. */
+    @media (max-width: 520px) {
+      & #app > .chrome[data-bar='room'] {
+        overflow: visible !important; margin-bottom: 44px !important;
+        box-shadow: 0 44px var(--bars-ground), 0 45px var(--bars-line) !important;
+        & > :is(#chrome-dojo, #tray) {
+          position: absolute !important; top: 100% !important; left: calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
+          background: var(--bars-ground) !important;
+        }
+        & > #tray { left: calc(var(--bars-pad) + 44px + env(safe-area-inset-left, 0px)) !important; }
+        & > #tray::before { content: '' !important; }
+      }
+    }
+  }
+}
+/* A word link waits twice. After ready, the reader can still be waiting for its tokens.
+   Its empty Save has no target. Keep the word's places until its sheet or the text arrives. */
+body[data-opening-bar='word'][data-view='reader']:has(#app #reader:empty + .note):has(#app > .chrome > #chrome-keep[data-save-rest]):not(:has(#sheet)) {
+  & #chrome-keep[data-save-rest] { display: none !important; }
+  @media (max-width: 429.98px) {
+    --bars-w-bug: 44px;
+    & > #bunki-reports-root > .br-rail {
+      inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+      width: var(--bars-w-bug) !important;
+    }
+  }
+}
+/* Before the first render the popovers have no host bar. They appear with that render,
+   even if loading the data never finishes. A personal collection can open without ready. */
+body:is([data-opening-bar], [data-opening-room]):not([data-view]):has(> #app:empty) > :is(#bunki-prototype-root, #bunki-reports-root) > :is(.pl-rail, .br-rail) {
+  visibility: hidden !important;
+}
+
 /* the layout under test: its gate stood in the middle and left the name the bar's left side; now Menu has one place,
    so the app's own rule holds there too: where the tabs or the path say the room's name and an article's level, the
    head does not print them (the name stays the bar's words for a screen reader) */
@@ -228,9 +333,9 @@ html[data-layout='places'] body.has-primary-tabs:not(.zen) #app > .chrome[data-b
 body:has(#app .kp-study, #app .kp-done) #app > .chrome[data-bar='room'] { padding-right: var(--bars-pad) !important; }
 
 /* the three that stand over the head: report, Notes, Look. Placed from the right edge, in the same line of type. */
-body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
+body:not(.zen):is(:is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
   & > #bunki-reports-root > .br-rail {
-    position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+    position: fixed !important; inset: var(--bars-report-top, env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
     width: var(--bars-w-bug) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
   }
@@ -284,12 +389,29 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
 /* an article's head carries Save as well: on a phone under 430 the report sign closes the head's second line, at its
    right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left. */
 @media (max-width: 429.98px) {
+  /* Only an article ends with the sign on the path. A linked word keeps it beside Notes. */
+  body[data-opening-bar='reader'][data-view='drift']:not([data-ready]) {
+    --bars-w-bug: 0rem;
+    & > #bunki-reports-root > .br-rail {
+      --bars-w-bug: 2.75rem;
+      --bars-report-top: calc(45px + env(safe-area-inset-top, 0px));
+    }
+  }
   body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
   }
-  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+  /* The path is present even while a linked word waits. Keep this below the waiting
+     word rule in specificity so the path alone cannot pull Report down a row. */
+  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(:where(#app) > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+  }
+  /* Only the article's sign follows the open drawer. Reserve 44px for it and 4px before the tabs. */
+  html[data-save-drawer='room']:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+    inset: calc(45px + env(safe-area-inset-top, 0px) + max(0px, min(var(--save-drawer-push, 0px), max(0px, calc(100dvh - env(safe-area-inset-top, 0px) - var(--primary-tabs-height, 62px) - 93px))))) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+  }
+  html[data-save-drawer='room'] body :is(.vocabulary-list-popover.is-drawer, #save-place-panel.is-drawer)[data-drawer-for='room'] {
+    box-sizing: border-box !important; max-height: max(0px, calc(100dvh - var(--drawer-top, 45px) - var(--primary-tabs-height, 62px) - 48px)) !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) #app > .scale-thread {
     padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
@@ -386,7 +508,8 @@ body:not(.zen) #primary-tabs {
   box-sizing: border-box !important; height: auto !important; min-height: 0 !important;
   padding: 8px max(2px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(2px, env(safe-area-inset-left, 0px)) !important;
   gap: 8px 0 !important; flex-wrap: wrap !important; align-items: flex-start !important; justify-content: flex-start !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  /* The first grid must respect the same 44px minimum as the buttons in the measured flex row. */
+  grid-template-columns: minmax(44px, 1fr) minmax(44px, 3fr) repeat(3, minmax(44px, 1fr)) minmax(44px, .85fr) !important;
   background: var(--bars-ground) !important; background-blend-mode: normal !important;
   border: 0 !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -410,10 +533,13 @@ body:not(.zen) #primary-tabs {
   }
   & > .primary-tab::before, & > .primary-tab::after { content: none !important; }
   & > .primary-tab:focus-visible { outline: 2px solid var(--bars-ink) !important; }
-  & > #tab-study-room { --bars-grow: 2.3; }
+  /* Keep SRS Study Room on the same line even in a wider fallback serif. */
+  & > #tab-study-room { --bars-grow: 3; }
   & > #tab-me { --bars-grow: .85; }
 
   & > .primary-tab > .primary-tab-label {
+    /* Avoid rounding each glyph's advance before the two fonts are exchanged. */
+    text-rendering: geometricPrecision !important;
     display: block !important; position: static !important; order: 2 !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; opacity: 1 !important;
     font-size: 1em !important; font-weight: inherit !important; line-height: 1.2 !important; letter-spacing: inherit !important; color: inherit !important;
@@ -464,7 +590,7 @@ body:not(.zen) #primary-tabs {
 
 /* 日本語: the station's name is already its sign, so it stands alone; the current one is underlined in the stamp's colour */
 body:not(.zen):not(.ui-bi) #primary-tabs {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  grid-template-columns: minmax(44px, 1fr) minmax(44px, 2fr) repeat(3, minmax(44px, 1fr)) minmax(44px, .85fr) !important;
   & > #tab-study-room { --bars-grow: 2; }
   & > .primary-tab:not([hidden]) { --bars-two: 18.4em; justify-content: center !important; font-weight: 800 !important; letter-spacing: 0 !important; }
   & > .primary-tab > .station-node { display: none !important; }
@@ -476,6 +602,42 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
 
 @media (max-width: 339.98px) {
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1em !important; }
+}
+
+/* Size the row from the available space and the learner's type setting, before
+   either face loads. One line per name, even when SRS and 学習室 use different faces. */
+@media (width < 900px) {
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs {
+    container: stations / inline-size;
+    /* At this step one line is one station em. Unlike em, it grows with mobile text adjustment too. */
+    font-size: .875rem !important; line-height: 1 !important;
+  }
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs > .primary-tab > .station-node {
+    width: 1.3334lh !important; height: 1.3334lh !important;
+  }
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+    flex: none !important; box-sizing: content-box !important; width: max-content !important; max-width: none !important;
+    height: 1lh !important; line-height: 1.2 !important;
+    white-space: nowrap !important; text-wrap: nowrap !important; overflow-wrap: normal !important;
+    transform: var(--station-fit, none) !important;
+  }
+  /* Five 44px neighbours and two pixels of clearance leave the long name
+     at least 7.7em at this step. Even Shippori needs only 8.66em before fitting. */
+  html:not([data-layout='places']) body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+    font-size: clamp(11px, calc((100cqi - 222px) / 7.7), 1em) !important;
+  }
+  /* Below 22 station em, make two aligned rows of three.
+     The wide middle column holds Study Room and Words. Keep one step for all six. */
+  @container stations (width < 22lh) {
+    body:not(.zen) #primary-tabs > .primary-tab:not([hidden]) { flex: 1 1 23% !important; }
+    body:not(.zen) #primary-tabs > :is(#tab-study-room, #tab-words) { flex-basis: 54% !important; }
+    html:not([data-layout='places']) body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+      font-size: clamp(11px, 6.6cqi, 1em) !important;
+      /* The button's line is 1.2 times its adjusted type. Apply that adjustment
+         once to the type, without doubling the column's cap as well. */
+      font-size: clamp(11px, calc(6.6cqi * (1.2em / 1lh)), 1em) !important;
+    }
+  }
 }
 
 /* the narrowest phones: the longest name keeps its one line at the lighter weight */
@@ -523,9 +685,27 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
     flex: 0 1 auto !important; flex-direction: row !important; justify-content: center !important; gap: .5rem !important; padding: 0 6px !important;
   }
   body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; max-width: none !important; }
+  /* The desktop row is centred as a whole. Reserve each name's measure so a change
+     in one name's width cannot move the stations on either side. */
+  body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { min-width: 2.85em !important; }
+  body.ui-bi:not(.zen) #primary-tabs > #tab-study-room > .primary-tab-label { min-width: 7.5em !important; }
+  body.ui-bi:not(.zen) #primary-tabs > #tab-me > .primary-tab-label { min-width: 1.5em !important; }
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; }
   body:not(.zen) #primary-tabs > .primary-tab > .station-node { font-size: 1.5715em !important; width: 1.3637em !important; height: 1.3637em !important; }
 
+}
+
+/* On a wide screen Saved today stands to the left of the stations. Its old
+   720px allowance for all six left an invisible strip over Today after a save.
+   End its space at the first grid line, including while it offers Undo. */
+@media (min-width: 1400px) {
+  body:not(.zen) #primary-tabs:not([data-wrapped='true']) > #saved-row {
+    grid-column: auto / 1 !important; right: 8px !important;
+    width: auto !important; max-width: max-content !important;
+  }
+  /* Enlarged type can turn the grid into wrapped flex rows. Saved today
+     already has a full row there, so let it take part in the layout. */
+  body:not(.zen) #primary-tabs[data-wrapped='true'] > #saved-row { position: static !important; }
 }
 
 /* ══ THE SAVE WARNING ═════════════════════════════════════════════════

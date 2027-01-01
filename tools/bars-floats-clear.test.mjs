@@ -172,7 +172,8 @@ describe('a step of the browser that does not come back', () => {
     const line = (index) => source.slice(0, from + index).split('\n').length;
     // the place is kept by walkPlace alone: no walk keeps words of its own for it
     expect([...walks.matchAll(/\blet at\b|\bat = /gu)].map(({ index }) => line(index))).toEqual([]);
-    expect(walks.match(/\bwalkPlace\(/gu)).toHaveLength(2);
+    // two walks, and one seat for the two cases on a phone
+    expect(walks.match(/\bwalkPlace\(/gu)).toHaveLength(3);
     // every limit asks that one spot where the walk stands
     const limits = [...walks.matchAll(/const held = [^;]*;/gu)].map(([text]) => text);
     expect(limits).toHaveLength(2);
@@ -319,6 +320,79 @@ describe('the rules that keep the floating buttons clear', () => {
     );
     expect(above.length).toBe(1);
     expect(above[0].selector).toContain(":not(:has(#app > .chrome[data-bar='room']))");
+  });
+
+  it('the report sign’s push follows only the page whose drawer is open, and stays above the tabs on a full drawer', () => {
+    const phone = css
+      .split('@media (max-width: 429.98px) {')
+      .slice(1)
+      .map((block) => block.split('\n}')[0])
+      .join('\n');
+    expect(phone).not.toBe('');
+    const rules = [...phone.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, sel, body]) => ({
+      selector: sel.replace(/\s+/gu, ' ').trim(),
+      body,
+    }));
+    const railPushRules = rules.filter(
+      ({ selector, body }) =>
+        selector.endsWith('> #bunki-reports-root > .br-rail') &&
+        body.includes('--save-drawer-push'),
+    );
+    // only the room's sign steps with a drawer, and only under that drawer's own kind
+    expect(railPushRules.length).toBe(1);
+    expect(railPushRules[0].selector).toContain("html[data-save-drawer='room']");
+    // on a word page no rule puts the report sign on the path's line: it stays in the head above the menu's top
+    expect(
+      rules.some(
+        ({ selector, body }) =>
+          selector.includes('body:not(.zen):has(#sheet') &&
+          selector.endsWith('> #bunki-reports-root > .br-rail') &&
+          /inset|top:/u.test(body),
+      ),
+    ).toBe(false);
+
+    // a long list of lists can ask for the drawer's uncapped max-height (100dvh - bar - 24px); neither sign nor menu may cross the stations
+    const roomSign = railPushRules[0]?.body || '';
+    const roomClamp =
+      /max\(0px, min\(var\(--save-drawer-push, 0px\), max\(0px, calc\(100dvh - env\(safe-area-inset-top, 0px\) - var\(--primary-tabs-height, 62px\) - (\d+)px\)\)\)\)/u.exec(
+        roomSign,
+      );
+    expect(roomClamp, 'room push clamp').not.toBeNull();
+    const roomDrawer =
+      /\[data-drawer-for='room'\]\s*\{[^}]*max-height:\s*max\(0px, calc\(100dvh - var\(--drawer-top, 45px\) - var\(--primary-tabs-height, 62px\) - (\d+)px\)\)/u.exec(
+        phone,
+      );
+    expect(roomDrawer, 'room drawer cap').not.toBeNull();
+    const roomTail = Number(roomClamp[1]);
+    const drawerTail = Number(roomDrawer[1]);
+    for (const [vw, vh, tabsH] of [
+      [393, 852, 62],
+      [393, 852, 128],
+      [375, 667, 62],
+      [320, 568, 80],
+    ]) {
+      const safeTop = 0,
+        barH = 45,
+        signH = 44;
+      const drawerH = Math.min(
+        vh - barH - 24,
+        Math.max(0, vh - (barH + safeTop) - tabsH - drawerTail),
+      );
+      const push = Math.max(0, Math.min(drawerH, Math.max(0, vh - safeTop - tabsH - roomTail)));
+      const signTop = barH + safeTop + push,
+        signBottom = signTop + signH;
+      expect(drawerH, `${vw}x${vh}: push never exceeds the clamp's own limit`).toBeLessThanOrEqual(
+        Math.max(0, vh - safeTop - tabsH - roomTail),
+      );
+      expect(signTop, `${vw}x${vh}: sign sits at the drawer's foot, never on the menu`).toBeCloseTo(
+        barH + safeTop + drawerH,
+        5,
+      );
+      expect(signBottom, `${vw}x${vh} tabs ${tabsH}px: above the tabs`).toBeLessThanOrEqual(
+        vh - tabsH,
+      );
+      expect(signBottom, `${vw}x${vh}: inside the screen`).toBeLessThanOrEqual(vh);
+    }
   });
 
   it('on a card of one’s own texts the sign stands in the card’s bar, and up to 600 wide the line keeps no room for it', () => {
@@ -863,6 +937,267 @@ describe.skipIf(!BROWSERS).each([
   afterAll(async () => {
     if (browser) await within(() => `${engineName}: closing the browser`, browser.close(), 20_000);
   }, 30_000);
+
+  /** One reader's seat for a case below: where it stands, and a limit for every step that has none of its own. */
+  const seat = (width) => {
+    const place = walkPlace(`a phone · ${engineName}`);
+    place.stands(width, 'a seat of its own');
+    return {
+      stands: place.stands,
+      held: (step, call, ms) => within(() => `${place.said()}, ${step}`, call, ms),
+    };
+  };
+
+  it('keeps the three targets separate at 320 with larger type', async () => {
+    const { held } = seat(320);
+    const context = await held(
+      'opening it',
+      browser.newContext({
+        viewport: { width: 320, height: 568 },
+        hasTouch: true,
+        serviceWorkers: 'block',
+      }),
+    );
+    try {
+      await held(
+        'dismissing the introduction',
+        context.addInitScript(() => {
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        }),
+      );
+      const page = await held('its page', context.newPage());
+      for (const [address, save] of [
+        ['?read=bunki-essay-n1-city', '#chrome-keep'],
+        [WORD, '#sheet-take'],
+      ]) {
+        await page.goto(`${origin}/${address}&ui=bi`);
+        await page.waitForFunction(ready);
+        await page.locator(save).waitFor();
+        await page.locator('#prototype-open').waitFor();
+        await page.addStyleTag({ content: 'html { font-size: 20px !important; }' });
+        const targets = await held(
+          'checking taps at 20px',
+          page.evaluate(async (selector) => {
+            await document.fonts.ready;
+            return [selector, '#prototype-open', '#bunki-report-bug'].map((id) => {
+              const node = document.querySelector(id);
+              const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+              return {
+                id,
+                width,
+                height,
+                reachable: [left + 1, (left + right) / 2, right - 1].every((x) =>
+                  node.contains(document.elementFromPoint(x, (top + bottom) / 2)),
+                ),
+              };
+            });
+          }, save),
+        );
+        for (const target of targets) {
+          expect(target.width, target.id).toBeGreaterThanOrEqual(44);
+          expect(target.height, target.id).toBeGreaterThanOrEqual(44);
+          expect(target.reachable, target.id).toBe(true);
+        }
+      }
+    } finally {
+      await held('closing it', context.close());
+    }
+  }, 120_000);
+
+  it('on a phone the report sign closes an article’s path line, and on a word’s page it stands in the head, after Notes', async () => {
+    const sizes = DEVICES[0][2];
+    const [width, height] = sizes[0];
+    const { stands: at, held } = seat(width);
+    const context = await held(
+      'opening it',
+      browser.newContext({
+        viewport: { width, height },
+        serviceWorkers: 'block',
+        hasTouch: true,
+      }),
+    );
+    await held(
+      'keeping it silent',
+      context.route('**/v1/audio/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      ),
+    );
+    await held(
+      'its first script',
+      context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      }),
+    );
+    const page = await held('its page', context.newPage());
+    page.setDefaultTimeout(30_000);
+    const places = async (what) => {
+      const found = {};
+      for (const [w, h] of sizes) {
+        at(w, what);
+        await held('setting the width', page.setViewportSize({ width: w, height: h }));
+        await page.waitForTimeout(350);
+        found[w] = await held(
+          'reading where they stand',
+          page.evaluate(() => {
+            const box = (selector) => {
+              const r = document.querySelector(selector).getBoundingClientRect();
+              return [r.left, r.top, r.width, r.height].map(Math.round);
+            };
+            return { notes: box('#prototype-open'), sign: box('#bunki-report-bug') };
+          }),
+        );
+      }
+      return found;
+    };
+    try {
+      await page.goto(`${origin}/?read=bunki-essay-n1-city&ui=bi`);
+      await page.waitForFunction(ready);
+      await page.locator('#chrome-keep').waitFor();
+      await page.waitForTimeout(700);
+      const onArticle = await places('an article');
+      at(width, 'the word’s page');
+      await held('setting the width', page.setViewportSize({ width, height }));
+      await page.goto(`${origin}/${WORD}&ui=bi`);
+      await page.waitForFunction(ready);
+      await page.locator('#sheet-take').waitFor();
+      await page.waitForTimeout(700);
+      const onWord = await places('the word’s page');
+      for (const [w] of sizes) {
+        // a word's page has no Look and no second line for the sign: both stand on the head's line, Notes first
+        const [notesLeft, notesTop, notesWide] = onWord[w].notes;
+        expect([notesTop, onWord[w].sign[1]], `the head's line at ${w}`).toEqual([0, 0]);
+        expect(notesLeft + notesWide, `Notes ends before the sign at ${w}`).toBeLessThanOrEqual(
+          onWord[w].sign[0] + 1,
+        );
+        expect(onWord[w].sign[0] + onWord[w].sign[2]).toBeLessThanOrEqual(w);
+        const [left, top, wide] = onArticle[w].sign;
+        // the sign is whole on the screen; under 430 it closes the path's line, under the head's 44
+        expect(left + wide, `the sign's right edge at ${w}`).toBeLessThanOrEqual(w);
+        if (w < 430) expect(top, `the sign's top at ${w}`).toBeGreaterThanOrEqual(44);
+      }
+    } finally {
+      await held('closing it', context.close());
+    }
+  }, 180_000);
+
+  it('on a phone, while Save’s menu hangs under the head, the path’s line steps down, an article’s report sign with it, and a word page’s sign stays in the head', async () => {
+    const { stands: at, held } = seat(390);
+    const context = await held(
+      'opening it',
+      browser.newContext({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: 'block',
+        hasTouch: true,
+      }),
+    );
+    await held(
+      'keeping it silent',
+      context.route('**/v1/audio/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      ),
+    );
+    await held(
+      'its first script',
+      context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      }),
+    );
+    const page = await held('its page', context.newPage());
+    page.setDefaultTimeout(30_000);
+    /** Top and bottom of the sign, of the path's line of the page on top, and of Save's menu if it hangs there. */
+    const lies = () =>
+      held(
+        'reading where they stand',
+        page.evaluate(() => {
+          const ends = (n) => {
+            const r = n.getBoundingClientRect();
+            return [Math.round(r.top), Math.round(r.bottom)];
+          };
+          const line =
+            document.querySelector('#sheet > .scale-thread:not([hidden])') ||
+            document.querySelector('#app > .scale-thread');
+          const menu = document.querySelector('#vocabulary-list-popover.is-drawer');
+          return {
+            sign: ends(document.querySelector('#bunki-report-bug')),
+            line: ends(line),
+            menu: menu ? ends(menu) : null,
+          };
+        }),
+      );
+    try {
+      for (const [what, address, save] of [
+        ['an article', '?read=bunki-essay-n1-city&ui=bi', '#chrome-keep'],
+        ['a word’s page', `${WORD}&ui=bi`, '#sheet-take'],
+      ]) {
+        for (const width of [320, 390]) {
+          at(width, what);
+          await held('setting the width', page.setViewportSize({ width, height: 844 }));
+          await page.goto(`${origin}/${address}`);
+          await page.waitForFunction(ready);
+          await page.locator(save).waitFor();
+          await page.waitForTimeout(700);
+          // an article's Save keeps the word that was touched last: one is touched first
+          if (save === '#chrome-keep') {
+            await page.locator('#reader span.tok.content[data-word]').nth(3).tap();
+            await page.waitForTimeout(900);
+          }
+          const where = `${what} at ${width}`;
+          const closed = await lies();
+          expect(closed.menu, `${where}: no menu yet`).toBe(null);
+          // an article's sign stands on the path's line, a word page's in the head above it
+          const inHead = save === '#sheet-take';
+          if (inHead)
+            expect(closed.sign[1], `${where}: the sign in the head`).toBeLessThanOrEqual(45);
+          else {
+            expect(closed.sign[0], `${where}: the sign on its line`).toBeGreaterThanOrEqual(
+              closed.line[0] - 1,
+            );
+            expect(closed.sign[1], `${where}: the sign on its line`).toBeLessThanOrEqual(
+              closed.line[1] + 1,
+            );
+          }
+
+          // pressed in the page, as a reader's finger would: the first press keeps, and where that opens no menu the
+          // second does
+          const press = () =>
+            held(
+              'pressing Save',
+              page.evaluate((s) => document.querySelector(s).click(), save),
+            );
+          await press();
+          await page.waitForTimeout(1200);
+          const hangs = await held(
+            'looking for the menu',
+            page.locator('#vocabulary-list-popover.is-drawer').count(),
+          );
+          if (!hangs) await press();
+          await page.locator('#vocabulary-list-popover.is-drawer').waitFor();
+          await page.waitForTimeout(600);
+          const open = await lies();
+          expect(open.menu[1] - open.menu[0], `${where}: the menu hangs there`).toBeGreaterThan(40);
+          // the line has stepped down under the menu, the sign has gone with it, and it lies over nothing of the menu
+          expect(open.line[0], `${where}: the line under the menu`).toBeGreaterThanOrEqual(
+            open.menu[1] - 1,
+          );
+          if (inHead) {
+            expect(open.sign, `${where}: the sign does not move`).toEqual(closed.sign);
+            expect(open.sign[1], `${where}: the sign above the menu`).toBeLessThanOrEqual(
+              open.menu[0] + 1,
+            );
+          } else {
+            expect(open.sign[0] - open.line[0], `${where}: the sign on its line`).toBe(
+              closed.sign[0] - closed.line[0],
+            );
+            expect(open.sign[0], `${where}: the sign under the menu`).toBeGreaterThanOrEqual(
+              open.menu[1] - 1,
+            );
+          }
+        }
+      }
+    } finally {
+      await held('closing it', context.close());
+    }
+  }, 180_000);
 
   it.each(DEVICES)(
     'on %s, on every page and at every width',

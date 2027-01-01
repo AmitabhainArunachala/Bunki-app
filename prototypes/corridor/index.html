@@ -22,6 +22,13 @@
     <meta name="theme-color" content="#fcfbf8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link
+      rel="preload"
+      href="fonts/eb-garamond-88603384163d301a.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <!-- BEGIN look-before-first-paint -->
     <!-- The look goes on the html element before anything paints. corridor.js sets it again at the end of boot()
          (setKairoTheme(themeId(), tintId())), after the record has opened; until then every load painted the bare
@@ -115,6 +122,61 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Before the data arrives, Home can leave a stalled request without waiting for the router. -->
+    <a id="opening-home"><span lang="en">Home</span><span lang="ja">ホーム</span></a>
+    <script id="opening-bar">
+      // A link can wait for its text while the actual room is still the sky.
+      (function () {
+        const home = new URL(location.href);
+        const query = home.searchParams;
+        if (query.get('read')) document.body.dataset.openingBar = query.get('word') ? 'word' : 'reader';
+        else if (query.get('kanji')) document.body.dataset.openingBar = 'kanji';
+        else if (query.get('room') || query.get('deck')) document.body.dataset.openingRoom = '1';
+        if (document.body.dataset.openingBar) {
+          home.search = '';
+          home.hash = '';
+          document.getElementById('opening-home').href = home.href;
+        }
+      })();
+    </script>
+    <script id="station-names">
+      // At 320px even the final lettering can be wider than the space left for SRS Study Room.
+      // Measure before paint. A transform leaves both observed widths and the tap target alone.
+      (function () {
+        const phone = matchMedia('(width < 900px)');
+        let bar = null;
+        let labels = [];
+        const fit = new ResizeObserver(() => {
+          const transforms = labels.map((label) => {
+            const room = label.parentElement.clientWidth - 2;
+            const width = label.offsetWidth;
+            return room > 0 && width > room ? `scaleX(${Math.max(0.85, room / width)})` : '';
+          });
+          labels.forEach((label, i) => label.style.setProperty('--station-fit', transforms[i]));
+        });
+        // A room change replaces the whole bar. Watch only its buttons and their names.
+        function watchStations() {
+          const next = phone.matches ? document.getElementById('primary-tabs') : null;
+          if (next === bar) return;
+          fit.disconnect();
+          bar = next;
+          labels = bar ? Array.from(bar.querySelectorAll('.primary-tab-label')) : [];
+          for (const label of labels) {
+            fit.observe(label.parentElement);
+            fit.observe(label);
+          }
+        }
+        function start() {
+          const app = document.getElementById('app');
+          if (!app) return;
+          phone.addEventListener('change', watchStations);
+          new MutationObserver(watchStations).observe(app, { childList: true });
+          watchStations();
+        }
+        if (document.getElementById('app')) start();
+        else document.addEventListener('DOMContentLoaded', start, { once: true });
+      })();
+    </script>
     <script defer src="reference-core.js"></script>
     <script defer src="reference-ui.js"></script>
     <script defer src="kanji-structure.js"></script>
