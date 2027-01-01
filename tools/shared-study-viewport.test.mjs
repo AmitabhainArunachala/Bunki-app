@@ -576,6 +576,15 @@ test(
           const word = frame.locator('[data-passage] [data-word]').first();
           if (await word.count()) {
             await word.evaluate((n) => n.click());
+            // The word opens its own page over the card; one Bunki has no page for keeps the small box.
+            const paged = await page
+              .locator('#sheet > .headword')
+              .waitFor({ state: 'attached', timeout: 10_000 })
+              .then(
+                () => true,
+                () => false,
+              );
+            if (!paged) assert.equal(await frame.locator('.word-popover').count(), 1);
             await page.waitForTimeout(100);
             const disclosureY = await page.evaluate(() => scrollY);
             await page.waitForTimeout(100);
@@ -584,7 +593,20 @@ test(
               disclosureY,
               'dictionary disclosure does not trigger parent reset',
             );
-            await frame.locator('body').press('Escape');
+            if (paged) {
+              // Escape closes the page, and the card stands where it was left.
+              await page.keyboard.press('Escape');
+              await page.locator('#sheet').waitFor({ state: 'detached' });
+              await frame.waitForFunction(() =>
+                document.activeElement?.matches('[data-card], [data-card] *'),
+              );
+              assert.equal(
+                await page.evaluate(() => scrollY),
+                readingScroll,
+                'the way back from a word finds the card at the same place',
+              );
+              row.actions.push({ label: 'word-page-and-back', rating });
+            } else await frame.locator('body').press('Escape');
           }
           await frame.locator(`[data-grade="${rating}"]`).click();
           await frame.waitForFunction(
