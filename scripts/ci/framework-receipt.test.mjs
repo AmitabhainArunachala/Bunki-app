@@ -483,6 +483,7 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     'tools/left-rooms-let-go.test.mjs',
     'tools/poster-practice.test.mjs',
     'tools/public-shelf.test.mjs',
+    'tools/reader-gate.test.mjs',
     'tools/review-paired-passages.test.mjs',
     'tools/study-speaker-answers.test.mjs',
     'tools/whole-backup.test.mjs',
