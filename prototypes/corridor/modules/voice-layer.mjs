@@ -2389,17 +2389,27 @@ export function installVoiceLayer(host) {
         if (again) spoken.adopt(again);
         else { const gone = spoken; spoken = null; if (gone.session && !gone.session.ended) gone.session.stop(); }
       }
-      // a control drawn again while it speaks or waits (the play bar is built anew at each change) takes its tone again
-      for (const control of doc.querySelectorAll(`.listen-row[data-voice-state] > .play-mark, :is(${VOICE_CONTROL}):is(.is-speaking, [aria-busy='true'])`)) toneControl(control);
-      // at rest a control keeps its own quiet ink, unless that ink would sink under 3:1 on the ground it stands on
+      // Read every control against the same ground. Painting one mark
+      // before measuring the next forces layout once per example.
+      const tones = new Map(), seen = [];
+      const measure = control => {
+        try { if (control.isConnected && control.getClientRects().length) tones.set(control, toneFor(control)); }
+        catch { /* its styles' fallbacks stand */ }
+      };
+      for (const control of doc.querySelectorAll(`.listen-row[data-voice-state] > .play-mark, :is(${VOICE_CONTROL}):is(.is-speaking, [aria-busy='true'])`)) measure(control);
       const look = `${doc.documentElement.getAttribute('data-theme') || ''}|${doc.documentElement.getAttribute('data-live-depth') || ''}`;
       for (const control of doc.querySelectorAll(VOICE_CONTROL)) {
         if (control.dataset.vtLook === look || !control.getClientRects().length) continue;
-        control.dataset.vtLook = look;
+        seen.push(control);
+        if (tones.has(control)) continue;
         try {
           const ink = rgbaOf(doc.defaultView.getComputedStyle(control).color, doc), ground = groundUp(control);
-          if (ink && contrast(over(ink, ground), ground) < FLOOR.rest) toneControl(control);
+          if (ink && contrast(over(ink, ground), ground) < FLOOR.rest) tones.set(control, toneFor(control));
         } catch { /* its own ink stands */ }
+      }
+      for (const control of seen) control.dataset.vtLook = look;
+      for (const [control, tone] of tones) {
+        try { applyTone(control, tone); } catch { /* keep the control's own ink */ }
       }
     }, 16);
   };
