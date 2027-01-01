@@ -67,5 +67,14 @@
       "before": "await page.waitForSelector('#tray', { timeout: 30000 });",
       "after": "await page.waitForSelector('#tab-today', { timeout: 30000 });"
     }
+  ],
+  "prototypes/corridor/tools/test-kanji-course.mjs": [
+    {
+      "case": "hook candidates need real response, shown feedback and explicit self-check",
+      "wrong": "changed",
+      "why": "An answer picked from a list of choices is practice and no longer moves a review date, so the candidate this case follows is now a typed reading of the word. The same case also demands that a picked answer yields no candidate.",
+      "before": "assert.deepEqual(course.hookCandidate(run, id), { kind: 'attempt', item: { kind: 'kanji', literal: '職' },\n    surface: 'course:kanji-shiki-shoku-r1', tests: 'meaning', answer: { selfCheck: 'knew' },\n    revealed: true, answeredAt: 100, help: [] });",
+      "after": "assert.deepEqual(course.hookCandidate(run, id), { kind: 'attempt', item: { kind: 'word', term: '職業', reading: 'しょくぎょう' },\n    surface: 'course:kanji-shiki-shoku-r1', tests: 'reading', answer: { selfCheck: 'knew' },\n    revealed: true, answeredAt: 100, help: [] });"
+    }
   ]
 }
