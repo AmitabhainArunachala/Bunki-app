@@ -262,6 +262,10 @@ describe('a word opened by its entry', () => {
       'SENSE_GAVE_UP',
       'wireTokenGestures',
       'keepWord',
+      'removeKept',
+      'restoreKept',
+      'refreshSavedCounts',
+      'canonicalRecordJson',
       'reviewVoiceTarget',
       'keepInFlight',
       'writeListMembership',
@@ -303,6 +307,8 @@ describe('a word opened by its entry', () => {
     corridorDeclarations('modules/library.mjs', ['restoreReaderSense']),
     corridorDeclarations('modules/word-entry.mjs', [
       'roomContextSpread',
+      'listsWithout',
+      'unsaveEverywhere',
       'wordSaveFacts',
       'wordCaptureState',
       'entryCueReading',
@@ -316,7 +322,7 @@ describe('a word opened by its entry', () => {
       'reviewAnswerAvailable',
     ]),
     corridorDeclarations('modules/dictionary.mjs', ['senseRefine', 'ensureSense', 'teFormRecord']),
-    '({keepWord, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
+    '({keepWord, removeKept, reviewVoiceTarget, writeListMembership, savedAnswerFor, reviewCardBack, reviewAnswerAvailable, learningItemNode, wordCaptureState, ensureSenseSidecar, ensureSense, wireTokenGestures, senseRefine, SENSE_GAVE_UP})',
   ].join('\n');
   const retryReader = (fetchData, extra = {}) => {
     const id = 'bunki-graded-n3-feel-jingu-forest';
@@ -433,6 +439,7 @@ describe('a word opened by its entry', () => {
       const facts = app.menu();
       expect(facts.held).toBe(false);
       expect(facts.node.seq).toBeUndefined();
+      facts.node.contextSentence = '注意がいる。';
       const pressed = app.keepWord(facts.node, 'いる');
       const again = app.keepWord(facts.node, 'いる');
       app.S.passageId = 'wikinews:1403';
@@ -446,6 +453,7 @@ describe('a word opened by its entry', () => {
         {
           id: 'いる',
           entrySeq: '1546640',
+          contextSentence: '注意がいる。',
           ctx: { p: 'bunki-graded-n3-feel-jingu-forest', i: 545, scope: 'sent' },
         },
       ]);
@@ -500,6 +508,7 @@ describe('a word opened by its entry', () => {
         }
         expect(node.seq).toBeUndefined();
         expect(app.wordCaptureState(node)).toBe('take');
+        node.contextSentence = '注意がいる。';
         const save = app.keepWord(node, 'いる');
         if (failure === 'timeout') {
           app.S.stack = [];
@@ -507,7 +516,10 @@ describe('a word opened by its entry', () => {
         }
         expect((await save).status).toBe('created');
         const card = app.S.taken[0];
-        card.contextSentence = '注意がいる。';
+        expect(app.learningItemNode(card)).toMatchObject({
+          contextSentence: '注意がいる。',
+          keptAnswer: { status: 'unavailable' },
+        });
         expect(card.from).toMatchObject({
           passage: 'bunki-graded-n3-feel-jingu-forest',
           index: 545,
@@ -517,6 +529,13 @@ describe('a word opened by its entry', () => {
         expect(app.savedAnswerFor(card).status).toBe('unavailable');
         expect(app.reviewAnswerAvailable(card)).toBe(false);
         expect(app.reviewCardBack(card)).toBeNull();
+        const originalCaption = D.wordCaption;
+        try {
+          D.wordCaption = () => ({ first: '居る', speech: 'ちがう' });
+          expect(app.reviewVoiceTarget(card)).toBeNull();
+        } finally {
+          D.wordCaption = originalCaption;
+        }
         if (failure === 'timeout') {
           expect(deadline).toBeGreaterThanOrEqual(1500);
           expect(deadline).toBeLessThanOrEqual(2000);
@@ -537,6 +556,16 @@ describe('a word opened by its entry', () => {
         const back = app.reviewCardBack(card);
         expect(back.senses[0]).toBe('to be needed');
         expect(app.reviewVoiceTarget(card, back).entrySeq).toBe('1546640');
+        try {
+          D.wordCaption = () => ({ first: 'いる', speech: 'ちがう' });
+          expect(app.reviewVoiceTarget(card, back)).toMatchObject({
+            text: 'いる',
+            entrySeq: '1546640',
+          });
+          expect(app.reviewVoiceTarget({ t: 'word', id: '別' }).text).toBe('ちがう');
+        } finally {
+          D.wordCaption = originalCaption;
+        }
         if (failure === '503') expect(node.seq).toBe('1546640');
         else expect(app.paints).toEqual([]);
         expect(app.wordCaptureState(app.open())).toBe('taken');
@@ -558,22 +587,39 @@ describe('a word opened by its entry', () => {
     },
   );
 
-  it('a list Save after a miss keeps one card and the list reads that same sentence', async () => {
+  it('Undo restores the waiting card and its list even if the sentence answered meanwhile', async () => {
     const { D } = places;
     const articles = D.senseSidecar;
-    const app = retryReader(async () => {
-      throw new Error('offline');
-    });
+    let undo;
+    const app = retryReader(
+      async () => {
+        throw new Error('offline');
+      },
+      {
+        tx: (_, en) => en,
+        saySaveNews: (_, action) => {
+          if (action) undo = action[1];
+        },
+      },
+    );
     try {
       D.senseSidecar = null;
       const { node } = app.menu();
       expect(await app.writeListMembership(node, 'いる', 'Forest', true)).toBe('ok');
       const member = app.S.lists.Forest[0];
       expect(app.savedAnswerFor(member).status).toBe('unavailable');
-      D.senseSidecar = articles;
-      expect(app.savedAnswerFor(member).seq).toBe('1546640');
       expect(app.S.taken).toHaveLength(1);
       expect(app.writes).toHaveLength(1);
+      const before = JSON.stringify(app.S.taken);
+      expect(await app.removeKept(node, 'いる')).toBe(true);
+      expect(app.S.taken).toHaveLength(0);
+      expect(app.S.lists.Forest).toHaveLength(0);
+      D.senseSidecar = articles;
+      expect(await undo()).toBe(true);
+      expect(JSON.stringify(app.S.taken)).toBe(before);
+      expect(app.S.lists.Forest).toEqual([member]);
+      expect(app.savedAnswerFor(member).seq).toBe('1546640');
+      expect(app.writes).toHaveLength(3);
     } finally {
       D.senseSidecar = articles;
     }

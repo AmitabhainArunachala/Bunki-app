@@ -885,6 +885,9 @@ const QUICK_ENGLISH = new Map([
 // their key. Only the paired form and reading below may be drawn differently.
 // The key still addresses the dictionary, word guide, history and saved card.
 const WORD_CAPTIONS = new Map([
+  ["足; 脚", ["あし", "足・脚", "あし"]],
+  ["初め; 始め", ["はじめ", "初め・始め", "はじめ"]],
+  ["丸い; 円い", ["まるい", "丸い・円い", "まるい"]],
   ["〜 (まる) ごと", ["", "～ごと"]],
   ["(かさを～) さす", ["", "傘をさす", "かさをさす"]],
   ["〜(日本) 式", ["～(にほん) しき", "～式", "～しき"]],
@@ -941,26 +944,52 @@ const WORD_CAPTIONS = new Map([
   ["～ぽい", ["", "～っぽい"]],
 ]);
 
-export function wordCaption(form, record, dict, source = null) {
+export function wordCaption(form, record, dict, item = null, words = null) {
   const spec = WORD_CAPTIONS.get(form);
   if (!spec || !record || record.seq || record.sense || record.senseGlosses || record.senseName ||
-      source?.seq || source?.sense || source?.senseName || source?.te || source?.readerChoice ||
-      source?.keptAnswer || source?.matchedGloss || (source?.id && source.id !== form) ||
-      (source?.reading && source.reading !== record.r)) return null;
+      item?.seq || item?.sense || item?.senseName || item?.te || item?.readerChoice ||
+      item?.matchedGloss || (item?.id && item.id !== form) ||
+      (item?.reading && item.reading !== record.r)) return null;
   const core = dict?.[form];
   const [expected, word, reading = word] = spec;
-  if (!core || record.m !== core.m || (record !== core && record.head !== form) ||
-      core.r !== (expected || form) || record.r !== core.r) return null;
+  // A star may show the current bundled row only when its saved answer was resolved from that very layer.
+  const kept = item?.keptAnswer;
+  if (item && Object.hasOwn(item, 'keptAnswer') && (kept?.status !== 'available' || kept.seq ||
+      kept.head !== form || kept.reading !== record.r || kept.source !== (core ? 'core' : 'words-layer'))) return null;
+  if (item?.entrySeq || (item?.cueReading && item.cueReading !== record.r) ||
+      (item?.label && item.label !== form) || record.r !== (expected || form)) return null;
+  if (core) {
+    if (record.m !== core.m || (record !== core && record.head !== form) || record.r !== core.r) return null;
+  } else {
+    // The graded fallback returned by lookup shares the row's exact kanji array. A saved copy does not.
+    const row = words?.[form];
+    if (row?.w !== form || row.r !== record.r || (record !== row &&
+        (record.head !== form || !row.k || record.k !== row.k || record.m?.[0] !== row.g))) return null;
+  }
   // A direction, two pronunciations or a suffix is never one spoken word.
   const speech = /^[ぁ-ゖァ-ヶー]+$/u.test(reading) ? reading : '';
   return { word, reading, speech };
 }
 
-export function resultCaption(hit, dict) {
+// The same printed form for a graded row and a saved item. The backing row and its keys stay untouched.
+export function listedWordCaption({ dict, words }, item, reading, taken) {
+  if ((item?.t || item?.type) !== 'word') return null;
+  const row = dict?.[item.id] || words?.[item.id];
+  const caption = wordCaption(item.id, row, dict, item, words);
+  if (!caption || (reading != null && row.r !== reading)) return null;
+  // A list member carries only the key. Its sentence may still be waiting for
+  // a different entry, so it cannot borrow this bundled spelling's reading.
+  if (item.readerPending || taken?.some(card => card.t === 'word' && card.id === item.id && card.readerPending)) return null;
+  const [first, ...rest] = caption.word.split('・');
+  return { ...caption, first, other: rest.join('・') };
+}
+
+export function resultCaption(hit, dict, words = null) {
   if (!hit?.core || hit.t !== 'word' || hit.seq || hit.id !== hit.w) return null;
   const core = dict?.[hit.id];
-  if (!core || core.r !== hit.r || hit.g !== core.m?.[0]) return null;
-  return wordCaption(hit.id, core, dict, hit);
+  const row = core || words?.[hit.id];
+  if (!row || row.r !== hit.r || hit.g !== (core ? core.m?.[0] : row.g)) return null;
+  return wordCaption(hit.id, row, dict, hit, words);
 }
 
 // Work on each spelling independently. The second 校 in 高校・高等学校

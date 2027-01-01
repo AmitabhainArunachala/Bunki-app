@@ -5,7 +5,7 @@ import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
-import { markStripMore } from './word-entry.mjs';
+import { markStripMore, roomContextSpread } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
 /** One article of the older news, the same card wherever it stands. */
@@ -957,7 +957,7 @@ async function settleReaderSave(node) {
   } catch { /* keep the place */ }
   finally { clearTimeout(timer); }
   const named = readerSaveEntry(node);
-  return named ? { ...named, from: node.from, ctxScope: node.ctxScope } : node;
+  return named ? { ...named, from: node.from, ctxScope: node.ctxScope, ...roomContextSpread(node) } : node;
 }
 
 /** A later visit may start in Review before the article has been prefetched. */
