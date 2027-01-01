@@ -10,6 +10,7 @@ import { aiTeachingSubject } from './teacher.mjs';
 import { recordNoteExpected } from './voice.mjs';
 import { wordCaptureState, wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
+import { openSlip } from './word-entry.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
   // the older list's level goes with its own readings: 我 われ takes none from 我 が, 何 "なん; なに" has both
@@ -3269,6 +3270,37 @@ function conjugations(word, pos) {
   return null;
 }
 
+/** A touched form of the table: the app's one quick look, with the form as it is printed, its own reading, the meaning that
+ * stands on this page, and which form of which word it is. That word's page is the one under it, so the slip has no door to
+ * a second copy of it: the next press, Back and Escape end on the form. It has no Save either, which would file the word's
+ * card under the form's name; the page's own bar saves the word. */
+function openPrintedForm(anchor, [ja, en, form], word, pos, focus) {
+  // Whose form it is, is asked at the press: a page is built before it is on top, and an entry can be named after it is drawn.
+  // Another entry of this spelling has another table (いる "to be", いる "to be needed"): a button left over from it says nothing.
+  const page = S.stack.at(-1);
+  const own = page?.t === 'word' && page.id === word ? lookup(word, page.seq, page.reading, page.matchedGloss) : null;
+  if (!own || String(conjugations(word, own.p)) !== String(conjugations(word, pos))) return;
+  // spelling, reading and meaning as the page heads them (renderWordNode)
+  const chosen = page.readerChoice && page.matchedHead;
+  const head = chosen || own.head || word;
+  const read = (chosen && page.reading) || own.r || '';
+  const gloss = (page.sense && wordSenseLead(page, head, read, dictionaryDetailsFor(page))) ||
+    learnerGlosses(head, own, D.dict, page).find(nonEmptyString);
+  // the word's reading with the ending this form prints: 問うて とうて. て and た of a word read ゆく are いって, いった (行く, 往く).
+  // A word printed in kana reads as it is printed (ばてて, whose entry says バテる). A reading without the kana the form is
+  // built on (高い read たっけー) cannot be given the ending: '' says no reading, where leaving it out would say the word's
+  const kana = kataToHira(read);
+  const last = form.startsWith(word) ? '' : word.slice(-1);
+  const ending = form.slice(word.length - last.length);
+  const stem = ending.startsWith('っ') && kana.endsWith('ゆく') ? `${read.slice(0, -2)}い` : read.slice(0, read.length - last.length);
+  const reading = kana === kataToHira(word) ? form : read && kana.endsWith(kataToHira(last)) ? stem + ending : '';
+  openSlip({ t: 'word', id: word, reading: read, ...(page.seq ? { seq: page.seq } : {}) }, {
+    anchor, focus, entry: false, readingVisible: () => true,
+    look: { label: form, surface: form, reading, ...(gloss ? { gloss, glossLang: 'en' } : {}) },
+    note: tx(`${word}の${ja}`, `${word} · ${ja} · ${en}`),
+  });
+}
+
 function renderConjugation(sheet, word, pos) {
   // a verb with forms of its own (ある, くれる, なさる, する) has no table rather than one with a wrong form in it
   if (/(?:ある|有る|在る|ゆく)$/.test(word) || /v1-s|v5aru|v5r-i|v5uru|vs-i/.test(pos)) return;
@@ -3278,13 +3310,20 @@ function renderConjugation(sheet, word, pos) {
   formsLabel.dataset.sec = 'forms';
   sheet.append(formsLabel);
   const table = el('div', 'conj-table');
+  // a second table on one page names its buttons apart, so a return finds the one that was touched
+  const nth = sheet.querySelectorAll('.conj-table').length;
   for (const [ja, en, form] of rows) {
     const row = el('div', 'conj-row');
     const label = el('span', 'conj-label');
     label.append(document.createTextNode(ja));
     if (bi()) label.append(el('span', 'conj-en', en));
     row.append(label);
-    row.append(el('span', 'conj-form', form));
+    const button = el('button', 'conj-form', form);
+    if (nth) button.classList.add(`conj-form-${nth + 1}`);
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', (event) => openPrintedForm(button, [ja, en, form], word, pos, event.detail === 0));
+    row.append(button);
     table.append(row);
   }
   sheet.append(table);
