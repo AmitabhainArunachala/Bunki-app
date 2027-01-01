@@ -91,7 +91,7 @@ function session(storage = new Map(), opt = {}) {
     TextEncoder,
     srsKey: (t, id) => t + ':' + id,
     dayKey: () => 'fixed',
-    studyDayKey: () => 'fixed',
+    studyDayKey: srsCore.dayOf,
     srsDueNow: (card, now) => srsCore.servable({ ...card, due: new Date(card.due) }, now),
     srsWordRests: () => false,
     srsNewCards: (rows) => rows,
@@ -241,6 +241,42 @@ test('scope and signature still bind restore. Stale, suspended, paired and out-o
   crossed.setNow(T + 10 * M);
   assert.ok(!crossed.boot().early);
 });
+for (const hour of [0, 4]) {
+  const keep = hour === 0;
+  for (const revealed of [false, true]) {
+    test(`pending cloze at local ${hour}:00, revealed=${revealed}`, async () => {
+      const boundary = new Date(2027, 0, 1, hour).getTime();
+      const start = boundary - 1000;
+      const at = (time, storage) => {
+        const f = session(storage);
+        for (const card of Object.values(f.S.srs)) {
+          card.due = new Date(start + (Date.parse(card.due) - T)).toISOString();
+        }
+        f.setNow(time);
+        return f;
+      };
+      const saved = at(start).choose({ cloze: true, revealed });
+      // Even a source warmed before the boundary must be checked again on restore.
+      const warm = at(start, new Map(saved));
+      assert.equal(await warm.api.preparePendingReviewOnBoot(), true);
+      warm.setNow(boundary + 1000);
+      assert.equal(warm.boot()?.attemptId ?? null, keep ? 'synthetic-attempt' : null);
+
+      const next = at(boundary, saved);
+      assert.equal(await next.api.preparePendingReviewOnBoot(), keep);
+      assert.deepEqual(next.reads, keep ? ['chosen'] : []);
+      const rv = next.boot();
+      if (keep) {
+        assert.equal(rv?.attemptId, 'synthetic-attempt');
+        assert.equal(rv.revealed, revealed);
+        assert.equal(rv.clozeSnapshot.tokens[0].b, 'chosen');
+      } else {
+        assert.equal(rv ?? null, null);
+        assert.equal(saved.size, 0);
+      }
+    });
+  }
+}
 test('cold cloze prewarm and resume find the same early card despite a new due item', async () => {
   const f = session(session().choose({ cloze: true }));
   f.addDue();

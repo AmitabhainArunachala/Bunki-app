@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
+import { studyDayKey } from '../prototypes/corridor/modules/study-day.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
@@ -59,6 +60,7 @@ function open(storage, shelf, examples = [], { cold = false, paired = false } = 
     exampleBank: new Map(cold ? [] : [[task.id, examples]]),
   };
   const ctx = program.runInNewContext({
+    studyDayKey,
     structuredClone,
     TextEncoder,
     Date,

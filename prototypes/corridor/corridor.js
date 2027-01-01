@@ -32973,7 +32973,7 @@ function pendingReviewKey(value) {
 function pendingReviewDay(ts) {
   const date = new Date(Number(ts));
   if (!Number.isFinite(date.getTime())) return null;
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  return studyDayKey(date);
 }
 function reviewSrsSignature(item) {
   if (!item) return null;

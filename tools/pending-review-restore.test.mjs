@@ -5,6 +5,7 @@ const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
 import { Script } from 'node:vm';
+import { studyDayKey } from '../prototypes/corridor/modules/study-day.mjs';
 
 // Run from the repo root. Two isolated contexts share only synthetic persisted bytes.
 // Use the real save, boot, answer presentation, grade admission and commit functions.
@@ -73,6 +74,7 @@ function session(queue, storage = new Map(), options = {}) {
   };
   const before = JSON.stringify(S.srs);
   const api = program.runInNewContext({
+    studyDayKey,
     S,
     srsCore: {},
     recordEpoch: 7,
@@ -297,6 +299,8 @@ for (const [label, fields] of Object.entries({
   'blank identity': { attemptId: ' ' },
   'nonboolean reveal': { revealed: 'false' },
   'inactive review': { active: false },
+  'out-of-range date': { savedAt: Number.MAX_VALUE },
+  'malformed date': { savedAt: String(clock) },
   'foreign scope': { scopeKeys: ['kanji:other'] },
 })) {
   test('invalid or inapplicable record cannot render — ' + label, () => {

@@ -8,6 +8,7 @@ import { runInNewContext } from 'node:vm';
 const root = resolve('prototypes/corridor');
 const src = readFileSync(resolve(root, 'corridor.js'), 'utf8');
 const { reviewFrontVoice } = await import(pathToFileURL(resolve(root, 'modules/card-audio.mjs')));
+const { studyDayKey } = await import(pathToFileURL(resolve(root, 'modules/study-day.mjs')));
 const studyHost = readFileSync(resolve(root, 'modules/study-host.mjs'), 'utf8');
 function fn(name, text = src) {
   const i = text.indexOf('function ' + name + '('),
@@ -105,6 +106,7 @@ function fixture(opt = {}, storage = new Map()) {
     tokens: opt.context && !opt.pending && !opt.failed ? token.tokens : null,
   };
   const ctx = {
+    studyDayKey,
     S,
     D: { passages: [source], exampleDesk: { ready: () => true } },
     document: { hidden: false, querySelector: () => face, getElementById: speaker },
