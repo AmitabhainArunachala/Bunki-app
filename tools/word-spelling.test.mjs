@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { fakeDocument } from './support/fake-dom.mjs';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
+import { lessonWithdrawals } from '../prototypes/corridor/modules/learning-map.mjs';
 import { studyDayKey } from '../prototypes/corridor/modules/study-day.mjs';
 
 const source = (file) => readFileSync(new URL(file, CORRIDOR), 'utf8');
@@ -40,7 +41,7 @@ const app = new Script(
     declarations('modules/learner.mjs', 'meRevoked meCameHome'),
     declarations(
       'modules/word-entry.mjs',
-      'keptWordProjection listReading listGloss listToMarkdown wordPresentationKey roomContextSpread',
+      'keptWordProjection keptStarWhy listReading listGloss listToMarkdown wordPresentationKey roomContextSpread',
     ),
     declarations(
       'modules/study-host.mjs',
@@ -66,6 +67,7 @@ function session(taken, storage = new Map()) {
     document,
     el,
     studyDayKey,
+    lessonWithdrawals,
     tx: (_, en) => en,
     owns: Object.hasOwn,
     render: noop,
@@ -109,6 +111,38 @@ function session(taken, storage = new Map()) {
   app.runInNewContext(context);
   return context;
 }
+
+test('the kept star forgets only the withdrawn miss from review or a drill', () => {
+  const a = session(['学校', '電話'].map((id) => ({ t: 'word', id, label: id })));
+  const key = 'word:学校';
+  const other = 'word:電話';
+  const t = Date.now() - 100;
+  Object.assign(a, {
+    TODAY_SKY_MISS_DAYS: 7,
+    notYetMarks: () => [{ id: '学校' }],
+    todaySkyWhy: (reason, detail) => [reason, detail?.at],
+  });
+  const why = (id = '学校') => a.keptWordProjection(a.S).find((row) => row.id === id).why;
+  a.S.revlog = [
+    [t, key, 1],
+    [t + 1, other, 1],
+  ];
+  assert.deepEqual(why(), ['missed', t]);
+  a.S.revlog.push([t + 2, key, 0, 0]);
+  assert.deepEqual(why(), ['unknown', undefined]);
+  assert.deepEqual(why('電話'), ['missed', t + 1]);
+  a.S.obslog = [
+    [t + 3, 'dojo', key, 1],
+    [t + 4, 'dojo', key, 1],
+    [t + 5, 'dojo', other, 1],
+  ];
+  assert.deepEqual(why(), ['missed', t + 4]);
+  a.S.obslog.push([t + 6, 'dojo', key, 0]);
+  assert.deepEqual(why(), ['missed', t + 3]);
+  a.S.obslog.push([t + 7, 'dojo', key, 0]);
+  assert.deepEqual(why(), ['unknown', undefined]);
+  assert.deepEqual(why('電話'), ['missed', t + 5]);
+});
 
 test('lists, Me and sky keep the waiting word without a guessed reading', () => {
   const [id, caption] = examples[0];

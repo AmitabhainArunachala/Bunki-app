@@ -167,6 +167,7 @@ import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from
 import { readRecordDrafts } from './learner.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
 import { learningItemNode, markCardMore } from './study-host.mjs';
+import { lessonWithdrawals } from './learning-map.mjs';
 import { endOfStudyDay } from './study-day.mjs';
 import { canonicalAiBaseUrl } from './teacher.mjs';
 import { voiceForRole } from './voice.mjs';
@@ -181,6 +182,7 @@ function keptWordProjection(record) {
   for (const list of Object.values(record.lists || {})) for (const row of list || []) remember(row);
   // Hfix-2b · X-1 — the not-yet marks are gathered once for the whole shelf, not once per word
   const notYet = new Set(notYetMarks(record).map((mark) => mark.id));
+  const reasons = {}; // share the log scan across this projection only
   const now = Date.now();
   return [...words.values()].map(row => {
     const identity = wordCardIdentity(record, row.id);
@@ -191,7 +193,7 @@ function keptWordProjection(record) {
     return { key, id: row.id, label: caption?.word || row.label || row.id, identity,
       reading: identity.reading || answer?.reading || '', status: answer?.status || 'unavailable', answer,
       // why this word's star stands in the 宙 sky; '' when the record holds no reason
-      why: keptStarWhy(record, row.id, now, notYet) };
+      why: keptStarWhy(record, row.id, now, notYet, reasons) };
   }).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
 
@@ -1140,18 +1142,20 @@ function savedRecordNoteDraft(key) {
     baselineText: typeof basis?.baselineText === 'string' ? basis.baselineText : null };
 }
 
-function keptStarWhy(record, id, now = Date.now(), notYet = null) {
+function keptStarWhy(record, id, now = Date.now(), notYet = null, reasons = {}) {
   if (!nonEmptyString(id)) return '';
   const skey = srsKey('word', id);
   const since = now - TODAY_SKY_MISS_DAYS * 86400000;
   // 1 · missed lately: the review log's Again, and a practice or test answer wrong
   let miss = null;
   const later = (row, test) => { if (!miss || row[0] > miss.at) miss = { at: row[0], test }; };
-  for (const row of record.revlog || []) {
-    if (Array.isArray(row) && row[1] === skey && row[2] === 1 && row[0] >= since) later(row, false);
+  reasons.withdrawals ??= lessonWithdrawals(record.revlog || [], record.obslog || []);
+  const { undone, struck } = reasons.withdrawals;
+  for (const [i, row] of (record.revlog || []).entries()) {
+    if (Array.isArray(row) && !undone.has(i) && row[1] === skey && row[2] === 1 && row[0] >= since) later(row, false);
   }
-  for (const row of record.obslog || []) {
-    if (!Array.isArray(row) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
+  for (const [i, row] of (record.obslog || []).entries()) {
+    if (!Array.isArray(row) || struck.has(i) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
     if (row[3] === 1 && row[2] === skey) later(row, row[1] === 'mock');
   }
   if (miss) return todaySkyWhy('missed', miss);
