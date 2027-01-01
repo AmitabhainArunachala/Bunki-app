@@ -145,6 +145,13 @@ const handsOver = (r) =>
   r.request().url().endsWith('/word-entries/shared/mount.mjs')
     ? r.fulfill({ contentType: 'text/javascript', body: `export ${HANDS_OVER}` })
     : r.continue();
+/** The page's bar is a strip at the upper edge: one touch on its handle brings it down, with the app's own Save in it. */
+const STRIP = '#sheet > .sheet-bar > .drop-bar';
+const bringDown = async (page) => {
+  await page.locator(`${STRIP} .handle`).click();
+  await page.locator(`${STRIP} .down [data-go="save"]`).waitFor();
+  await page.waitForTimeout(350); // its motion is a quarter of a second
+};
 const box = (page, selector) =>
   page.evaluate((selector) => {
     const r = document.querySelector(selector)?.getBoundingClientRect();
@@ -164,7 +171,11 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   });
 
   /** Opens the app on a clean record, then `use`. `route` may change what it is served. */
-  async function visit(size, use, { look = '', query = '', route = null, voice = false } = {}) {
+  async function visit(
+    size,
+    use,
+    { look = '', query = '', route = null, voice = false, first = false } = {},
+  ) {
     const context = await browser.newContext({
       viewport: SIZES[size],
       hasTouch: size === 'phone',
@@ -180,12 +191,17 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       if (voice)
         await context.route('**/api/voice-route.json', (r) => r.fulfill({ json: { voice: true } }));
       await context.addInitScript(listen);
-      await context.addInitScript((look) => {
-        if (!window.location.origin.startsWith('http')) return;
-        window.localStorage.setItem('kairo-ui-lang', 'bi');
-        if (look) window.localStorage.setItem('kairo-theme', look);
-        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-      }, look);
+      await context.addInitScript(
+        ([look, first]) => {
+          if (!window.location.origin.startsWith('http')) return;
+          // the strip has shown itself on this device before
+          if (!first) window.localStorage.setItem('bunki.entry.bar', '1');
+          window.localStorage.setItem('kairo-ui-lang', 'bi');
+          if (look) window.localStorage.setItem('kairo-theme', look);
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        },
+        [look, first],
+      );
       const page = await context.newPage();
       page.setDefaultTimeout(30_000);
       page.on('pageerror', (e) => errors.push(e.message));
@@ -208,7 +224,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     SHOTS && page.screenshot({ path: join(SHOTS, `${name}-${title}.png`) });
 
   it.each(['phone', 'mac'])(
-    'fills the word page under the bar, with the one Save and no other study button, on a %s',
+    'fills the word page, with the one Save and no other study button, on a %s',
     async (size) => {
       await visit(size, async (page, open) => {
         await open('犬');
@@ -220,15 +236,30 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
             'いぬan invented dog',
           );
         const host = await box(page, '#sheet > .art-entry');
-        const bar = await box(page, '#sheet > .sheet-bar');
         expect(host.left).toBeLessThan(1);
         expect(host.width).toBeGreaterThan(SIZES[size].width - 2);
-        // on a phone the thread of rooms stands between the bar and the entry
-        const thread = size === 'phone' ? await box(page, '#sheet > .scale-thread') : null;
-        expect(Math.abs(host.top - (thread ?? bar).bottom)).toBeLessThan(2);
+        // on a phone nothing stands above it any more, neither the bar's line nor the thread of rooms; on a Mac this sample
+        // has its line of parts inside the paper, so the page keeps its bar
+        const bar = size === 'mac' ? await box(page, '#sheet > .sheet-bar') : { bottom: 0 };
+        expect(Math.abs(host.top - bar.bottom)).toBeLessThan(2);
+        if (size === 'phone')
+          expect(await page.locator('#sheet > .scale-thread').isVisible()).toBe(false);
+        else expect(bar.bottom).toBeGreaterThan(40);
         expect(Math.abs(host.bottom - SIZES[size].height)).toBeLessThan(2);
         expect(await page.locator('#sheet > .ws-footer-frame').isVisible()).toBe(false);
-        expect(await page.locator('#sheet-take').isVisible()).toBe(true);
+        // one Save: the app's own in its bar, or the strip's after one touch on the handle
+        expect(await page.locator('#sheet-take').isVisible()).toBe(size === 'mac');
+        expect(await page.locator(STRIP).count()).toBe(size === 'mac' ? 0 : 1);
+        if (size === 'phone') {
+          await bringDown(page);
+          await shot(page, 'phone-strip');
+          const save = await page.locator(`${STRIP} [data-go="save"]`).boundingBox();
+          expect(save.y).toBeGreaterThanOrEqual(0);
+          expect(save.y + save.height).toBeLessThan(80);
+          expect(await box(page, '#sheet > .art-entry')).toEqual(host);
+          await page.keyboard.press('Escape');
+          await page.locator(`${STRIP} .handle[aria-expanded="false"]`).waitFor();
+        }
         // on a phone the pictures end where the strip begins: it covers nothing
         if (size === 'phone') {
           const [wall, strip] = await page.evaluate(() => {
@@ -318,6 +349,15 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await page.locator('#sheet > .art-entry #old').click();
       await page.locator('#sheet .dictionary-senses').first().waitFor();
       expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(false);
+      // the old page has its whole bar again, and the strip is gone with everything it changed
+      expect(await page.locator(STRIP).count()).toBe(0);
+      expect(await page.locator('#sheet-take').isVisible()).toBe(true);
+      expect(
+        await page.evaluate(() => {
+          document.querySelector('#sheet-take').focus();
+          return document.activeElement?.id;
+        }),
+      ).toBe('sheet-take');
       await shot(page, 'phone-old');
       await page.locator('#sheet .sheet-art-toggle').click();
       await stands(page);
@@ -329,7 +369,8 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     await visit('phone', async (page, open) => {
       await open('犬');
       await stands(page);
-      await page.locator('#sheet-take').click();
+      await bringDown(page);
+      await page.locator(`${STRIP} [data-go="save"]`).click();
       const menu = page.locator('#vocabulary-list-popover');
       await menu.getByText('New list…').click();
       await menu.locator('input[type="text"]').fill('Dogs');
@@ -337,10 +378,31 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await page.waitForFunction(() =>
         document.querySelector('#sheet-take')?.textContent.includes('Dogs'),
       );
+      // and the strip says so by itself, at rest as well
+      await page.locator(`${STRIP} .is-kept .ribbon.gold`).waitFor({ state: 'attached' });
       await stands(page);
       expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
       await shot(page, 'phone-saved');
     });
+  }, 90_000);
+
+  it('comes down by itself the first time, goes up again and stays up from then on', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.locator(`${STRIP} .handle[aria-expanded="true"]`).waitFor();
+        await page.locator(`${STRIP} .handle[aria-expanded="false"]`).waitFor();
+        await open('進む');
+        await stands(page, 'susumu');
+        for (let i = 0; i < 20; i += 1) {
+          expect(await page.locator(`${STRIP} .handle[aria-expanded="true"]`).count()).toBe(0);
+          await page.waitForTimeout(100);
+        }
+      },
+      { first: true },
+    );
   }, 90_000);
 
   it('Back from another word finds the pictures where they were left', async () => {
@@ -408,6 +470,8 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         const seat = await door.boundingBox();
         await page.mouse.click(seat.x + seat.width / 2, seat.y + seat.height / 2);
         await stands(page, 'susumu');
+        // the page was built ahead and is only put on the screen now: its strip stands there all the same
+        await expect.poll(() => page.locator(STRIP).count()).toBe(1);
         const at = await page.evaluate(() => window.__left);
         expect(at.scroll, 'the article is scrolled, so there is a line to lose').toBeGreaterThan(
           100,

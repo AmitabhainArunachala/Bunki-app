@@ -67,6 +67,7 @@ export function supplementalGates(out) {
         'scripts/ci/course-alternatives.node.mjs',
         'scripts/ci/dictionary-okurigana.node.mjs',
         'scripts/ci/dictionary-radicals.node.mjs',
+        'scripts/ci/drop-bar.node.mjs',
         'scripts/ci/early-review.node.mjs',
         'scripts/ci/earned-index.node.mjs',
         'scripts/ci/earned.node.mjs',

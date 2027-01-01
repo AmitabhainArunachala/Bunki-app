@@ -135,6 +135,7 @@ const SHELL = [
   'modules/study-day.mjs',
   'modules/app-update.mjs',
   'modules/art-entry.mjs',
+  'modules/drop-bar.mjs',
   'modules/entry-words.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',

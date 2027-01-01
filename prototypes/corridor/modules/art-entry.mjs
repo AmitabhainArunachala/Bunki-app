@@ -47,6 +47,7 @@ export function createArtEntries({
   const words = new Map(); // slug -> Promise of its entry
   const here = new Map(); // slug -> the entry, once it has arrived
   let parts = null;
+  let bar = null; // the page's bar as a strip that drops down (drop-bar.mjs); until it is there the app's own bar stands
 
   const get = async (path, as) => {
     const r = await fetch(home + path);
@@ -92,6 +93,7 @@ export function createArtEntries({
     style.dataset.artEntry = '';
     style.textContent = STYLE;
     document.head.append(style);
+    import('./drop-bar.mjs').then((m) => { bar = m.createDropBar({ tx, keep }); document.querySelectorAll('#sheet[data-art]').forEach(bar); }).catch(() => {});
     (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => { common().catch(() => {}); });
     arrived();
   }).catch(() => { /* no entries here */ });
@@ -106,6 +108,7 @@ export function createArtEntries({
   const show = (sheet, node, value) => {
     const s = stateOf(node);
     sheet.dataset.art = s.off ? 'off' : value;
+    bar?.(sheet);
   };
   /** Between the entry and the page as it was: "Old page" is the entry's last line, "Art page" stands in the old page's
    * foot. Both pages stand in the document, so nothing is drawn again. */
@@ -130,6 +133,7 @@ export function createArtEntries({
   };
   const leave = (sheet) => {
     delete sheet.dataset.art;
+    bar?.(sheet);
     sheet.querySelector('.ws-actions-row > .sheet-art-toggle')?.remove();
     sheet.querySelector(':scope > .art-entry')?.remove();
   };

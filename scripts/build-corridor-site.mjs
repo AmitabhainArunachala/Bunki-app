@@ -155,6 +155,7 @@ try {
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
     'modules/art-entry.mjs',
+    'modules/drop-bar.mjs',
     'modules/entry-words.mjs',
     'modules/read-selection.mjs',
     'modules/voice-tone.mjs',
