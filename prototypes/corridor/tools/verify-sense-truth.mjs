@@ -252,6 +252,7 @@ const SIDECAR = Object.freeze([
   fx('発, from (大学発, 362)', 'mext:b_menu-houdou-2025-mext_00009', 362, '発', '1477120', 1, 'departing from ...'),
   fx('月, a month (同じ月)', 'bunki-read-n3-felt-prices', 196, '月', '1255430', 1, 'Moon'),
   fx('性, sex (性の象徴)', 'bunki-read-n2-shoten-ganesha', 452, '性', '1375260', 2, 'nature (of a person)'),
+  fx('中, the middle (「中」は、単なる中央ではなく)', 'bunki-essay-n1-nakaima-time-theory', 286, '中', '1423310', 2, 'inside'),
 ]);
 // Grok's rows whose right sense leads with a misleading gloss: the sidecar's row names the gloss the slip leads with
 // (leads: the glosses that carry his meaning); the sense's own first gloss is never the meaning line
@@ -261,7 +262,6 @@ const GLOSSED = Object.freeze([
   // (発 in 大学発 led with "departing from ..."; Grok 2029 asks "sent from" — SIDECAR)
   // Grok 2029: 中 the middle, 摯実につく to adhere, コミュニケーションをとる to take (a measure)
   fx('中, the middle (「天」「中」「主」)', 'bunki-essay-n1-first-versus-supreme', 74, '中', '1620400', 0, 'medium (size)', { leads: [2] }),
-  fx('中, the middle (「中」は、単なる中央ではなく)', 'bunki-essay-n1-nakaima-time-theory', 286, '中', '1620400', 0, 'medium (size)', { leads: [2] }),
   fx('つく, to adhere (摯実につかなければ)', 'aozora:000772-1', 899, 'つか', '1495740', 0, 'to be attached', { leads: [2] }),
   fx('とる, to take (コミュニケーションをとる)', 'govonline:article-202609-radio-3741', 92, 'とる', '1326980', 3, 'to have (e.g. lunch)', { leads: [1], wrong: '2021030' }),
 ]);
