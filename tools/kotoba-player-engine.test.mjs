@@ -45,43 +45,148 @@ const firstGood = () => grade(fsrsApi, scheduler, emptyState('demo'), 'c1', RATI
 // Keep delivering the original pointer's events even after the player has replaced its card.
 const swipeSource = corridorDeclarations('decks/player/mount.js', ['attachSwipe', 'cardMode']);
 function startSwipe(mode) {
-  const handlers = {};
-  const face = {
-    isConnected: true,
-    style: {},
-    dataset: {},
-    addEventListener(type, handler) {
-      handlers[type] = handler;
+  const listeners = new Map();
+  const ownerDocument = {
+    addEventListener: (type, handler) => listeners.set(type, handler),
+    removeEventListener: (type, handler) => {
+      if (listeners.get(type) === handler) listeners.delete(type);
     },
-    setPointerCapture() {},
   };
-  const ui = { queue: ['c1', 'c2'], pos: 0 };
+  const ui = { queue: ['c1', 'c2'], pos: 0, screen: 'study', shown: 'null', revealed: true };
   const answers = [];
-  vm.runInNewContext(`${swipeSource}\nattachSwipe(face)`, {
-    face,
+  const box = vm.createContext({
     ui,
-    ctx: { prefs: { mode }, index: engine.indexDeck(deck) },
     motionOk: () => true,
     RATINGS,
     commit: (rating) => answers.push([ui.queue[ui.pos], rating]),
     next: (direction) => answers.push([ui.queue[ui.pos], direction]),
   });
+  vm.runInContext(swipeSource, box);
+  function draw() {
+    if (box.ctx) {
+      box.ctx.root.isConnected = false;
+      box.ctx.root.querySelector('#kp-card').isConnected = false;
+    }
+    const face = {
+      ownerDocument,
+      isConnected: true,
+      style: {},
+      dataset: { card: ui.queue[ui.pos] },
+      handlers: {},
+      addEventListener(type, handler) {
+        this.handlers[type] = handler;
+      },
+      setPointerCapture() {},
+    };
+    const root = { isConnected: true, querySelector: () => face };
+    box.ctx = { root, prefs: { mode }, index: engine.indexDeck(deck) };
+    box.attachSwipe(face);
+    return face;
+  }
+  const face = draw();
+  const { handlers } = face;
   const event = { pointerId: 1, target: face, clientX: 150, clientY: 10 };
   handlers.pointerdown(event);
   return {
     face,
     answers,
-    move(dx) {
+    listeners,
+    ui,
+    draw,
+    move(dx, target = face) {
       event.clientX = 150 + dx;
-      handlers.pointermove(event);
+      target.handlers.pointermove(event);
     },
-    release: () => handlers.pointerup(event),
+    release: (target = face) => target.handlers.pointerup(event),
     replace() {
-      face.isConnected = false;
       ui.pos++;
+      draw();
     },
   };
 }
+
+it('a language redraw keeps a full swipe on the same showing', () => {
+  for (const mode of ['read', 'choice']) {
+    const swipe = startSwipe(mode);
+    swipe.move(130);
+    swipe.draw();
+    swipe.release();
+    expect(swipe.answers).toEqual([['c1', mode === 'choice' ? 'good' : RATINGS.good]]);
+  }
+});
+
+it('a drag can finish on the redrawn face but can answer only once', () => {
+  for (const mode of ['read', 'choice']) {
+    const swipe = startSwipe(mode);
+    swipe.move(-50);
+    const fresh = swipe.draw();
+    swipe.move(-130, fresh);
+    expect(fresh.dataset.swipe).toBe('again');
+    swipe.release(fresh);
+    swipe.release();
+    expect(fresh.dataset.swipe).toBe('');
+    expect(swipe.answers).toEqual([['c1', mode === 'choice' ? 'again' : RATINGS.again]]);
+  }
+});
+
+it('losing capture on redraw still handles a lift or cancellation outside the card', () => {
+  for (const end of ['pointerup', 'pointercancel']) {
+    const swipe = startSwipe('read');
+    swipe.move(130);
+    swipe.draw();
+    swipe.listeners.get(end)({ pointerId: 1 });
+    expect(swipe.listeners.size).toBe(0);
+    swipe.release();
+    expect(swipe.answers).toEqual(end === 'pointerup' ? [['c1', RATINGS.good]] : []);
+  }
+});
+
+it('a still connected face cannot answer once its queue entry changes', () => {
+  const swipe = startSwipe('read');
+  swipe.move(120);
+  swipe.ui.queue[0] = 'c2';
+  swipe.release();
+  expect(swipe.answers).toEqual([]);
+});
+
+it('leaving the deck without a replacement cancels a pending swipe', () => {
+  for (const mode of ['read', 'choice']) {
+    const swipe = startSwipe(mode);
+    swipe.move(120);
+    swipe.face.isConnected = false;
+    swipe.release();
+    expect(swipe.answers).toEqual([]);
+  }
+});
+
+it('a move for an earlier showing cannot drag the restored card', () => {
+  const swipe = startSwipe('read');
+  swipe.move(60);
+  swipe.ui.queue = [...swipe.ui.queue];
+  const fresh = swipe.draw();
+  swipe.move(120);
+  swipe.move(120, fresh);
+  swipe.release(fresh);
+  swipe.release();
+  expect(fresh.style.transform).toBeFalsy();
+  expect(fresh.dataset.swipe).toBeFalsy();
+  expect(swipe.answers).toEqual([]);
+});
+
+it('an old swipe cannot answer the same card when it returns after Again or undo', () => {
+  for (const mode of ['read', 'choice']) {
+    for (const undo of [false, true]) {
+      const swipe = startSwipe(mode);
+      swipe.move(120);
+      // settle builds a new queue. Undo restores a copy, even at the original position.
+      swipe.ui.queue = undo ? [...swipe.ui.queue] : ['c1', 'c2', 'c1'];
+      swipe.ui.pos = undo ? 0 : 2;
+      swipe.draw();
+      swipe.release();
+      expect(swipe.answers).toEqual([]);
+    }
+  }
+});
 
 it('a swipe released after replacement cannot grade the next card', () => {
   const swipe = startSwipe('read');
