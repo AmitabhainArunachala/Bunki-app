@@ -3121,13 +3121,14 @@ function findExamples(id, cap = 4, node = null, matches = null, locked = null) {
   const identity = node ? exampleIdentity(id, node) : null;
   for (const p of D.passages) {
     if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
+    const boundaries = Array.isArray(p.paras) ? new Set(p.paras) : null;
     let sentence = [];
     let start = 0;
     let hit = -1;
     for (const [index, t] of p.tokens.entries()) {
       sentence.push(t);
       if (hit < 0 && (matches ? matches(t) : identity ? exampleTokenIsWord(t, identity) : t.c && t.b === id)) hit = sentence.length - 1;
-      if (['。', '！', '？'].includes(t.s)) {
+      if (boundaries?.has(index + 1) || ['。', '！', '？'].includes(t.s)) {
         if (hit >= 0) offer({ tokens: sentence, targetOffset: hit, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
         sentence = [];
         start = index + 1;

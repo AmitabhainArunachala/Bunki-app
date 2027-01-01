@@ -3,6 +3,7 @@ import { calendarSlots, calendarView, calendarPress, calendarMember } from './mo
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
+import { sha256 } from './modules/nihongo-speech/schema/event.mjs'; import { teacherContextCanonicalText } from './teacher-context.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
@@ -36,7 +37,7 @@ import { lessonWithdrawals } from './modules/learning-map.mjs';
 import { addDevicePart, besideNote, importGuide, leftNote, personalCollectionsEmptyForAdoption, personalPort, putDevicePart, readDevicePart, refusalNote, roomPort, unkeptNote } from './modules/device-copy.mjs';
 import { appendReviewEnglish, appendReviewNotes, appendSavedNotes, learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, focusReviewResponse, paintRoomScaleThread, readerLine, refreshScaleOrigin, guardWordOpen, replaceWordWeb, mustShowHeight, roomForCard, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
-import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
+import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, keptTutorWord, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
@@ -14147,7 +14148,7 @@ function readerSentenceRow(node, index, sourceEnd = index) {
   keepRow.dataset.saveRow = '';
   const keep = saveOne({
     id: 'reader-context-save', cls: 'mini-sentence-keep', label: tx('この文', 'this sentence'), home: ['先生のページ', 'Tutor page'], 
-    saved: () => sentenceKept(node),
+    saved: () => sentenceKept(node, sha256, teacherContextCanonicalText),
     // P3-5 · its Save says "Saved in Tutor page ✓" itself: no toast over the text he is reading repeats it (a failure
     // still says why)
     keep: () => (recordWritable() ? sendSentenceToTutor(node, false, () => keep.isConnected, say, { sayKept: false }) : false),
@@ -14229,10 +14230,10 @@ async function sendSentenceToTutor(node, discuss, currentSurface, say, { sayKept
     const context = await contextFromTeacherNode(node);
     if (!recordWritable(epoch)) return false;
     const saved = await commitStorePatch((latest) => {
-      const selectedRoot = teacherContextModule.selectTeacherContext(latest.teacherContexts, context);
+      const root = latest.teacherContexts;
+      const selected = teacherContextModule.selectTeacherContext(root, keptTutorWord(node, root, sha256, teacherContextCanonicalText, context, discuss) || context);
       const activate = discuss && currentSurface() && selectionSerial === teacherContextSelectionSerial;
-      return { teacherContexts: activate ? selectedRoot : teacherContextModule.activateTeacherContext(
-        selectedRoot, latest.teacherContexts?.activeRef || null) };
+      return { teacherContexts: activate ? selected : teacherContextModule.activateTeacherContext(selected, root?.activeRef || null) };
     });
     if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
     if (discuss && selectionSerial === teacherContextSelectionSerial) {
@@ -14821,7 +14822,7 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
   if (sentence) {
     // SAVE · the sentence's Save asks too: its one place, the tutor page, picked in the same chooser
     const keep = act('sentence', tx('文を保存', 'Save the sentence'), () => openPlainSaveMenu(anchor, {
-      home: ['先生のページ', 'Tutor page'], label: tx('この文', 'this sentence'), saved: () => sentenceKept(sentence),
+      home: ['先生のページ', 'Tutor page'], label: tx('この文', 'this sentence'), saved: () => sentenceKept(sentence, sha256, teacherContextCanonicalText),
       keep: () => sendSentenceToTutor(sentence, false, stillHere, () => {}) }));
     keep.disabled = !recordWritable();
   }
@@ -20682,17 +20683,17 @@ function kanjiCourseHookLine(outcome) {
   if (outcome?.reason === 'hook-unavailable') return tx(
     'この版ではコースから復習に記録できません。練習は続けられます。', 'Review recording from this course is unavailable in this version. Practice still works.',
   );
-  // lead 1207: the page's help history is full; nothing was graded, and the learner is told why and what restores it
+  // Page history resets on reload.
   if (outcome?.reason === 'review-history-full') return tx(
     'このページで記録できるヘルプの履歴が上限に達しました。復習に記録するには、ページを読み込み直してください。練習はこのまま続けられます。',
     'This page has kept all the help history it can. Reload the page to record reviews again; practice still works.',
   );
-  // rev 3.2 §7.6: with the journey on, a full review day (128 help events, 96 attempts or 32 visits) lifts at the next day
+  // §7.6: daily limits reset the next study day.
   if (outcome?.reason === 'journey-day-full') return tx(
     '今日記録できるヘルプの履歴が上限に達しました。復習への記録は明日また始まります。練習はこのまま続けられます。',
     "Today's help history is full. Review recording starts again tomorrow; practice still works.",
   );
-  // HOOKS r8 §4: every hook refusal shows its one approved line from srs-core, never a text of this view's own
+  // HOOKS r8 §4 uses the approved refusal line.
   const core = typeof srsCore === 'undefined' ? null : srsCore;
   const words = (lang) => core?.refusalWords(outcome?.reason, lang) ?? core?.refusalWords('not-recorded', lang);
   return tx(words('ja') ?? '復習には記録できませんでした。練習は続けられます。', words('en') ?? 'This could not be recorded for review. Practice still works.');
@@ -20700,25 +20701,23 @@ function kanjiCourseHookLine(outcome) {
 async function reportKanjiCourseAttempt(visit, attemptId, choice) {
   const course = window.BunkiKanjiCourse;
   if (S.kanjiCourse !== visit || S.view !== 'lessons' || !recordReady(visit.epoch) ||
-      visit.pending || visit.feedback?.result.attemptId !== attemptId) return;
+      visit.pending || visit.feedback?.result.attemptId !== attemptId || !course.reviewable(visit.run, attemptId)) return;
   visit.hookOutcomes ||= {};
   if (Object.hasOwn(visit.hookOutcomes, attemptId)) return;
   const caller = typeof kanjiReviewCaller === 'undefined' ? null : kanjiReviewCaller;
   if (typeof window.__KAIRO_HOOKS__?.report !== 'function' || !caller) {
-    // M4 Q-16: inside a quest the self-check is still kept, and counts toward it, with no hook to record it
+    // M4 Q-16 keeps the quest self-check without a hook.
     if (typeof kanjiQuestSelfCheck === 'function' && kanjiQuestSelfCheck(visit, attemptId, choice)) return;
     visit.hookOutcomes[attemptId] = { write: false, reason: 'hook-unavailable' };
     render(); return;
   }
   const checkedAt = Date.now();
   visit.run = course.selfCheck(visit.run, attemptId, choice, checkedAt);
-  // M4: the last required self-check settles the bound quests before anything can replace the run
+  // Settle bound quests before replacing the run.
   if (typeof kanjiQuestSettle === 'function') kanjiQuestSettle(visit);
   const candidate = course.hookCandidate(visit.run, attemptId);
   if (!candidate) return;
-  // HOOKS r8: prepare from the retained ledger, then the one caller, which re-checks the retained record and the binding
-  // before it calls the hook at most once; a preparation that fails reaches no hook
-  // rev 3.2 §7: with the journey on, preparation and its dispatch mark are journey writes, made once the visit shows it waits
+  // Prepare once against the retained ledger. A failure reaches no hook.
   const journeyOn = typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES;
   const prepared = journeyOn ? null : kanjiCoursePrepareReview(visit, attemptId, candidate);
   visit.hookOutcomes[attemptId] = { pending: true };
@@ -20921,16 +20920,17 @@ const kanjiQuestLoading = new Map();
 /** Q-26: clear one finished quest still in the pool (owned retirement recovery); a published one leaves the list */
 /** Q-01 / Q-01r beside the course door on the 職業 word page (window 4 1926; W12 1928): one quest per occurrence */
 function kanjiQuestDoor(sheet, node, disabled) {
-  const journey = kanjiQuestFor();
-  const seed = journey && kanjiQuestSeed(node, journey.quest.module);
-  if (!seed) return;
-  if (kanjiQuestStructural(journey)) { sheet.append(el('p', 'fine', kanjiQuestLine('Q-17'))); return; }
-  const goal = journey.quest.module.questFor(journey.lifecycle.inspect().root, seed);
+  const ctx = kanjiQuestFor(), m4 = ctx?.quest.module;
+  const seed = m4 && kanjiQuestSeed(node, m4), old = m4 && kanjiQuestSeed(node, m4, true);
+  if (!seed && !old) return;
+  if (kanjiQuestStructural(ctx)) { sheet.append(el('p', 'fine', kanjiQuestLine('Q-17'))); return; }
+  const { root } = ctx.lifecycle.inspect(), goal = m4.questFor(root, seed) || m4.questFor(root, old);
   const resume = goal?.status === 'unfinished' ? goal : null;
+  if (!seed && !resume) return;
   const door = biLabel('button', 'chip', ...M4_COPY[resume ? 'Q-01r' : 'Q-01']);
   door.type = 'button'; door.id = 'kanji-quest-door'; door.disabled = disabled;
   const epoch = recordEpoch;
-  door.addEventListener('click', () => { if (recordReady(epoch)) kanjiQuestOpen(node, door, seed, resume ? resume.id : null); });
+  door.addEventListener('click', () => { if (recordReady(epoch)) kanjiQuestOpen(node, door, resume?.seed || seed, resume?.id ?? null); });
   sheet.append(door);
 }
 /** the door takes the course's own help path from the page (K-25, §2.1): the objective card, or the quest page to resume */
@@ -21283,9 +21283,7 @@ function renderKanjiCourse(main) {
       main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
       main.append(el('p', 'review-sense', result.correctAnswer ?? prompt.correctAnswer));
     }
-    // Only after a submitted reading has been checked. The course's own
-    // comparison word is not a claim about a particular kanji's pronunciation.
-    // Exclude examples that would preview a different target in this unit.
+    // Only after checking a reading. Never preview another target.
     if (visit.run.schemaVersion === 1 && prompt.kind === 'reading' && result.status === 'wrong') {
       const typed = typeof result.response === 'string' ? result.response.trim() : '';
       if (/^[ぁ-ゖァ-ヶー]{1,24}$/u.test(typed)) {
@@ -21325,6 +21323,9 @@ function renderKanjiCourse(main) {
       }
     }
     if (result.attemptId && ['correct', 'wrong'].includes(result.status)) {
+      const typed = course.reviewable(visit.run, result.attemptId);
+      const refused = typed && typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES &&
+        (visit.journeyRefused || kanjiJourneyFor(visit)?.snapshots.get(result.attemptId)?.refused);
       const outcome = visit.hookOutcomes?.[result.attemptId];
       const inQuest = typeof kanjiQuestBound === 'function' && kanjiQuestBound(visit);
       const hookless = typeof window.__KAIRO_HOOKS__?.report !== 'function' || !(typeof kanjiReviewCaller === 'undefined' ? null : kanjiReviewCaller);
@@ -21333,16 +21334,14 @@ function renderKanjiCourse(main) {
         const status = el('p', 'fine', outcome.pending
           ? tx('復習への記録を確認中…', 'Checking the review write…') : kanjiCourseHookLine(outcome));
         status.id = 'kanji-course-review-status'; status.setAttribute('role', 'status'); main.append(status);
-      } else if (!inQuest && hookless) {
-        main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-      } else {
-        // W12 2000 L1: with no hook, K-20 stays beside Q-16, so the self-check never reads as if it could record
-        if (hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。',
-          'Did you know it?')));
-        if (result.status === 'correct') main.append(button('kanji-course-self-knew', '答えられた・復習に記録', 'I knew it — record for review',
+      } else if (!inQuest && (refused || hookless)) {
+        main.append(el('p', 'fine', kanjiCourseHookLine({ reason: refused || 'hook-unavailable' })));
+      } else if (typed) {
+        if (refused || hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: refused || 'hook-unavailable' })));
+        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。', 'Did you know it?')));
+        if (result.status === 'correct') main.append(button('kanji-course-self-knew', refused || hookless ? '答えられた' : '答えられた・復習に記録', refused || hookless ? 'I knew it' : 'I knew it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'knew')));
-        main.append(button('kanji-course-self-missed', '答えられなかった・復習に記録', 'I missed it — record for review',
+        main.append(button('kanji-course-self-missed', refused || hookless ? '答えられなかった' : '答えられなかった・復習に記録', refused || hookless ? 'I missed it' : 'I missed it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'missed')));
       }
     }
@@ -21358,18 +21357,19 @@ function renderKanjiCourse(main) {
       ? tx('この漢字の学習キーワードを選んでください。', 'Choose the character keyword taught in this unit.')
       : tx('ことば全体の読みを、かなで答えてください。', 'Type the whole word’s reading in kana.')));
     main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
+    const asked = ({ run } = visit) => run.attempts?.[run.cursor]?.attemptId || run, drawn = asked(), owner = drawn.unitId ? prompt.id : drawn; // help renews an old unit's run
     const respond = (action, value) => {
-      if (!current() || visit.feedback || visit.pending) return;
-      // rev 3.2 §7: with the journey on, the answer's snapshot and its feedback are kept before the feedback shows
+      if (!current() || visit.feedback || visit.pending || asked() !== drawn) return;
+      // rev 3.2 §7: journey on: snapshot and feedback are kept before they show
       if (typeof JOURNEY_WRITES !== 'undefined' && JOURNEY_WRITES) {
-        visit.pending = true; visit.draft = ''; render();
-        kanjiJourneyAct(visit, action, value).then((result) => { visit.feedback = { prompt, result }; },
-          () => {}).finally(() => { visit.pending = false; redraw(); });
+        visit.pending = true; render();
+        kanjiJourneyAct(visit, action, value).then((result) => {
+          visit.feedback = { prompt, result }; if (visit.draftOf === owner) visit.draft = '';
+        }, () => {}).finally(() => { visit.pending = false; redraw(); });
         return;
       }
       visit.feedback = { prompt, result: kanjiCourseAct(visit, action, value) };
-      visit.draft = '';
-      redraw();
+      visit.draft = ''; redraw();
     };
     if (prompt.kind === 'meaning') {
       const choices = el('div', 'lesson-options');
@@ -21383,9 +21383,7 @@ function renderKanjiCourse(main) {
       label.htmlFor = 'kanji-course-answer';
       const input = el('input', 'search-field');
       input.id = 'kanji-course-answer'; input.lang = 'ja'; input.autocomplete = 'off'; input.spellcheck = false;
-      // A bare form can stand for several words. Give the intended use in
-      // plain Japanese, with no ruby, gloss, linked lookup or audio. The
-      // bundled source windows are pinned in test-kanji-course-ui.
+      // A bare form can stand for several words. Give its use in plain Japanese: no ruby, gloss, lookup, audio. Pinned in test-kanji-course-ui.
       const context = visit.run.schemaVersion === 1 && ({
         本: '私は本を閉じて、台所へ行きました。',
         人: 'ホームには人がたくさんいました。',
@@ -21402,16 +21400,17 @@ function renderKanjiCourse(main) {
         input.setAttribute('aria-describedby', line.id);
         main.append(line);
       }
+      if (visit.draftOf !== owner) { visit.draftOf = owner; visit.draft = ''; }
       input.maxLength = 200; input.required = true; input.value = visit.draft;
+      const keep = () => { if (input.isConnected !== false && asked() === drawn) visit.draft = input.value; };
       let composing = false;
       input.addEventListener('compositionstart', () => { composing = true; });
-      input.addEventListener('compositionend', () => { composing = false; visit.draft = input.value; });
+      input.addEventListener('compositionend', () => { composing = false; keep(); });
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (composing || event.isComposing)) event.preventDefault();
       });
-      input.addEventListener('input', () => { visit.draft = input.value; });
-      const submit = biLabel('button', 'take', '答えを確認', 'Check reading');
-      submit.type = 'submit';
+      input.addEventListener('input', keep);
+      const submit = biLabel('button', 'take', '答えを確認', 'Check reading'); submit.type = 'submit';
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (input.value.trim() && !composing && !event.isComposing) respond('answer', input.value);
@@ -24280,7 +24279,7 @@ function renderTeacherDoor(container, getNode, { quoted = true } = {}) {
   const selectedNow = () => (typeof getNode === 'function' ? getNode() : getNode);
   const keepSentence = saveOne({
     cls: 'teacher-save', label: tx('この文', 'this sentence'), home: ['先生のページ', 'Tutor page'], 
-    saved: () => sentenceKept(selectedNow()),
+    saved: () => sentenceKept(selectedNow(), sha256, teacherContextCanonicalText),
     keep: async () => {
       const selected = selectedNow();
       if (!selected || !recordWritable()) return false;
@@ -32583,7 +32582,7 @@ function hookCardFacts(latest, item, key, word = null) {
 /** HOOKS r8: the one help-relevance policy (W3's rule and catalog version, rebound to R2 with this branch's srs-core; the
  * version hashes the catalog's pinned files, not the head) whose annotations may exempt help from the cap. It lives here,
  * not in srs-core, because the catalog pins srs-core's bytes */
-const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:dcb5b671b9b160bf33484b7854e343cae68c121bfc2f4790d54611158a03de0a';
+const HELP_RELEVANCE_POLICY = 'w3-help-relevance-r8-v1:786d0ac683aca4705212b08922b5563fdc7e751c76f34a026e4e2890d56a8eba';
 /** the admitted relevance rule: W3's module (help-relevance.mjs, byte-identical to W3's relevance.mjs) over srsCore with the
  * shipped catalog (data/help-relevance-catalog.json, whose pins a Node test checks against these sources). Null when it
  * cannot be installed: an annotated candidate is then refused, and the course prepares unannotated ones (r7's cap) */
@@ -33051,19 +33050,20 @@ function pendingReviewClozeMatches(cloze, record, matches) {
 }
 function pendingReviewClozeCandidates(item, matches, record) {
   const out = [];
-  if (typeof takenContext === 'function') {
-    try { const context = takenContext(item, matches); if (context) out.push(context); } catch { /* no saved context */ }
-  }
-  if (typeof findExamples === 'function') {
-    // the exact face may be a later article or bank row, not the current first match
+  try {
+    const saved = takenContext(item, matches);
+    if (saved) out.push(saved, takenContext(item, matches, true));
+  } catch { /* no saved context */ }
+  try {
     const locked = ex => pendingReviewClozeMatches(ex, record, matches);
-    try { for (const example of findExamples(item.id, 64, null, matches, locked)) out.push(example); } catch { /* no examples */ }
-  }
+    for (const ex of findExamples(item.id, 64, null, matches, locked)) {
+      out.push(ex);
+      if (item.ctx == null && record.src === 'a' && ex.passage && pendingReviewArticleSig(ex.passage) === record.article) out.push(takenContext(item, matches, true, ex));
+    }
+  } catch { /* no examples */ }
   return out;
 }
-/** Rebuild a cloze prompt from the live matching context after a cold boot. The persisted
- * content is never trusted or rehydrated; only the answer-bound matcher and the real passage
- * or example bank can supply the tokens, and only the exact locked fingerprint may survive. */
+/** Rebuild from live tokens only. Require the exact fingerprint even across a paragraph update. */
 function derivePendingCloze(item, promptMode, record) {
   if (!item || item.t !== 'word' || promptMode !== 'cloze' || !record) return null;
   if (typeof savedAnswerFor !== 'function' || typeof reviewTokenMatcher !== 'function') return null;
@@ -33072,11 +33072,8 @@ function derivePendingCloze(item, promptMode, record) {
   if (answer?.status !== 'available') return null;
   try { matches = reviewTokenMatcher(item.id, answer); } catch { return null; }
   if (typeof matches !== 'function') return null;
-  for (const candidate of pendingReviewClozeCandidates(item, matches, record)) {
-    if (!pendingReviewClozeMatches(candidate, record, matches)) continue;
-    return cloneClozeSnapshot(candidate);
-  }
-  return null;
+  const choices = pendingReviewClozeCandidates(item, matches, record);
+  return cloneClozeSnapshot(choices.find(row => pendingReviewClozeMatches(row, record, matches)));
 }
 /** A warm-up may meet a slow local fetch; the boot never waits without a ceiling, and a
  * failure simply leaves the synchronous restore to refuse what it cannot prove. */
@@ -33843,15 +33840,10 @@ function renderReview(main) {
     return;
   }
 
-  // Anki's cloze, fed by the corpus: every other repetition of a word that
-  // lives in real sentences is asked inside one — the blank holds the
-  // word's place, the context does the asking. A context the learner chose
-  // at capture (この文 / 段落) outranks the corpus draw and shows every
-  // time. No hand-made cards; the schedule is the same one card either way.
+  // A saved sentence outranks the alternating draw. Keep it for the answer even if masking leaves no clue.
   let cloze = null;
   let matches = null;
-  // The question side's control stands only on a face known to stay as drawn. One with the word printed while its
-  // sentence is coming (its saved article; second time, the search) may be drawn again with the word blanked.
+  // Wait for a settled face before offering question audio.
   let faceSettled = true;
   if (item.t === 'word') {
     const itemKey = srsKey(item.t, item.id);
@@ -33872,7 +33864,11 @@ function renderReview(main) {
       item?.reading,
       D.dict?.[item?.id]?.r,
     ].filter((r) => typeof r === 'string' && r.trim()))];
-    const safeCloze = (candidate) => Boolean(candidate && !planSafeClozePrompt(candidate.tokens, matches, answerReadings).withhold);
+    const prompt = (c) => planSafeClozePrompt(c.tokens, matches, answerReadings);
+    const safeCloze = (c) => {
+      const plan = c && prompt(c);
+      return plan && (!plan.withhold || (c === cloze && plan.printWord));
+    };
     let clozeWithheld = false;
     const lockedHere = rv.promptItemKey === itemKey && rv.promptMode;
     if (lockedHere && rv.promptMode === 'cloze' && rv.clozeSnapshot) {
@@ -33914,6 +33910,7 @@ function renderReview(main) {
         persistPendingReview(rv);
       }
     }
+    if (cloze && !rv.revealed && prompt(cloze).printWord) cloze = null;
     rv._answerReadings = answerReadings;
     rv._clozeWithheld = clozeWithheld;
   }
@@ -34342,12 +34339,12 @@ function renderBrowse(main) {
   const facts = new Map(S.taken.map((item) => {
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
     const shown = answer?.status === 'available' ? answer : null;
-    // what the search reads: every meaning of a word, and for every other kind the card back
-    // (reviewBack) — 海 answers "sea" and "うみ" — never the no-record placeholder; a grammar or
-    // particle back carries an example after its meaning, which is not searched
+    // what the search reads: every meaning of a word, both of a grammar point, else the card
+    // back (reviewBack) — 海 answers "sea" and "うみ" — never the no-record placeholder or an example
     const back = item.t === 'word' ? null : reviewBack(item);
     const known = back && !back.unrecorded ? back : null;
-    const senses = known ? (['grammar', 'particle'].includes(item.t) ? known.senses.slice(0, 1) : known.senses) : [];
+    const g = item.t === 'grammar' && GRAMMARS().find((row) => row.id === item.id);
+    const senses = g ? [g.mEn, g.mJa] : item.t === 'particle' ? [known?.senses[0]] : known?.senses || [];
     return [item, {
       reading: shown?.reading || '',
       meaning: shown?.meanings?.[0] || '',
@@ -36566,7 +36563,7 @@ function renderCardVariant(container, target) {
   if (source && !source.tokens) ensureArticle(source).then(() => render()).catch(() => {});
   if (source?.tokens) {
     const tokens = source.tokens;
-    const { start, end } = sentenceAround(tokens, target.from.index);
+    const { start, end } = sentenceAround(tokens, target.from.index, source.paras);
     sentenceTokens = tokens.slice(start, end + 1);
     sentence = sentenceTokens.map((t) => t.s).join('');
   }
@@ -36780,7 +36777,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       tokens,
       (token) => (opts.matches ? opts.matches(token) : Boolean(target && (token.b === target || (!token.b && token.s === target)))),
       opts.answerReadings || [],
-      { blankTarget: !opts.hideReadingAnnotations },
+      { blankTarget: !opts.hideReadingAnnotations, requireClue: false },
     )
     : null;
   if (clozeGuard && (clozeGuard.withhold || !clozeGuard.cells)) {
@@ -38479,20 +38476,19 @@ function resolveReaderChoice(node) {
  * source sentences, tables, vote counts — folds under "More examples". With neither, the shortest example leads. */
 /** The sentence of its article a word was tapped in, as an example (null when it was not opened from an article). */
 function ownSentenceExample(node) {
-  const passageId = node.from?.passage;
-  const index = node.from?.index;
-  const p = passageId ? D.passages?.find((entry) => entry.id === passageId) : null;
+  const { passage, index } = node.from || {};
+  const p = passage && D.passages?.find(entry => entry.id === passage);
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
-  // Only the exact occurrence the learner opened lends its sentence.
   if (!node.id || !wordStandsAt(node, p, index)) return null;
-  // as sentenceAround (modules/word-guide.mjs)
-  const last = p.tokens.length - 1, ends = (i) => /^[。！？]$/u.test(p.tokens[i].s);
-  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
+  const cuts = new Set(Array.isArray(p.paras) ? p.paras : []);
+  const stop = i => /^[。！？]$/u.test(p.tokens[i].s);
+  const closes = i => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
+  const next = i => i + 1 < p.tokens.length && !cuts.has(i + 1);
   let start = index, end = index;
-  while (start > 0 && !ends(start - 1)) start -= 1;
-  while (start < index && closes(start)) start += 1;
-  while (end < last && !ends(end)) end += 1;
-  while (end < last && closes(end + 1)) end += 1;
+  while (start > 0 && !cuts.has(start) && !stop(start - 1)) start--;
+  while (start < index && closes(start)) start++;
+  while (next(end) && !stop(end)) end++;
+  while (next(end) && closes(end + 1)) end++;
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true, targetOffset: index - start,
     en: articleEnglish(p, start, end + 1 - start) };
 }

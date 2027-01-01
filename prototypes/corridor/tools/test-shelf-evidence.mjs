@@ -96,6 +96,14 @@ function plan(fixture = src, built = result) {
   return { options, paths, loads, read: extra => findShelfExamples({ ...options, ...extra }) };
 }
 
+// The sealed index still addresses the same occurrence across an unpunctuated heading.
+const separateLines = article('separate-lines', [{ s: '前', c: false }, word(), { s: '後', c: false }, stop]);
+separateLines.paras = [1, 2];
+const separate = synthetic([separateLines]);
+const separated = await plan(separate, createShelfIndex(separate.data)).read();
+assert.deepEqual(separated.map(row => [row.start, row.offset, row.index, row.tokens.map(t => t.s)]),
+  [[1, 0, 1, ['参拝']]]);
+
 const cold = plan();
 const rows = await cold.read();
 assert.deepEqual(rows.map(r => [r.passage, r.start, r.offset, r.index]), [

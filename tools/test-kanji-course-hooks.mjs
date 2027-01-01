@@ -16,6 +16,7 @@ import { setImmediate } from 'node:timers';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
 import { createCaller } from '../prototypes/corridor/review-caller.mjs';
 import * as core from '../prototypes/corridor/modules/srs-days.mjs';
 import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
@@ -29,9 +30,10 @@ const source = read('../prototypes/corridor/corridor.js');
 const courseSource = read('../prototypes/corridor/kanji-course.js');
 const pinSource = read('../prototypes/corridor/data/fsrs-pin.json');
 const pin = JSON.parse(pinSource);
+// The course's own small functions live in modules/worlds.mjs; the screen and the hook stayed in corridor.js.
 const ast = ts.createSourceFile(
   'corridor.js',
-  source,
+  `${source}\n${read('../prototypes/corridor/modules/worlds.mjs')}`,
   ts.ScriptTarget.Latest,
   true,
   ts.ScriptKind.JS,
@@ -141,6 +143,11 @@ class Element {
   append(...children) {
     this.children.push(...children);
   }
+  classList = {
+    add: (...tokens) => {
+      this.className = [...this.className.split(/\s+/).filter(Boolean), ...tokens].join(' ');
+    },
+  };
   setAttribute(key, value) {
     this.attributes[key] = String(value);
   }
@@ -203,6 +210,7 @@ function harness({ learner = record() } = {}) {
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
     tx: (_ja, en) => en,
+    shownAttribution,
     document: {
       getElementById: (id) => descendants(main).find((element) => element.id === id) || null,
     },
@@ -229,7 +237,11 @@ function harness({ learner = record() } = {}) {
   assert.equal(context.window.__KAIRO_HOOKS__.report, context.reportHookAttempt);
   // HOOKS r8: the course reaches the hook through the one review caller. W3's rule is absent here, so the course prepares
   // unannotated candidates and these r7 expectations hold as written (verify-srs-hooks proves the installed rule)
-  context.adoptHelpRelevance({ createRelevance: null, createCaller, catalog: null });
+  context.adoptHelpRelevance({
+    createRelevance: null,
+    createCaller,
+    catalog: null,
+  });
   function draw() {
     main = new Element('main');
     renders++;
@@ -267,6 +279,12 @@ function harness({ learner = record() } = {}) {
       assert.ok(row);
       row.fire('click');
       this.click(`kanji-course-${mode}`);
+    },
+    /** past the choice, without an answer: the next prompt is the first typed one */
+    toTyped() {
+      assert.ok(this.course.currentPrompt(S.kanjiCourse.run).choices.length);
+      this.click('kanji-course-skip');
+      this.click('kanji-course-next');
     },
     submit(value) {
       const input = byId('kanji-course-answer');
@@ -312,28 +330,58 @@ function assertGrade(h, key, rating, at, previous = dueCard) {
   assert.equal(h.box.record.revlog.at(-1)[2], rating);
 }
 
-test('six-step family reaches the real scheduler only on explicit checks; practice evidence stays separate', async () => {
+/** Press whatever self-check the page still draws, each button twice, the second time as a late event of the old button,
+ * and then call the page's own function once more. A promise that fails here fails the test. */
+async function pressEverySelfCheck(h, choice) {
+  const visit = h.S.kanjiCourse,
+    id = visit.feedback.result.attemptId;
+  const drawn = h
+    .elements()
+    .filter((element) =>
+      ['kanji-course-self-knew', 'kanji-course-self-missed'].includes(element.id),
+    );
+  for (const button of drawn) {
+    button.fire('click');
+    await tick();
+    button.fire('click', true);
+    await tick();
+  }
+  await h.context.reportKanjiCourseAttempt(visit, id, choice);
+  await tick();
+}
+
+// 22 December 2026 (PR #219): an answer picked from four choices is practice that doesn't count. In October all six steps
+// were graded here ([3, 2, 2, 2, 2, 2], six review writes). The three choices now write nothing at all; the three typed
+// readings keep their grade, their cap and their one write each, and the lesson is saved as before.
+test('six-step family: typed readings reach the real scheduler only on explicit checks, choices never; practice evidence stays separate', async () => {
   const h = harness(),
     originalTaken = copy(h.box.record.taken);
   h.open();
-  const expected = [3, 2, 2, 2, 2, 2];
-  const keys = ['kanji:職', 'word:職業', 'kanji:識', 'word:知識', 'kanji:織', 'word:組織'];
-  for (let index = 0; index < 6; index++) {
+  const keys = [null, 'word:職業', null, 'word:知識', null, 'word:組織'];
+  let graded = 0;
+  for (const key of keys) {
+    const picked = h.course.currentPrompt(h.S.kanjiCourse.run).choices.length > 0;
+    assert.equal(picked, key === null);
     h.answer();
-    assert.equal(h.calls.length, index, 'answer and feedback alone never grade');
-    assert.equal(h.box.writes, index);
-    const outcome = await h.selfCheck();
-    assert.deepEqual(copy(outcome), {
-      write: true,
-      rating: expected[index],
-      from: 3,
-      capped: index > 0,
-    });
-    assertGrade(h, keys[index], expected[index], h.now());
-    assert.match(
-      h.byId('kanji-course-review-status').textContent,
-      new RegExp(`rating ${expected[index]}`),
-    );
+    assert.equal(h.calls.length, graded, 'answer and feedback alone never grade');
+    assert.equal(h.box.writes, graded);
+    if (picked) {
+      const before = JSON.stringify(h.box.record);
+      await pressEverySelfCheck(h, 'knew');
+      assert.equal(JSON.stringify(h.box.record), before, 'a choice leaves the record as it was');
+      assert.equal(h.calls.length, graded, 'a choice never reaches the hook');
+    } else {
+      const outcome = await h.selfCheck();
+      graded++;
+      assert.deepEqual(copy(outcome), {
+        write: true,
+        rating: 2,
+        from: 3,
+        capped: true,
+      });
+      assertGrade(h, key, 2, h.now());
+      assert.match(h.byId('kanji-course-review-status').textContent, /rating 2/);
+    }
     assert.equal(h.box.record.obslog.length, 0, 'hook writes no course evidence');
     h.click('kanji-course-next');
   }
@@ -349,8 +397,141 @@ test('six-step family reaches the real scheduler only on explicit checks; practi
   assert.deepEqual(copy(h.box.record.srs), scheduled);
   assert.deepEqual(copy(h.box.record.revlog), reviewLog);
   assert.deepEqual(h.box.record.taken, originalTaken);
-  assert.equal(h.calls.length, 6);
-  assert.equal(h.box.writes, 7, 'six review writes and one separate course result');
+  assert.equal(h.calls.length, 3);
+  assert.equal(h.box.writes, 4, 'three review writes and one separate course result');
+});
+
+for (const wrong of [false, true])
+  test(`a ${wrong ? 'wrong' : 'right'} choice, self-checked once and twice, leaves the whole record but the lesson's own entries`, async () => {
+    // the same lesson twice: once with every self-check after a choice pressed, once with none
+    const lesson = async (press) => {
+      const h = harness(),
+        before = JSON.stringify(h.box.record);
+      h.open();
+      while (!h.S.kanjiCourse.run.complete) {
+        const picked = h.course.currentPrompt(h.S.kanjiCourse.run).choices.length > 0;
+        h.answer(picked && wrong);
+        if (picked) {
+          assert.match(h.getText(), wrong ? /One to practise again/ : /Correct/);
+          if (press) await pressEverySelfCheck(h, wrong ? 'missed' : 'knew');
+          assert.doesNotMatch(h.getText(), /Recorded for review/);
+          assert.equal(
+            h.elements().some((element) => element.id === 'kanji-course-review-status'),
+            false,
+            'nothing says that an answer was recorded',
+          );
+          assert.equal(h.S.kanjiCourse.pending, false);
+        }
+        assert.equal(JSON.stringify(h.box.record), before, 'byte for byte');
+        h.click('kanji-course-next');
+      }
+      assert.equal(h.calls.length, 0);
+      assert.equal(h.box.writes, 0);
+      assert.equal(h.storage.getItem(core.ANSWERED_KEY), null, 'no word is put to rest for today');
+      h.click('kanji-course-keep-result');
+      await tick();
+      const { obslog, lessonsDone } = h.box.record;
+      const apartFromTheLesson = {
+        ...h.box.record,
+        obslog: [],
+        lessonsDone: {},
+      };
+      assert.equal(JSON.stringify(apartFromTheLesson), before, 'only the lesson speaks');
+      assert.equal(obslog.length, 6);
+      return JSON.stringify({ obslog, lessonsDone });
+    };
+    assert.equal(
+      await lesson(true),
+      await lesson(false),
+      'the lesson keeps exactly its own entries',
+    );
+  });
+
+test('a run kept from before, with a self-check after a choice, still opens, goes on and grades only what is typed', async () => {
+  for (const [value, kept] of [
+    ['職', 'knew'],
+    ['木', 'missed'],
+  ]) {
+    const h = harness();
+    h.open();
+    h.advance();
+    h.click(`kanji-course-choice-${value}`);
+    const visit = h.S.kanjiCourse,
+      id = visit.feedback.result.attemptId,
+      old = copy(visit.run);
+    Object.assign(old.attempts[0], {
+      selfCheck: kept,
+      checkedAt: old.attempts[0].feedbackAt,
+    });
+    visit.run = vm.runInContext('(text) => JSON.parse(text)', h.context)(JSON.stringify(old));
+    h.draw();
+    const { course } = h;
+    assert.equal(
+      course.summary(visit.run).results[0].selfCheck,
+      kept,
+      'the old check stays readable',
+    );
+    assert.equal(course.hookCandidate(visit.run, id), null, 'and is no longer offered for review');
+    assert.equal(course.reviewable(visit.run, id), false);
+    const before = JSON.stringify(visit.run);
+    await pressEverySelfCheck(h, kept);
+    assert.equal(JSON.stringify(visit.run), before);
+    assert.equal(h.box.writes, 0);
+    h.click('kanji-course-next');
+    h.answer();
+    assert.equal(course.reviewable(visit.run, visit.feedback.result.attemptId), true);
+    assert.equal((await h.selfCheck()).write, true);
+    assert.equal(h.box.writes, 1);
+    h.click('kanji-course-next');
+    while (!visit.run.complete) {
+      h.answer();
+      h.click('kanji-course-next');
+    }
+    h.click('kanji-course-keep-result');
+    await tick();
+    assert.equal(h.box.record.obslog.length, 6);
+    if (kept === 'missed') {
+      h.click('kanji-course-repair');
+      assert.equal(h.S.kanjiCourse.run.round, 1);
+      assert.equal(h.S.kanjiCourse.run.attempts[0].selfCheck, null);
+    } else h.click('kanji-course-retake');
+    // the same unit once more: the choice is practice again, and nothing but the one typed answer was ever graded
+    const again = JSON.stringify(h.box.record);
+    h.answer();
+    await pressEverySelfCheck(h, 'knew');
+    assert.equal(h.S.kanjiCourse.feedback.prompt.choices.length, 4);
+    assert.equal(JSON.stringify(h.box.record), again);
+    assert.equal(h.calls.length, 1);
+  }
+});
+
+test('the question for the screen: reviewable only for a typed answer, and it never throws while drawing', () => {
+  const h = harness(),
+    { course } = h;
+  h.open();
+  const first = h.course.currentAttempt(h.S.kanjiCourse.run).attemptId;
+  const ask = (id = h.S.kanjiCourse.feedback.result.attemptId) =>
+    course.reviewable(h.S.kanjiCourse.run, id);
+  assert.equal(ask(first), false, 'not answered yet');
+  const expected = { choice: false, typed: true };
+  h.answer();
+  assert.equal(ask(), expected.choice);
+  h.click('kanji-course-next');
+  h.answer(true);
+  assert.equal(ask(), expected.typed, 'a wrong typed answer too: it may be recorded as missed');
+  h.click('kanji-course-next');
+  h.click('kanji-course-skip');
+  assert.equal(ask(), false, 'skipped');
+  h.click('kanji-course-next');
+  h.click('kanji-course-reveal');
+  assert.equal(ask(), false, 'revealed');
+  assert.equal(ask('of/another/run'), false);
+  assert.equal(
+    course.reviewable(course.createRun('shapes'), 'x'),
+    false,
+    'an older unit has no attempts',
+  );
+  assert.equal(course.reviewable(null, 'x'), false);
 });
 
 test('teaching that showed the answer grades Again through the real hook', async () => {
@@ -360,13 +541,19 @@ test('teaching that showed the answer grades Again through the real hook', async
     h.advance();
     h.click('kanji-course-teach-next');
   }
+  h.toTyped();
   h.answer();
   assert.match(h.getText(), /Help was used/);
   const result = await h.selfCheck();
-  assert.deepEqual(copy(result), { write: true, rating: 1, from: 3, capped: true });
-  assertGrade(h, 'kanji:職', 1, h.now());
+  assert.deepEqual(copy(result), {
+    write: true,
+    rating: 1,
+    from: 3,
+    capped: true,
+  });
+  assertGrade(h, 'word:職業', 1, h.now());
   assert.ok(
-    h.calls[0].help.some((help) => help.what === 'teaching-card' && help.about.literal === '職'),
+    h.calls[0].help.some((help) => help.what === 'teaching-card' && help.about.term === '職業'),
   );
 });
 
@@ -398,7 +585,12 @@ test('feedback about another item is retained as other help and caps the next su
   h.click('kanji-course-next');
   h.answer();
   const result = await h.selfCheck();
-  assert.deepEqual(copy(result), { write: true, rating: 2, from: 3, capped: true });
+  assert.deepEqual(copy(result), {
+    write: true,
+    rating: 2,
+    from: 3,
+    capped: true,
+  });
   assertGrade(h, 'word:職業', 2, h.now());
   assert.ok(
     h.calls[0].help.some((help) => help.what === 'answer-feedback' && help.about.literal === '職'),
@@ -432,6 +624,7 @@ test('opening, teaching, revealing, skipping, answering without self-check and l
 test('known-wrong response rejects knew; explicit missed can only produce Again', async () => {
   const h = harness();
   h.open();
+  h.toTyped();
   h.answer(true);
   const visit = h.S.kanjiCourse,
     id = visit.feedback.result.attemptId;
@@ -446,12 +639,13 @@ test('known-wrong response rejects knew; explicit missed can only produce Again'
   assert.equal(h.calls.length, 0);
   assert.equal(h.box.writes, 0);
   assert.equal((await h.selfCheck('missed')).rating, 1);
-  assertGrade(h, 'kanji:職', 1, h.now());
+  assertGrade(h, 'word:職業', 1, h.now());
 });
 
 test('pending and stale clicks do not call twice; the real hook also refuses a duplicate candidate', async () => {
   const h = harness();
   h.open();
+  h.toTyped();
   h.answer();
   const staleButton = h.byId('kanji-course-self-knew');
   const release = h.locks.hold();
@@ -484,7 +678,10 @@ test('a word answered through the course is refused again across another hook su
   assert.equal((await h.selfCheck()).rating, 3);
   const marks = core.answeredToday(h.storage, new Date(h.now()));
   assert.ok(marks[core.wordIdentity('職業', 'しょくぎょう')].length > 0);
-  const duplicate = await h.direct({ ...h.calls[0], surface: 'quest:another-surface' });
+  const duplicate = await h.direct({
+    ...h.calls[0],
+    surface: 'quest:another-surface',
+  });
   assert.equal(duplicate.reason, 'answered-today');
   assert.equal(duplicate.write, false);
   assert.equal(h.box.writes, 1);
@@ -497,6 +694,7 @@ test('no-card refusal is visible and leaves practice available without minting c
   learner.srs = {};
   const h = harness({ learner });
   h.open();
+  h.toTyped();
   h.answer();
   const result = await h.selfCheck();
   assert.equal(result.reason, 'no-schedule');
@@ -510,15 +708,16 @@ test('no-card refusal is visible and leaves practice available without minting c
   assert.equal(h.box.writes, 0);
   assert.deepEqual(h.box.record.srs, {});
   h.click('kanji-course-next');
-  assert.equal(h.course.currentPrompt(h.S.kanjiCourse.run).kind, 'reading');
+  assert.equal(h.course.currentPrompt(h.S.kanjiCourse.run).kind, 'meaning');
 });
 
 test('not-due refusal is visible, preserves the exact card and allows the next check', async () => {
   const learner = record();
-  learner.srs['kanji:職'].due = new Date(dueAt + 86400000).toISOString();
+  learner.srs['word:職業'].due = new Date(dueAt + 86400000).toISOString();
   const h = harness({ learner }),
     before = copy(h.box.record);
   h.open();
+  h.toTyped();
   h.answer();
   const result = await h.selfCheck();
   assert.equal(result.reason, 'not-due');
@@ -531,13 +730,14 @@ test('not-due refusal is visible, preserves the exact card and allows the next c
   assert.deepEqual(h.box.record, before);
   assert.equal(h.box.writes, 0);
   h.click('kanji-course-next');
-  assert.equal(h.course.currentPrompt(h.S.kanjiCourse.run).kind, 'reading');
+  assert.equal(h.course.currentPrompt(h.S.kanjiCourse.run).kind, 'meaning');
 });
 
 test('unknown publication leaves a terminal visible receipt and never retries the original attempt', async () => {
   const h = harness();
   h.box.mode = 'recovery-unknown';
   h.open();
+  h.toTyped();
   h.answer();
   const staleButton = h.byId('kanji-course-self-knew');
   const result = await h.selfCheck();
@@ -557,12 +757,13 @@ test('unknown publication leaves a terminal visible receipt and never retries th
   assert.equal(visit.pending, false);
   assert.equal(h.box.writes, 0);
   h.click('kanji-course-next');
-  assert.equal(h.course.currentPrompt(visit.run).kind, 'reading');
+  assert.equal(h.course.currentPrompt(visit.run).kind, 'meaning');
 });
 
 test('owner replacement while waiting for the shared lock cannot write or repaint the new learner', async () => {
   const h = harness();
   h.open();
+  h.toTyped();
   h.answer();
   const release = h.locks.hold(),
     visit = h.S.kanjiCourse;
