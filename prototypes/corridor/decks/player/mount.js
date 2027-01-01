@@ -3370,6 +3370,7 @@ function attachSwipe(face) {
   });
   face.addEventListener('pointermove', (e) => {
     if (x0 === null || e.pointerId !== pid) return;
+    if (!face.isConnected) return reset();
     dx = e.clientX - x0;
     dy = e.clientY - y0;
     // captured once the finger travels, not on the press: a tap on a word of the back stays a
@@ -3391,7 +3392,7 @@ function attachSwipe(face) {
     const swiped = Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy);
     const right = dx > 0;
     reset();
-    if (!swiped) return;
+    if (!swiped || !face.isConnected) return;
     if (cardMode() === 'choice') next(right ? 'good' : 'again');
     else commit(right ? RATINGS.good : RATINGS.again);
   });

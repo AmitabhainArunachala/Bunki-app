@@ -7,11 +7,13 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 
 import * as engine from '../prototypes/corridor/decks/player/engine.js';
 import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const pin = JSON.parse(
@@ -39,6 +41,90 @@ const deck = {
 };
 
 const firstGood = () => grade(fsrsApi, scheduler, emptyState('demo'), 'c1', RATINGS.good, T);
+
+// Keep delivering the original pointer's events even after the player has replaced its card.
+const swipeSource = corridorDeclarations('decks/player/mount.js', ['attachSwipe', 'cardMode']);
+function startSwipe(mode) {
+  const handlers = {};
+  const face = {
+    isConnected: true,
+    style: {},
+    dataset: {},
+    addEventListener(type, handler) {
+      handlers[type] = handler;
+    },
+    setPointerCapture() {},
+  };
+  const ui = { queue: ['c1', 'c2'], pos: 0 };
+  const answers = [];
+  vm.runInNewContext(`${swipeSource}\nattachSwipe(face)`, {
+    face,
+    ui,
+    ctx: { prefs: { mode }, index: engine.indexDeck(deck) },
+    motionOk: () => true,
+    RATINGS,
+    commit: (rating) => answers.push([ui.queue[ui.pos], rating]),
+    next: (direction) => answers.push([ui.queue[ui.pos], direction]),
+  });
+  const event = { pointerId: 1, target: face, clientX: 150, clientY: 10 };
+  handlers.pointerdown(event);
+  return {
+    face,
+    answers,
+    move(dx) {
+      event.clientX = 150 + dx;
+      handlers.pointermove(event);
+    },
+    release: () => handlers.pointerup(event),
+    replace() {
+      face.isConnected = false;
+      ui.pos++;
+    },
+  };
+}
+
+it('a swipe released after replacement cannot grade the next card', () => {
+  const swipe = startSwipe('read');
+  swipe.move(120);
+  expect(swipe.face.dataset.swipe).toBe('good');
+  swipe.replace();
+  swipe.release();
+  expect(swipe.face.style.transform).toBe('');
+  expect(swipe.face.dataset.swipe).toBe('');
+  expect(swipe.answers).toEqual([]);
+});
+
+it('a swipe released after replacement cannot skip the next choice', () => {
+  const swipe = startSwipe('choice');
+  swipe.move(-120);
+  swipe.replace();
+  swipe.release();
+  expect(swipe.answers).toEqual([]);
+});
+
+it('a move on a replaced card clears the drag without starting another', () => {
+  const swipe = startSwipe('read');
+  swipe.move(60);
+  swipe.replace();
+  swipe.move(-120);
+  expect(swipe.face.style.transform).toBe('');
+  expect(swipe.face.dataset.swipe).toBe('');
+  swipe.release();
+  expect(swipe.answers).toEqual([]);
+});
+
+it('a swipe on the same card still grades a review or advances a choice once', () => {
+  for (const [mode, dx, answer] of [
+    ['read', 120, RATINGS.good],
+    ['choice', -120, 'again'],
+  ]) {
+    const swipe = startSwipe(mode);
+    swipe.move(dx);
+    swipe.release();
+    swipe.release();
+    expect(swipe.answers).toEqual([['c1', answer]]);
+  }
+});
 
 describe('kotoba player engine: review time never runs backward', () => {
   it('effectiveReviewTime lifts a clock behind the last review up to it', () => {
