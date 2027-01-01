@@ -1,4 +1,4 @@
-/* global URL, setTimeout */
+/* global URL, process, setTimeout */
 /** Today's word comes from his own study and says why (John, 2026-11-10: "how is the word connected to the user or the
  * study or progress? … it should be INSTRUCTIVE but accurate"). The actual todayWordOfDay and the why line are lifted
  * from the corridor and run over fixture records at a fixed clock; the first rule that yields a word wins:
@@ -7,6 +7,7 @@
  *   c  a word of today's reading he has neither marked known nor saved             "From today's reading."
  *   d  the next new word of the deck he studies                                    "Next in your N2 deck."
  * The pick holds all day for one record, and moves on once he studies or saves the word. */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, test } from 'vitest';
@@ -421,5 +422,164 @@ describe("Today's reading at the learner's level", () => {
 
   test('with no level chosen the newest story comes, in its own version', () => {
     expect(reading(null, { day: DAY_ROWS }).id).toBe('made-up-n1');
+  });
+});
+
+/** When a word was missed is told by the study day, which turns at 04:00 (modules/study-day.mjs), on both lines that say
+ * it: the star over Today (todaySkyPicks) and the star of a kept word (keptStarWhy). Each zone runs in a Node of its own,
+ * and every moment is written with its offset, so the table does not lean on the clock it checks. */
+const missedSource = [
+  corridorDeclarations('corridor.js', [
+    'srsKey',
+    'plainRecord',
+    'nonEmptyString',
+    'validInstant',
+    'TODAY_JA_WORD',
+    'TODAY_SKY_CAP',
+    'TODAY_SKY_MISS_DAYS',
+    'todaySkyPicks',
+  ]),
+  corridorDeclarations('modules/host.mjs', ['owns']),
+  corridorDeclarations('modules/study-day.mjs', [
+    'DAY_STARTS_AT_HOUR',
+    'HOUR',
+    'pad',
+    'calendarKey',
+    'studyClock',
+    'studyDayKey',
+    'endOfStudyDay',
+  ]),
+  corridorDeclarations('modules/drift.mjs', ['dayKey', 'todayWhen', 'todaySkyWhy']),
+  corridorDeclarations('modules/word-entry.mjs', ['keptStarWhy']),
+].join('\n');
+
+const missedProgram = `
+  import { readFileSync } from 'node:fs';
+  import vm from 'node:vm';
+  const { source, rows } = JSON.parse(readFileSync(0, 'utf8'));
+  const wall = (at) => [at.getHours(), at.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+  const lines = (now, missed, ja) => {
+    class FixedDate extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    }
+    const context = vm.createContext({
+      Date: FixedDate,
+      S: { taken: [], srs: {}, revlog: [[missed, 'word:換算', 1, 2]], obslog: [] },
+      D: {},
+      tx: (jaText, en) => (ja ? jaText : en),
+      lessonWithdrawals: () => ({ undone: new Set(), struck: new Set() }),
+      allAssessmentEvidence: () => null,
+      todaySkyDeckMisses: () => [],
+      notYetMarks: () => [],
+      todayStoryWords: () => [],
+      todayKanji: () => [],
+      nearLevelFirst: (words) => words,
+      wordLevelNumber: () => null,
+    });
+    vm.runInContext(source, context);
+    return [
+      vm.runInContext("todaySkyPicks('', null, null).find((pick) => pick.word === '換算')?.why", context),
+      vm.runInContext("keptStarWhy(S, '換算')", context),
+    ];
+  };
+  console.log(JSON.stringify(rows.map(([, read, missed]) => {
+    const [now, at] = [new Date(read), new Date(missed)];
+    return { walls: [wall(now), wall(at)], ja: lines(+now, +at, true), en: lines(+now, +at, false) };
+  })));`;
+
+/** One night: the date after it, the two dates before, one a week before and one three days on. `before` and `after` are
+ * the offsets on either side of two in the morning, where the clock changes if it changes at all. */
+const night = ({ week, two, eve, day, later, before, after }) => [
+  // the evening goes on past midnight
+  ['23:59, read at 23:59', `${eve}T23:59${before}`, `${eve}T23:59${before}`, 0],
+  ['23:45, read at 00:00', `${day}T00:00${before}`, `${eve}T23:45${before}`, 0],
+  ['23:59, read at 00:00', `${day}T00:00${before}`, `${eve}T23:59${before}`, 0],
+  ['23:59, read at 03:59', `${day}T03:59${after}`, `${eve}T23:59${before}`, 0],
+  ['00:00, read at 03:59', `${day}T03:59${after}`, `${day}T00:00${before}`, 0],
+  ['04:00 the day before, read at 03:59', `${day}T03:59${after}`, `${eve}T04:00${before}`, 0],
+  // at four it is over
+  ['03:59, read at 04:00', `${day}T04:00${after}`, `${day}T03:59${after}`, 1],
+  ['04:00, read at 04:00', `${day}T04:00${after}`, `${day}T04:00${after}`, 0],
+  ['23:59, read at 04:00', `${day}T04:00${after}`, `${eve}T23:59${before}`, 1],
+  ['04:00, read at 23:59', `${day}T23:59${after}`, `${day}T04:00${after}`, 0],
+  ['00:00, read at 23:59 on the same date', `${day}T23:59${after}`, `${day}T00:00${before}`, 1],
+  // yesterday and older
+  ['03:59 the day before, read at 03:59', `${day}T03:59${after}`, `${eve}T03:59${before}`, 1],
+  ['04:00 two dates before, read at 03:59', `${day}T03:59${after}`, `${two}T04:00${before}`, 1],
+  ['03:59 two dates before, read at 03:59', `${day}T03:59${after}`, `${two}T03:59${before}`, 2],
+  ['03:59 the day before, read at 04:00', `${day}T04:00${after}`, `${eve}T03:59${before}`, 2],
+  ['noon two dates before, read at noon', `${day}T12:00${after}`, `${two}T12:00${before}`, 2],
+  ['noon a week before, read at 03:59', `${day}T03:59${after}`, `${week}T12:00${before}`, 6],
+  ['noon a week before, read at noon', `${day}T12:00${after}`, `${week}T12:00${before}`, 7],
+  // a clock that was wrong when the word was missed: the miss stands in the future
+  ['04:10, read at 03:50', `${day}T03:50${after}`, `${day}T04:10${after}`, 0],
+  ['18:00, read at noon', `${day}T12:00${after}`, `${day}T18:00${after}`, 0],
+  ['noon three dates on, read at noon', `${day}T12:00${after}`, `${later}T12:00${after}`, 0],
+];
+const JANUARY = {
+  week: '2027-01-06',
+  two: '2027-01-11',
+  eve: '2027-01-12',
+  day: '2027-01-13',
+  later: '2027-01-16',
+};
+const NIGHTS = [
+  ['Asia/Tokyo', 'an ordinary night', { ...JANUARY, before: '+09:00', after: '+09:00' }],
+  ['America/New_York', 'an ordinary night', { ...JANUARY, before: '-05:00', after: '-05:00' }],
+  [
+    'America/New_York',
+    'the night the clock goes forward',
+    {
+      week: '2027-03-07',
+      two: '2027-03-12',
+      eve: '2027-03-13',
+      day: '2027-03-14',
+      later: '2027-03-17',
+      before: '-05:00',
+      after: '-04:00',
+    },
+  ],
+  [
+    'America/New_York',
+    'the night the clock goes back',
+    {
+      week: '2027-10-31',
+      two: '2027-11-05',
+      eve: '2027-11-06',
+      day: '2027-11-07',
+      later: '2027-11-10',
+      before: '-04:00',
+      after: '-05:00',
+    },
+  ],
+];
+const missedWords = (days) => ({
+  ja: days === 0 ? '今日まちがえた' : days === 1 ? 'きのうまちがえた' : `${days}日前にまちがえた`,
+  en: days === 0 ? 'missed today' : days === 1 ? 'missed yesterday' : `missed ${days} days ago`,
+});
+
+describe('When a word was missed goes by the study day, from 04:00 to 04:00', () => {
+  test.each(NIGHTS)('%s, %s', (zone, _, dates) => {
+    const rows = night(dates);
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', missedProgram], {
+      encoding: 'utf8',
+      env: { ...process.env, TZ: zone },
+      input: JSON.stringify({ source: missedSource, rows }),
+    });
+    expect(ran.stderr).toBe('');
+    const told = JSON.parse(ran.stdout);
+    // the zone really was in force: each moment shows the wall clock it was written with
+    expect(told.map((row) => row.walls)).toEqual(
+      rows.map(([, read, missed]) => [read.slice(11, 16), missed.slice(11, 16)]),
+    );
+    const byRow = (of) => Object.fromEntries(rows.map(([name], i) => [name, of(i)]));
+    // both lines in both languages: the star over Today, then the star of the kept word
+    expect(byRow((i) => [...told[i].ja, ...told[i].en])).toEqual(
+      byRow((i) => {
+        const { ja, en } = missedWords(rows[i][3]);
+        return [ja, ja, en, en];
+      }),
+    );
   });
 });
