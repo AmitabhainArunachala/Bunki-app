@@ -801,8 +801,8 @@ const PENDING_NEGATIVE = process.env.KAIRO_CORRIDOR_NEGATIVE || '';
 const PENDING_CONTROLS = {
   'pending-dismiss': ["    if (mini && !mini.contains(target) && !target.closest?.('#vocabulary-list-popover, #reader-toast')) {",
     "    if (mini && !target.closest?.('#vocabulary-list-popover, #reader-toast')) {"],
-  'pending-shift': ['  if (senseWaiting) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); reserveSenseRoom(said, g); }',
-    '  if (senseWaiting) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); }'],
+  'pending-shift': ['  if (senseWaiting && g?.m?.[0]) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); reserveSenseRoom(said, g); }',
+    '  if (senseWaiting && g?.m?.[0]) { SLIP_OWN_MEANING.set(mini, String(g.m[0])); }'],
 };
 const PENDING_SHARD = /^\/data\/share_alike\/dict-v2\/[0-9a-f]{2}\.json$/u;
 const PENDING_LETTER = '[data-passage="bunki-graded-n4-letter"]:not([data-recommendation]) .shelf-open';
