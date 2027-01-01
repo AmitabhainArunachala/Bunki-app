@@ -8,7 +8,7 @@ import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, 
 import { learnerLevel, levelDistance, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
 import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
-import { endOfStudyDay } from './study-day.mjs';
+import { endOfStudyDay, studyDayKey } from './study-day.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
 import { GRAMMARS, kanjiFactsState, storyLevel, storyPicture, storyVersions, wwMine, wwPartCap } from './worlds.mjs';
@@ -453,7 +453,7 @@ function todaySkyWord(w) {
 }
 
 function todayWhen(at) {
-  const days = Math.round((new Date(dayKey()).getTime() - new Date(dayKey(new Date(at))).getTime()) / 86400000);
+  const days = Math.round((new Date(studyDayKey()).getTime() - new Date(studyDayKey(new Date(at))).getTime()) / 86400000);
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days;
 }
 
