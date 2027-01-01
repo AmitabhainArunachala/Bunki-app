@@ -59,6 +59,8 @@ function reader(id) {
   };
   const env = {
     D,
+    // no saved card waits for these senses, and no page of a word is open
+    S: { taken: [], stack: [] },
     TOKEN_CONTEXT: new WeakMap(),
     READER_SENSE_OFFSETS,
     window: {},
