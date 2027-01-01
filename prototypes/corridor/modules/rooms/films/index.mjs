@@ -259,6 +259,7 @@ export function createFilmDoor(app, parts = {}) {
   let typed = null; // { text, here }: what stood in the link's field when the list came
   let pasting = null; // ends the shelf's hearing of a pasted link
   let writing = Promise.resolve();
+  let placeFailure = null;
   let tools = null;
   let fetching = null;
 
@@ -829,6 +830,12 @@ export function createFilmDoor(app, parts = {}) {
         if (lengthMs > 0) lengths.set(own.film.id, Math.round(lengthMs / 1000));
         own.film.title ||= String(title).replace(/\s+/gu, ' ').trim().slice(0, 300);
         own.film.maker ||= String(maker).trim().slice(0, 300);
+        // A guest can show the name from the player without claiming a saved place.
+        const guest = guests.get(own.film.sourceId);
+        if (guest && own.epoch === app.recordEpoch) {
+          guest.title = own.film.title;
+          guest.maker = own.film.maker;
+        }
         own.nameCame();
         void enterNow(own);
       },
@@ -873,18 +880,16 @@ export function createFilmDoor(app, parts = {}) {
     if (seconds === null) return;
     const now = clock();
     if (!leaving && now - own.placedAt < Math.max(PLACE_EVERY, 200 * own.cost)) return;
-    const newest = library().films[0]?.id === own.film.id;
-    if (own.seconds === seconds && newest) return;
+    if (own.epoch !== app.recordEpoch || own.pendingPlace?.seconds === seconds) return;
+    const newest = library().films[0];
+    if (!own.pendingPlace && newest?.id === own.film.id && newest.seconds === seconds) return;
     own.placedAt = now;
-    own.seconds = seconds;
-    // The list shows it at once, also where it can't be written.
-    const { title, maker } = own.film;
-    const film = filmById(own.film.id);
-    if (film) {
-      const opened = new Date(now).toISOString();
-      Object.assign(film, { seconds, opened, title: film.title || title, maker: film.maker || maker });
-    }
-    await write((raw) => {
+    // Repeated reports on the way out share one write. Only the record can
+    // supply a resume time, including while this write is still pending.
+    const request = { seconds };
+    own.pendingPlace = request;
+    const why = await write((raw) => {
+      if (own.epoch !== app.recordEpoch) return raw;
       const from = clock();
       const { shelf, sourceId } = enter(raw, own.film);
       own.film.sourceId = sourceId;
@@ -899,6 +904,14 @@ export function createFilmDoor(app, parts = {}) {
       own.cost = clock() - from;
       return next;
     });
+    if (own.pendingPlace !== request || own.epoch !== app.recordEpoch) return;
+    own.pendingPlace = null;
+    placeFailure = why ? { epoch: own.epoch, why } : null;
+    if (S.view !== 'films') return;
+    const field = doc.getElementById('films-link');
+    if (!field?.isConnected) return;
+    typed = { text: field.value, here: doc.activeElement === field };
+    app.render();
   }
 
   /** The line a card or a word leads back to, in the words that stand here now. */
@@ -913,7 +926,6 @@ export function createFilmDoor(app, parts = {}) {
   /** What the record holds of this film now, and its words. */
   function layWords(own) {
     Object.assign(own.film, filmById(own.film.id));
-    own.seconds = own.film.seconds;
     own.words = wordsOf(own.film);
     if (!own.words) return [];
     const lines = sentencesOf(own.words);
@@ -942,7 +954,7 @@ export function createFilmDoor(app, parts = {}) {
       storing: Promise.resolve(''),
       storedAt: -PARTIAL_EVERY,
       placedAt: clock(),
-      seconds: film.seconds,
+      pendingPlace: null,
       cost: 0,
       ms: (film.seconds ?? 0) * 1000,
       ran: false,
@@ -1673,6 +1685,11 @@ export function createFilmDoor(app, parts = {}) {
         'The list of your films can’t be read here. A link still opens one.',
       );
       side.append(note);
+    }
+    if (placeFailure && placeFailure.epoch === app.recordEpoch) {
+      const warning = el('p', 'films-note', whyNot(placeFailure.why));
+      warning.setAttribute('role', 'status');
+      side.append(warning);
     }
     if (films.length > 1) {
       const list = el('ol', 'films-list');

@@ -605,6 +605,85 @@ test('opened, left and opened again by another link: one film in the record, and
   assert.equal(at.rows().listening.length, 1);
 });
 
+test('a read-only window never offers to continue at an unkept second', async () => {
+  const at = house({ writable: false, english: true });
+  at.render();
+  const room = await at.paste(`https://youtu.be/${CAT}`);
+  room.host.about({ title: '窓の猫' });
+  room.host.place(252_000, { leaving: true });
+  room.host.leave();
+  await quiet();
+  assert.doesNotMatch(at.text(), /4:12/u);
+  assert.equal(at.root.querySelector('.films-last').getAttribute('aria-label'), 'Open “窓の猫”');
+  assert.match(at.text(), /This window can’t write to your learning record/u);
+  const again = await at.paste(`https://youtu.be/${CAT}`);
+  assert.equal(again.said('open')[0][0].startMs, 0);
+  assert.equal(at.state.writes, 0);
+});
+
+test('a failed place leaves the last saved second and can be tried again', async () => {
+  const at = house({ inbox: storedFilm({ seconds: 63 }).inbox });
+  at.render();
+  const room = await at.paste(`https://youtu.be/${CAT}`);
+  at.state.full = true;
+  room.host.place(252_000, { leaving: true });
+  room.host.leave();
+  await quiet();
+  assert.match(at.text(), /書けません/u);
+  assert.match(at.root.querySelector('.films-second').textContent, /^1:03$/u);
+  const again = await at.paste(`https://youtu.be/${CAT}`);
+  assert.equal(again.said('open')[0][0].startMs, 63_000);
+  at.state.full = false;
+  again.host.place(252_000, { leaving: true });
+  again.host.leave();
+  await quiet();
+  assert.doesNotMatch(at.text(), /書けません/u);
+  assert.match(at.root.querySelector('.films-second').textContent, /^4:12$/u);
+});
+
+test('the shelf waits for a confirmed place and keeps a link being typed', async () => {
+  const slow = {};
+  const at = house({ inbox: storedFilm().inbox, slow });
+  at.render();
+  const room = await at.paste(`https://youtu.be/${CAT}`);
+  let release;
+  slow.write = () =>
+    new Promise((resolve) => {
+      release = resolve;
+    });
+  room.host.place(252_000, { leaving: true });
+  room.host.leave();
+  await until(() => release, 'the place write');
+  assert.doesNotMatch(at.text(), /4:12/u);
+  at.doc.getElementById('films-link').value = 'https://youtu.be/';
+  release();
+  await quiet();
+  assert.match(at.root.querySelector('.films-second').textContent, /^4:12$/u);
+  assert.equal(at.doc.getElementById('films-link').value, 'https://youtu.be/');
+});
+
+test('a delayed place cannot write or warn on a different learner’s shelf', async () => {
+  const slow = {};
+  const at = house({ inbox: storedFilm().inbox, slow });
+  at.render();
+  const room = await at.paste(`https://youtu.be/${CAT}`);
+  let release;
+  slow.write = () =>
+    new Promise((resolve) => {
+      release = resolve;
+    });
+  room.host.place(252_000, { leaving: true });
+  room.host.leave();
+  await until(() => release, 'the place write');
+  at.state.epoch += 1;
+  at.S.sourceInbox = null;
+  at.render();
+  release();
+  await quiet();
+  assert.equal(at.S.sourceInbox, null);
+  assert.doesNotMatch(at.text(), /4:12|書けません/u);
+});
+
 test('the place is written while the film runs, but never more than every fifteen seconds', async () => {
   const at = house({ inbox: storedFilm().inbox });
   at.render();
