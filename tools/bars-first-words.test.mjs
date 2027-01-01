@@ -435,9 +435,8 @@ describe.skipIf(!BROWSERS).each([
     return PNG.sync.read(bytes);
   };
 
-  it.skipIf(name !== 'chromium')(
-    'mobile text adjustment enlarges the names without enlarging an em',
-    async () => {
+  if (name === 'chromium') {
+    it('mobile text adjustment enlarges the names without enlarging an em', async () => {
       const { context, page, errors } = await visitor({
         ...PHONE,
         isMobile: true,
@@ -461,9 +460,8 @@ describe.skipIf(!BROWSERS).each([
       } finally {
         await context.close();
       }
-    },
-    60_000,
-  );
+    }, 60_000);
+  }
 
   it.each(['bi', 'ja'])(
     'six stations fit with a 12 percent wider stand-in and keep their places in %s',
