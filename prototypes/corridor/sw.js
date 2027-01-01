@@ -425,6 +425,8 @@ const SHELL = [
   'decks/context-dense/deck.json',
   'decks/context-dense/context-deck.css',
   'decks/context-dense/standalone.html',
+  'data/share_alike/radical-strokes.json',
+  'data/original/radical-alikes.json',
 ];
 
 // Keep this in step with boot()'s awaited data and scheduler import. Testing
