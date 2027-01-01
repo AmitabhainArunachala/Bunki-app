@@ -35,12 +35,12 @@
  *
  *   node prototypes/corridor/tools/test-word-saved-answer.mjs --controls   runs every control below
  */
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
 export const CHILD_TIMEOUT_MS = 300_000;
@@ -397,12 +397,36 @@ export function childRecord({ id, kind, role, control = null, table = null, edit
   };
 }
 
-/** Run every control and write controls-report.json. The 35 children run one at a time: the TAP
- * baseline, the 29 WORD_CONTROLS, the learning-record baseline and its 2 controls. Each child is
+const IN_A_THREAD = `const { parentPort, workerData } = require('node:worker_threads');
+const { status, signal, error, stdout, stderr } = require('node:child_process').spawnSync(...workerData);
+parentPort.postMessage({ status, signal, stdout, stderr, error: error && { code: error.code, message: error.message } });`;
+/** spawnSync in a thread of its own, so that several children can run side by side: the same call with the same bounds,
+ * and its own answer. */
+export function spawnBeside(...call) {
+  return new Promise((resolve, reject) => {
+    const thread = new Worker(IN_A_THREAD, { eval: true, workerData: call });
+    thread.once('message', (raw) => resolve({ ...raw, stdout: raw.stdout && Buffer.from(raw.stdout), stderr: raw.stderr && Buffer.from(raw.stderr) }));
+    thread.once('error', reject);
+    thread.once('exit', () => reject(new Error('a child ended without an answer')));
+  });
+}
+/** The answers of `jobs` in their own order, with at most `atOnce` of them running. */
+export async function sideBySide(jobs, atOnce) {
+  const answers = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, jobs.length) }, async () => {
+    while (next < jobs.length) { const at = next++; answers[at] = await jobs[at](); }
+  }));
+  return answers;
+}
+
+/** Run every control and write controls-report.json. The 38 children (the TAP baseline, the 34
+ * WORD_CONTROLS, the learning-record baseline and its 2 controls) run one at a time, or `atOnce` side
+ * by side: none reads what another writes. Each child is
  * bounded (timeoutMs, then SIGKILL; CHILD_MAX_BUFFER per stream), and its raw bytes and evidence
  * record are kept under children/, referenced by path and sha256 from the report, whatever its
- * outcome. There is no total bound for the phase: the worst case is the staging plus 35 × timeoutMs. */
-export async function runControls({ root, testFile, learningRecordFile, evidence, timeoutMs = CHILD_TIMEOUT_MS }) {
+ * outcome. There is no total bound for the phase: the worst case is the staging plus 38 × timeoutMs. */
+export async function runControls({ root, testFile, learningRecordFile, evidence, timeoutMs = CHILD_TIMEOUT_MS, atOnce = 1 }) {
   const phaseStartedAt = new Date().toISOString();
   const phaseStart = performance.now();
   const stage = await stageAssessmentAuthority(root, join(evidence, 'assessment-stage'));
@@ -440,10 +464,10 @@ export async function runControls({ root, testFile, learningRecordFile, evidence
   const verdicts = [];
 
   /** Spawn one child with the existing bounded capture and keep its exact bytes. */
-  const spawnChild = (id, argv, env) => {
+  const spawnChild = async (id, argv, env) => {
     const startedAt = new Date().toISOString();
     const start = performance.now();
-    const raw = spawnSync(process.execPath, argv, { cwd: root, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: CHILD_MAX_BUFFER });
+    const raw = await spawnBeside(process.execPath, argv, { cwd: root, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: CHILD_MAX_BUFFER });
     const times = { startedAt, endedAt: new Date().toISOString(), elapsedMs: Math.round(performance.now() - start) };
     const stdout = Buffer.isBuffer(raw.stdout) ? raw.stdout : Buffer.alloc(0);
     const stderr = Buffer.isBuffer(raw.stderr) ? raw.stderr : Buffer.alloc(0);
@@ -463,36 +487,21 @@ export async function runControls({ root, testFile, learningRecordFile, evidence
 
   // TAP children: test-word-saved-answer.mjs, the baseline and then each WORD_CONTROLS control
   const tapEnv = { ...inherited, D23_ASSESSMENT_STAGE: stage };
-  const tapChild = (id, control) => {
+  const tapChild = async (id, control) => {
     const sourceSha256 = expectedSource(WORD_CONTROLS, control);
     const marker = sourceMarker(control, WORD_CONTROLS, sourceSha256);
     const argv = ['--test-reporter=tap', testFile, ...(control ? ['--control', control] : [])];
-    const child = spawnChild(id, argv, tapEnv);
+    const child = await spawnChild(id, argv, tapEnv);
     return { ...child, argv, marker, sourceSha256, observation: observeTapRun(child.run, INVENTORY, marker) };
   };
-  const tapBaseline = tapChild('tap-baseline', null);
-  keep(childRecord({ id: 'tap-baseline', kind: 'tap', role: 'baseline', marker: tapBaseline.marker, authoredSha256,
-    sourceSha256: tapBaseline.sourceSha256, argv: tapBaseline.argv, env: tapEnv, root, evidence, bounds, times: tapBaseline.times,
-    raw: tapBaseline.raw, stdout: tapBaseline.stdout, stderr: tapBaseline.stderr, pins, stage: stagePins, observation: tapBaseline.observation }));
-  for (const [name, control] of Object.entries(WORD_CONTROLS)) {
-    const id = `tap-${name}`;
-    const child = tapChild(id, name);
-    const verdict = { suite: 'test-word-saved-answer', control: name, note: control.note,
-      ...admitControl({ baseline: tapBaseline.observation, run: child.observation, control, inventory: INVENTORY }) };
-    verdicts.push({ ...verdict, child: id });
-    keep(childRecord({ id, kind: 'tap', role: 'control', control: name, table: 'WORD_CONTROLS', edits: control.edits, marker: child.marker,
-      authoredSha256, sourceSha256: child.sourceSha256, argv: child.argv, env: tapEnv, root, evidence, bounds, times: child.times,
-      raw: child.raw, stdout: child.stdout, stderr: child.stderr, pins, stage: stagePins, observation: child.observation, verdict }));
-  }
-
   // receipt children: verify-learning-record.mjs, each in a fresh evidence directory
-  const receiptChild = (id, control) => {
+  const receiptChild = async (id, control) => {
     const dir = mkdtempSync(join(evidence, `${id}-`));
     const env = { ...inherited, KAIRO_EVIDENCE_DIR: dir };
     const sourceSha256 = expectedSource(LEARNING_RECORD_CONTROLS, control);
     const marker = control ? receiptMarker(control, sourceSha256) : null;
     const argv = [learningRecordFile, ...(control ? ['--control', control] : [])];
-    const child = spawnChild(id, argv, env);
+    const child = await spawnChild(id, argv, env);
     const path = join(dir, 'learning-record.json');
     let receipt = null;
     let receiptPin = null;
@@ -504,14 +513,37 @@ export async function runControls({ root, testFile, learningRecordFile, evidence
     const observation = observeReceiptRun(child.run, receipt, { marker, sourceSha256, control });
     return { ...child, argv, env, marker, sourceSha256, receiptPin, observation };
   };
-  const learning = receiptChild('learning-baseline', null);
+  // all of them run first; what follows reads their answers in the fixed order
+  const jobs = [['tap-baseline', () => tapChild('tap-baseline', null)],
+    ...Object.keys(WORD_CONTROLS).map((name) => [`tap-${name}`, () => tapChild(`tap-${name}`, name)]),
+    ['learning-baseline', () => receiptChild('learning-baseline', null)],
+    ...Object.keys(LEARNING_RECORD_CONTROLS).map((name) => [`learning-${name}`, () => receiptChild(`learning-${name}`, name)])];
+  const answers = await sideBySide(jobs.map(([, job]) => job), atOnce);
+  const done = new Map(jobs.map(([id], at) => [id, answers[at]]));
+
+  const tapBaseline = done.get('tap-baseline');
+  keep(childRecord({ id: 'tap-baseline', kind: 'tap', role: 'baseline', marker: tapBaseline.marker, authoredSha256,
+    sourceSha256: tapBaseline.sourceSha256, argv: tapBaseline.argv, env: tapEnv, root, evidence, bounds, times: tapBaseline.times,
+    raw: tapBaseline.raw, stdout: tapBaseline.stdout, stderr: tapBaseline.stderr, pins, stage: stagePins, observation: tapBaseline.observation }));
+  for (const [name, control] of Object.entries(WORD_CONTROLS)) {
+    const id = `tap-${name}`;
+    const child = done.get(id);
+    const verdict = { suite: 'test-word-saved-answer', control: name, note: control.note,
+      ...admitControl({ baseline: tapBaseline.observation, run: child.observation, control, inventory: INVENTORY }) };
+    verdicts.push({ ...verdict, child: id });
+    keep(childRecord({ id, kind: 'tap', role: 'control', control: name, table: 'WORD_CONTROLS', edits: control.edits, marker: child.marker,
+      authoredSha256, sourceSha256: child.sourceSha256, argv: child.argv, env: tapEnv, root, evidence, bounds, times: child.times,
+      raw: child.raw, stdout: child.stdout, stderr: child.stderr, pins, stage: stagePins, observation: child.observation, verdict }));
+  }
+
+  const learning = done.get('learning-baseline');
   const learningInventory = [...learning.observation.results.keys()];
   keep(childRecord({ id: 'learning-baseline', kind: 'receipt', role: 'baseline', authoredSha256, sourceSha256: learning.sourceSha256,
     argv: learning.argv, env: learning.env, root, evidence, bounds, times: learning.times, raw: learning.raw, stdout: learning.stdout,
     stderr: learning.stderr, receipt: learning.receiptPin, pins, stage: null, observation: learning.observation }));
   for (const [name, control] of Object.entries(LEARNING_RECORD_CONTROLS)) {
     const id = `learning-${name}`;
-    const child = receiptChild(id, name);
+    const child = done.get(id);
     const verdict = { suite: 'verify-learning-record', control: name, note: control.note,
       ...admitControl({ baseline: learning.observation, run: child.observation, control, inventory: learningInventory }) };
     verdicts.push({ ...verdict, child: id });

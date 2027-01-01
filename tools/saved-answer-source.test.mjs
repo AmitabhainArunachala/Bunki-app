@@ -1,5 +1,6 @@
-/* global URL, process */
+/* global Buffer, URL, process, setTimeout */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,8 @@ import {
   applyControl,
   runControls,
   sha256,
+  sideBySide,
+  spawnBeside,
 } from '../prototypes/corridor/tools/word-saved-answer-controls.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -22,11 +25,13 @@ const HERE = new URL('../prototypes/corridor/tools/', import.meta.url);
 const TEST_FILE = fileURLToPath(new URL('test-word-saved-answer.mjs', HERE));
 const LEARNING_RECORD_FILE = fileURLToPath(new URL('verify-learning-record.mjs', HERE));
 
-// The controls run 38 children one after another: 186 s on an M5, and on a hosted runner 368 s
+// The controls run 38 children. One after another they took 186 s on an M5, and on a hosted runner 368 s
 // (next / core run 42767964278), then 586, 593 and 601 s (runs 42770473278, 42773527715 and
 // 42776971188). The last of those crossed the 600 s this test had and failed a run in which every
 // other test was green, so the budget went to 900 s. On 2026-12-21 a loaded test machine took 903 s with every other
 // test about 1.5 times slower than usual. The work is unchanged; the budget is now 1,500 s.
+// Since 2027-01-01 four of them run side by side: each writes into a folder of its own and reads nothing
+// another one writes. The children, their own limits, their verdicts and this budget are as they were.
 test('the actual saved-answer controls run and every declared child is killed', async () => {
   const authored = readAuthoredCorridor(
     fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)),
@@ -48,6 +53,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       testFile: TEST_FILE,
       learningRecordFile: LEARNING_RECORD_FILE,
       evidence,
+      atOnce: 4,
     });
     const wordNames = Object.keys(WORD_CONTROLS);
     const learningNames = Object.keys(LEARNING_RECORD_CONTROLS);
@@ -235,3 +241,39 @@ test('the actual saved-answer controls run and every declared child is killed', 
       rmSync(resolveCorridorEvidence(), { recursive: true, force: true });
   }
 }, 1_500_000);
+
+test.each([
+  ['a good end', process.execPath, 'process.stdout.write("日本"); process.stderr.write("e")'],
+  ['a bad end', process.execPath, 'process.exitCode = 1'],
+  ['a child that hangs', process.execPath, 'setTimeout(() => {}, 60000)'],
+  ['a child that says too much', process.execPath, 'process.stdout.write("x".repeat(5000))'],
+  ['a program that is not there', '/no/such/program', ''],
+])(
+  'a child beside others answers as spawnSync does: %s',
+  async (_, program, code) => {
+    const call = [program, ['-e', code], { timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 1000 }];
+    const said = ({ status, signal, error, stdout, stderr }) => ({
+      status,
+      signal,
+      error: error && [error.code, error.message],
+      stdout: stdout && [Buffer.isBuffer(stdout), stdout.toString('hex')],
+      stderr: stderr && [Buffer.isBuffer(stderr), stderr.toString('hex')],
+    });
+    assert.deepEqual(said(await spawnBeside(...call)), said(spawnSync(...call)));
+  },
+  30_000,
+);
+
+test('children side by side: never more than asked for, and their answers in order', async () => {
+  let now = 0;
+  let most = 0;
+  const jobs = Array.from({ length: 9 }, (_, place) => async () => {
+    most = Math.max(most, (now += 1));
+    await new Promise((done) => setTimeout(done, 5 * (9 - place)));
+    now -= 1;
+    return place;
+  });
+  assert.deepEqual(await sideBySide(jobs, 4), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(most, 4);
+  await assert.rejects(sideBySide([async () => assert.fail('broken')], 4), /broken/u);
+});
