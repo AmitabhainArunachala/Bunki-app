@@ -377,6 +377,11 @@
   padding-block-start: 0.7rem;
   border-block-start: 1px solid var(--pl-rule);
 }
+.page-light .pl-source button {
+  padding: 0;
+  text-decoration: underline var(--pl-rule);
+  text-underline-offset: 0.2em;
+}
 .page-light .pl-cite {
   color: var(--pl-muted);
   font: 500 max(18px, 1.125rem)/1.4 var(--serif, 'Hiragino Mincho ProN', serif);

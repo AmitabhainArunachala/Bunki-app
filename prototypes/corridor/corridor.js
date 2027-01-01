@@ -4971,10 +4971,10 @@ async function boot() {
   await preparePendingReviewOnBoot();
   S.ready = true;
   const retryRouteRendered = restoreRetryRoute();
-  // everything-on prototype: the doors page (prototype.html) opens one article or one kanji page by address, so that a door
-  // is one tap. ?read=<article id> is the call the retry route makes; ?kanji=<character> opens that page over the room the
-  // address chose. An unknown id or character, or a pending retry route, leaves the address without effect
+  // A cold archive link needs the index before the same exact-id check as a shelf link.
   const readDoor = retryRouteRendered ? null : params.get('read');
+  if (readDoor?.startsWith('wikinews:') && !window.__CORRIDOR_STANDALONE__ && !D.passages.some(row => row.id === readDoor))
+    await ensureArchiveIndex().catch(() => {});
   const readRendered = !!readDoor && D.passages.some((row) => row.id === readDoor);
   if (readRendered) withoutRoomTransition(() => openPassage(readDoor));
   // with &word=<dictionary form>: the page of that word at its first occurrence in the article, as a tap on it would open
@@ -8451,7 +8451,7 @@ let learningSourceVisit = null;
 // Three Lost Bookmarks and Hold to the light live only on the caller's navigation frame.
 let paperQuestController = null;
 const pageLightController = createPageLightRoom(pageLightHost(() => ({ S, D, el, tx, bi, personalHost, learningSourceVisit, worldPickerEls, recordReady, getCorridorStudyBridge,
-  savedAnswerFor, cancelExcerptPlayback, voiceLayer, articleNarration, playNarratedExcerpt, ensureArticle, roomTransition, learningSourceCaller, openPassage, back, render })));
+  savedAnswerFor, cancelExcerptPlayback, voiceLayer, articleNarration, playNarratedExcerpt, ensureArticle, roomTransition, learningSourceCaller, openPassage, readerEntryNode, go, back, render })));
 function leavePaperQuestForTab() {
   const first = S.navigationReturns.findIndex(frame => frame.paperQuest || frame.pageLight);
   if (first === -1) return null;
@@ -42757,7 +42757,7 @@ function mountPageEffects(sheet, node) {
  * reader's tokens and a forced whole-document layout: 123–159 ms frames in WebKit, one-hand/G1/frames.json). Rooms
  * whose own render reads the stack (the galaxy's hero chrome, the levels' return door), the writing room, and rooms
  * that run a live session keep render(); the page is the same element either way (buildPage). */
-const LAYER_ROOMS = new Set(['reader', 'shelf', 'archive', 'search', 'tray', 'saved', 'list', 'browse', 'srs-stats',
+const LAYER_ROOMS = new Set(['reader', 'page-light', 'shelf', 'archive', 'search', 'tray', 'saved', 'list', 'browse', 'srs-stats',
   'kanjidex', 'grammar', 'yoji', 'thesaurus', 'feed', 'publisher', 'source-inbox', 'source-reader', 'airead', 'me',
   'settings', 'kagami', 'deckplay', 'guided']);
 function layerPathFor(view = S.view) {
@@ -46068,8 +46068,7 @@ function crumbRoom(parts, root) {
     parts.push(readingTitle(passage()));
   }
 }
-/** The room chrome's crumb: the room's trail, then every page on the stack. render() paints it on a fresh crumb; the
- * page layer repaints the one in place (it stands under the page, and a screen reader's last look at it must be true). */
+// Repaint the full trail when a sheet opens or closes over the room.
 function paintCrumb(crumb) {
   const parts = [];
   if (placesLayout()) crumbPlaces(parts);
@@ -46082,7 +46081,9 @@ function paintCrumb(crumb) {
   if (S.stack.length) crumb.dataset.uiContentValue = S.stack.map((node) => nodeTitle(node, 'caption')).join('|');
   else delete crumb.dataset.uiContentValue;
   crumb.setAttribute('aria-label', crumb.title);
-  crumb.replaceChildren(el('b', null, parts.at(-1) || ''));
+  const current = el('b', null, parts.at(-1) || '');
+  if (S.view === 'reader') current.setAttribute('aria-current', 'page');
+  crumb.replaceChildren(current);
   crumb.dataset.currentRoom = S.view;
 }
 /* classes a press FLIPS — left out of the last-resort focus key, or the control could never be
@@ -46268,9 +46269,8 @@ function render() {
   chrome.append(backBtn);
   if (gateFrame() && S.view !== 'drift') chrome.append(barHome('bar-home'));
 
-  const crumb = el('div', 'crumb');
+  const crumb = el(S.view === 'reader' ? 'nav' : 'div', 'crumb');
   paintCrumb(crumb);
-  // the reader names the level it is at in its own bar, beside the title (FEEL pass 2026-10-02)
   if (S.view === 'reader' && passage()) chrome.append(levelChip(passage(), 'chrome-level'));
   chrome.append(crumb);
 
