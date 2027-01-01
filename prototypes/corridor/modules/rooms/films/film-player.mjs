@@ -23,9 +23,8 @@ const CUED = 5;
 const STATES = new Set([-1, ENDED, PLAYING, PAUSED, LOADING, CUED]);
 
 const TICK = 100; // the second is told ten times a second
-const STOP_LEAD = 25; // the pause is sent this much before the end: it takes a moment to get there
+const STOP_LEAD = 18; // the pause is sent this much before the end: it takes a moment to get there
 const HOLD = 500; // without a message the clock runs on no longer than this
-const FRESH = 1_000; // no more than this long between a sign of movement and the end of a line
 const DEAF = 80; // what comes this soon after a jump was sent before it
 const READY = 1_000;
 const START = 1_500; // by then the film moves, or the learner has to press it
@@ -175,6 +174,18 @@ function understood(data) {
   };
 }
 
+// The coarsest clock that could have reported this time, in film milliseconds.
+const precision = (ms) => (ms % 1000 === 0 ? 1000 : ms % 250 === 0 ? 250 : ms % 10 === 0 ? 10 : 0);
+
+// A rounded time names an interval. Keep the fraction already played within it.
+function sample(ms, at, estimate = ms) {
+  const step = precision(ms);
+  return { ms: Math.max(ms, Math.min(ms + step, estimate)), at, least: ms, step };
+}
+
+const outside = (ms, point, tolerance) =>
+  ms > point + tolerance || ms + precision(ms) < point - tolerance;
+
 const laterByTimer = (then, ms) => {
   const timer = setTimeout(then, ms);
   return () => clearTimeout(timer);
@@ -237,7 +248,7 @@ export function createFilmPlayer({
   let phase = 'loading';
   let ended = false;
   let moving = false;
-  let mark = null; // where the film was, and when: { ms, at, least }, least being the last second it told itself
+  let mark = null; // last distinct report (least) and the position within its step (ms)
   let heard = -Infinity; // when it last told a second or a state
   let odd = null; // a second that doesn't fit, told once
   let previous = null; // the preceding clock report, its time and playback state
@@ -299,7 +310,8 @@ export function createFilmPlayer({
 
   const guess = (at) => mark.ms + (moving ? (at - mark.at) * rate : 0);
   const running = () => moving && !aim && !other && !odd;
-  const fresh = (at) => at - (aim?.from ?? mark?.at) <= FRESH;
+  // A repeat within the clock step is still a report. Silence is not.
+  const fresh = (at) => at - (aim?.from ?? Math.max(mark?.at ?? 0, previous?.at ?? 0)) <= 1_050;
   const stalled = (at) => !!line && deed === PLAYING && (!running() || !fresh(at));
   // A short line can be over before the film tells its first second. Then it counts from the moment it began to play.
   const reached = (at) => {
@@ -488,18 +500,20 @@ export function createFilmPlayer({
     problem(code);
   }
 
+  // One watch per press. Reports and timers make the same decision. A throttled
+  // timer may run late, so a new report must never postpone an earlier wakeup.
   function arm(at) {
     if (!line || resting) return;
     const here = reached(at);
     if (here === null) return;
-    // A revised duration cannot shorten the line. The frame itself reports ENDED.
-    wait('stop', Math.max(0, (line.end - here) / rate - STOP_LEAD), stop);
-  }
-
-  function stop() {
-    // The frame may omit unchanged times. Check again when the timer actually fires.
-    const here = reached(clock());
-    if (here === null) return;
+    const due = at + ((line.end - here) / rate - STOP_LEAD);
+    if (due > at) {
+      if (waits.has('stop') && line.wake <= due) return;
+      line.wake = due;
+      wait('stop', due - at, () => arm(clock()));
+      return;
+    }
+    drop('stop');
     shown = Math.max(shown, Math.min(line.end, here));
     aim = null;
     moving = false;
@@ -554,8 +568,11 @@ export function createFilmPlayer({
     // another clip finish this line before its clock has been checked.
     if (next === ENDED && line && !resting) {
       const here = reached(at);
-      if (here === null || (ms !== null && Math.abs(ms - here) > BACK) ||
-          (length ?? line.end) - here > BACK) {
+      if (
+        here === null ||
+        (ms !== null && outside(ms, here, BACK)) ||
+        (length ?? line.end) - here > BACK
+      ) {
         if (aim) aim.begun = false;
         else odd ??= { ms: ms ?? shown, at };
         return false;
@@ -623,7 +640,7 @@ export function createFilmPlayer({
   // The film can't be further from where it was sent than the time it has run since.
   const fits = (jump, ms, at) =>
     !(line && jump === aim && !jump.begun && continues(jump.stray, ms, at)) &&
-    ms >= jump.ms - (line && jump.seek ? 120 : EARLY) &&
+    ms >= jump.ms - (line && jump.seek ? Math.max(120, precision(ms)) : EARLY) &&
     ms <= jump.ms + (at - jump.from) * rate + LATE * Math.max(1, rate);
 
   // Sent back a little way, it may still tell the second where it stood before: further than it can have come by now.
@@ -650,7 +667,7 @@ export function createFilmPlayer({
     odd = null;
     broken = null;
     stalls = 0;
-    mark = { ms, at, least: ms };
+    mark = sample(ms, at, landed.begun ? landed.ms + (at - landed.from) * rate : ms);
     moving = true;
     drop('start');
   }
@@ -658,24 +675,25 @@ export function createFilmPlayer({
   function follow(ms, at) {
     if (deed !== PLAYING && deed !== LOADING) return; // an advertisement may count here
     if (!mark) {
-      mark = { ms, at, least: ms };
+      mark = sample(ms, at);
       moving = deed === PLAYING;
       if (Math.abs(ms - shown) > 1_000) shown = ms;
       return;
     }
     if (line && odd?.reset) {
-      if (continues(odd, ms, at) || Math.abs(ms - shown) > AHEAD) {
+      if (continues(odd, ms, at) || outside(ms, mark.ms, AHEAD)) {
         odd = { ms, at, reset: true };
         return;
       }
       // The film is back at the place it left, after the other clock stopped.
       odd = null;
       moving = deed === PLAYING;
-      mark = { ms, at, least: ms };
+      mark = sample(ms, at, mark.ms);
       return;
     }
     // Reports can catch up after standing still, but no further than the film could have played.
-    const jumped = ms < mark.least - BACK || ms > mark.ms + (at - mark.at) * rate + AHEAD;
+    const jumped =
+      ms + precision(ms) < mark.least - BACK || ms > mark.ms + (at - mark.at) * rate + AHEAD;
     if (jumped && !(landed && at - landed.at < RECENT && fits(landed, ms, at))) {
       // Told once it may be an echo. A clock change alone, without a
       // seek loading, can be an unnamed ad. Keep the line open.
@@ -692,18 +710,18 @@ export function createFilmPlayer({
       shown = ms;
     }
     odd = null;
-    // A first PLAYING report may repeat the loading position. A second one means the clock stands.
     if (!jumped && ms === mark.least) {
-      if (previous?.deed === PLAYING) moving = false;
+      if (previous?.deed === PLAYING && at - mark.at > mark.step / rate + 15) moving = false;
       return;
     }
     if (!jumped) checkRate(ms, at);
-    mark = { ms, at, least: ms };
+    mark = sample(ms, at, jumped ? ms : guess(at));
     moving = deed === PLAYING;
   }
 
   function timeSaid(ms, at) {
     if (want && !resting) {
+      if (previous?.deed === deed && previous.ms === ms && at - previous.at <= 10) return;
       if (aim && deed === PLAYING) arrive(ms, at);
       else if (!aim) follow(ms, at);
       if (running()) wait('stall', SILENCE, noAnswer);
@@ -716,7 +734,7 @@ export function createFilmPlayer({
       shown = Math.abs(ms - aim.ms) > EARLY ? ms : Math.max(shown, ms);
       aim = null;
     } else shown = Math.abs(ms - shown) > 1_000 ? ms : Math.max(shown, ms);
-    mark = { ms, at, least: ms };
+    mark = sample(ms, at);
   }
 
   // An advertisement, or another film chosen inside the frame: another name, or not the length the film had before anybody
@@ -988,15 +1006,16 @@ export function createFilmPlayer({
       if (closed) return Promise.resolve('interrupted');
       finish('interrupted');
       return new Promise((done) => {
+        const speed = options.rate ? nearest(options.rate) : null;
+        setRate(speed ?? chosen);
         line = {
           start: Math.min(fromMs, Math.max(fromMs - before, floorMs, 0)),
           end: Math.max(fromMs, toMs, Math.min(toMs + after, ceilMs)),
           left: Math.max(1, Math.floor(times) || 1),
           gapMs: Math.max(0, gapMs),
-          rate: options.rate ? nearest(options.rate) : null,
+          rate: speed,
           done,
         };
-        setRate(line.rate ?? chosen);
         go(line.start, true);
       });
     },

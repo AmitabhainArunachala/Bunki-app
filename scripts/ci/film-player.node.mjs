@@ -167,11 +167,16 @@ function makeFilm(time, page, frame, random, options) {
   const say = (event, info, sure = false) => {
     if (window.gone || (!sure && random() < lost)) return;
     outbox = Math.max(outbox, time.now() + 1 + random() * 11);
+    if (options.step && info?.currentTime !== undefined)
+      info.currentTime =
+        (Math.floor((info.currentTime * 1_000) / options.step) * options.step) / 1_000;
     const data = JSON.stringify({ event, info, id: 'bunki', channel: 'widget' });
-    time.at(
-      () => window.gone || page.hear({ origin: YOUTUBE, source: window, data }),
-      outbox - time.now(),
-    );
+    const send = () => window.gone || page.hear({ origin: YOUTUBE, source: window, data });
+    time.at(send, outbox - time.now());
+    if (options.doubled && event === 'infoDelivery') {
+      outbox += 5;
+      time.at(send, outbox - time.now());
+    }
   };
   const facts = () => ({
     currentTime: advert?.clock
@@ -305,6 +310,7 @@ function makeFilm(time, page, frame, random, options) {
     film.was = position();
     film.seek(seconds);
   };
+  film.buffer = load;
   film.position = position;
   film.mute = (yes) => (answering = !yes);
   film.sent = (func) => film.commands.filter((c) => c.func === func);
@@ -317,7 +323,7 @@ function makeFilm(time, page, frame, random, options) {
       turn(0);
     }
     deliver();
-    time.at(beat, 250 + random() * 20);
+    time.at(beat, options.report ?? 250 + random() * 20);
   };
   if (!options.dead) {
     time.at(() => frame.on.filter(([t]) => t === 'load').forEach(([, hear]) => hear()), 200);
@@ -342,7 +348,7 @@ function open(M, options = {}) {
       seat: page.seat,
       film: FILM,
       clock: time.now,
-      later: time.later,
+      later: (fn, ms) => time.later(fn, Math.max(options.timer ?? 0, ms)),
       onProblem: (p) => w.problems.push(p),
       onState: (s) => w.states.push(s),
       onClock: (ms) => w.clocks.push({ at: time.now(), ms }),
@@ -370,6 +376,103 @@ async function until(w, seen, most = 30_000) {
   await w.time.run(400);
   return seen.how;
 }
+
+// Only the reports are rounded. Score the independent film clock after it has had
+// time to run past an incorrect pause, including the end of any advertisement.
+async function playModel({ seed, step, report, doubled, timer, rate, interruption, line }) {
+  const random = dice(seed);
+  const from = 20_000 + Math.floor(1_000 * random());
+  const end = from + (line === 'short' ? 600 : 6_000);
+  const w = open(real, {
+    seed,
+    step,
+    report,
+    doubled,
+    timer,
+    diff: false,
+    length: line === 'last' ? end / 1_000 : 1_800,
+  });
+  await w.time.run(4_000);
+  const seen = follow(w.player.line(from, end, { rate, floorMs: from, ceilMs: end }));
+  const cut = from + (end - from) * (0.2 + random() * 0.45);
+  if (interruption !== 'none') {
+    const limit = w.time.now() + 16_000;
+    while (!seen.how && w.film.position() * 1_000 < cut && w.time.now() < limit)
+      await w.time.run(25);
+    assert.ok(w.film.position() * 1_000 >= cut && !seen.how, 'reached the break');
+    if (interruption === 'buffer') w.film.buffer();
+    else {
+      w.film.advert({ ms: 7_000, state: 1, clock: interruption === 'ad clock' });
+      await w.time.run(6_000);
+      assert.equal(seen.how, null, 'still waiting during the ad');
+    }
+  }
+  await until(w, seen, 25_000);
+  const stopped = w.film.position();
+  await w.time.run(3_000);
+  const off = stopped * 1_000 - end;
+  const seeks = w.film.sent('seekTo').length;
+  const detail = `seed ${seed}: ${seen.how}, off ${Math.round(off)} ms, state ${w.film.state}, seeks ${seeks}`;
+  assert.equal(seen.how, 'done', detail);
+  assert.ok(w.film.state === 2 || (line === 'last' && w.film.state === 0), detail);
+  assert.equal(w.film.position(), stopped, detail);
+  assert.ok(off >= -60 && off <= Math.max(180, report, timer) * rate, detail);
+  assert.ok(seeks <= 1, detail);
+  w.player.close();
+}
+
+test('the film clock model keeps the last syllable after buffering at double speed (seed 37850)', () =>
+  playModel({
+    seed: 37850,
+    step: 1_000,
+    report: 50,
+    doubled: true,
+    timer: 0,
+    rate: 2,
+    interruption: 'buffer',
+    line: 'last',
+  }));
+
+test('the film clock model keeps the fraction across a break between background reports (seed 767820)', () =>
+  playModel({
+    seed: 767820,
+    step: 1_000,
+    report: 1_000,
+    doubled: true,
+    timer: 1_000,
+    rate: 1,
+    interruption: 'ad clock',
+    line: 'long',
+  }));
+
+test('the film clock model stops every line across delivery, speed and interruption combinations', async () => {
+  let seed = 20270102;
+  const failures = [];
+  for (const step of [10, 250, 1_000])
+    for (const report of [50, 250, 1_000])
+      for (const doubled of [false, true])
+        for (const timer of [0, 1_000])
+          for (const rate of [0.5, 1, 1.5, 2])
+            for (const interruption of ['none', 'film clock', 'ad clock', 'buffer'])
+              for (const line of ['long', 'short', 'last']) {
+                const scenario = {
+                  seed: seed++,
+                  step,
+                  report,
+                  doubled,
+                  timer,
+                  rate,
+                  interruption,
+                  line,
+                };
+                try {
+                  await playModel(scenario);
+                } catch (error) {
+                  failures.push(`${JSON.stringify(scenario)} ${error.message.split('\n')[0]}`);
+                }
+              }
+  assert.equal(failures.length, 0, failures.join('\n'));
+});
 
 /* ---- the promises ---- */
 
@@ -515,6 +618,22 @@ const promises = {
     w.film.mute(false);
     assert.equal(await until(w, seen), 'done');
     assert.equal(w.film.state, 2);
+  },
+
+  async 'a faster line behind the playhead starts before its end is watched'(M) {
+    const w = open(M);
+    w.player.from(105_700);
+    await w.time.run(3_000);
+    const seen = follow(
+      w.player.line(104_694, 104_894, {
+        rate: 2,
+        floorMs: 104_644,
+        ceilMs: 104_944,
+      }),
+    );
+    assert.equal(seen.how, null);
+    await standsAtEnd(w, seen, 104_944);
+    assert.equal(w.film.heard.at(-1).from, 104.644);
   },
 
   async 'a line stops between 60 ms before and 20 ms after its end, at every speed'(M) {
@@ -1545,13 +1664,17 @@ async function without(line, instead) {
 const controls = [
   ['a film clock standing at the first second', 'if (!fresh(at)) return null;', ''],
   ['a film clock standing in the last half second', ' && at - mark.at >= DEAF', ''],
-  ['a film clock stands then jumps within', 'if (previous?.deed === PLAYING) moving = false;', ''],
+  [
+    'a film clock stands then jumps within',
+    'if (previous?.deed === PLAYING && at - mark.at > mark.step / rate + 15) moving = false;',
+    '',
+  ],
   [
     'during a still clock the learner presses pause in the room',
     'if (hush.held) {',
     'if (false) {',
   ],
-  ['a line stops', 'const STOP_LEAD = 25;', 'const STOP_LEAD = -45;'],
+  ['a line stops', 'const STOP_LEAD = 18;', 'const STOP_LEAD = -45;'],
   ['a line stops', 'return aim?.begun && !other ?', 'return false ?'],
   [
     'whatever was pressed',
@@ -1580,8 +1703,8 @@ const controls = [
   ['without a message', 'Math.min(clock(), mark.at + HOLD)', 'clock()'],
   [
     'a line that has to load',
-    'const here = reached(clock());\n    if (here === null) return;',
-    'const here = reached(clock()) ?? 0;',
+    'const here = reached(at);\n    if (here === null) return;',
+    'const here = reached(at) ?? (aim ? null : line.end);\n    if (here === null) return;',
   ],
   [
     'a second that is told once',
