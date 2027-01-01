@@ -1,10 +1,18 @@
 /** One host per shell. The controller never escapes this room. */
 export function createPageLightRoom(port, platform = globalThis) {
   let controller = null;
+  let activeHost = null;
+
+  function unmount() {
+    const mounted = controller;
+    controller = null;
+    mounted?.destroy();
+  }
 
   function destroy() {
-    controller?.destroy();
-    controller = null;
+    // The shell retires this page before it detaches the DOM, even mid-load.
+    activeHost = null;
+    unmount();
   }
 
   function syncListen() {
@@ -23,11 +31,12 @@ export function createPageLightRoom(port, platform = globalThis) {
     const { el, tx } = port;
     const visit = port.visit;
     const host = el('div');
+    activeHost = host;
     host.id = 'page-light-host'; host.dataset.japaneseLookup = 'off';
     main.append(host);
     let actionSerial = 0, ownsAudio = false;
     // This host is still the mounted, topmost page-light frame.
-    const current = () => host.isConnected && port.view === 'page-light' && !!visit && !port.personalHost &&
+    const current = () => activeHost === host && host.isConnected && port.view === 'page-light' && !!visit && !port.personalHost &&
       visit === port.visit && port.recordReady(visit.epoch) &&
       (!visit.current || visit.current());
     // Both rooms leave as soon as a test, quiz, pending
@@ -76,7 +85,7 @@ export function createPageLightRoom(port, platform = globalThis) {
     };
     const close = () => {
       actionSerial += 1;
-      if (!host.isConnected || port.view !== 'page-light') return;
+      if (activeHost !== host || !host.isConnected || port.view !== 'page-light') return;
       port.close(visit);
     };
     host.addEventListener('keydown', event => {
@@ -101,7 +110,7 @@ export function createPageLightRoom(port, platform = globalThis) {
     });
     const unavailable = () => {
       if (!current()) return;
-      destroy();
+      unmount();
       const message = el('p', '', tx('この二つの文章は今は開けません。', 'These two passages can’t be opened now.'));
       message.setAttribute('role', 'status');
       if (!live()) { host.replaceChildren(leave); leave.focus(); return; }

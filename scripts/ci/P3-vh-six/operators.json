@@ -16,7 +16,7 @@
     "prototypes/corridor/modules/card-audio.mjs": "6d1e1fca39f9cde1a38cada3092643f8a9c4f1833060d8de1248c6e93e578bc8",
     "prototypes/corridor/tools/voice-lock.mjs": "78616a4d51de657feb3d5639baddb6c502c6b7c8f751e2ba6e6c8732e40dc5a8",
     "prototypes/corridor/audio/voice-lock.json": "6af9d7debb063e4804b32df4fdbe92cac883aebf77b24c2dd216af2d3d8e0ed1",
-    "prototypes/corridor/tools/test-approved-voice.mjs": "76fb7efe5ba79dc765f0ff77d1a38e42fecd93c8efb8999ecc03a8ed41fa38aa",
+    "prototypes/corridor/tools/test-approved-voice.mjs": "d4d39d13746ec02e181c98eb808892a1237e50b32b3837c1ec67a9e145c9c872",
     "scripts/ci/vh-voice-report-contracts.mjs": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a",
     "scripts/ci/vh-voice-rosters.mjs": "dfb1dec1fbf1089fa5fc5cec2c1adc7b4460bfa3ef9c9b64e92be8d152ab1ee0",
     "scripts/ci/verification-admission.mjs": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590",

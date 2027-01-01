@@ -444,6 +444,17 @@ test('only the mounted room receives Listen refresh and one disposal', async () 
   assert.deepEqual(calls, ['sync', 'destroy']);
 });
 
+test('a load finishing after disposal cannot mount even while the old host is connected', async () => {
+  const { room, open, ctx, options } = fixture();
+  open();
+  room.destroy();
+  await settle();
+  assert.equal(options(), null);
+  ctx.render();
+  await settle();
+  assert.ok(options());
+});
+
 test('Listen follows the current voice and narration after the pair opens', async () => {
   const { ctx, open, options } = fixture();
   ctx.voiceLayer = null;
