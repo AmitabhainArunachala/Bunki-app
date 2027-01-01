@@ -187,7 +187,7 @@ describe.skipIf(!BROWSERS).each([
    * One word, looked at on a phone, with the one second try the test browser gets when it itself gives up on opening a
    * page (scripts/prototype/second-try.mjs). `before` is told the visitor's context, before the app is opened.
    */
-  const lookAt = (place, look, before = async () => {}) =>
+  const lookAt = (place, look, before = async () => {}, beforeEntry) =>
     lookAgain(
       async () => {
         const context = await browser.newContext({
@@ -212,7 +212,7 @@ describe.skipIf(!BROWSERS).each([
           page.setDefaultTimeout(30_000);
           const errors = [];
           page.on('pageerror', (e) => errors.push(e.message));
-          await openWord(page, place);
+          await openWord(page, place, beforeEntry);
           await look(page);
           expect(errors).toEqual([]);
         } finally {
@@ -227,7 +227,7 @@ describe.skipIf(!BROWSERS).each([
     );
 
   /** Touch the word until its card is there (reading and English come first), then open the card's page. */
-  async function openWord(page, { drawn, article, at }) {
+  async function openWord(page, { drawn, article, at }, beforeEntry) {
     await page.goto(`${origin}/?read=${encodeURIComponent(article)}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -249,6 +249,7 @@ describe.skipIf(!BROWSERS).each([
         [at, rung ?? undefined],
       );
     }
+    await beforeEntry?.(page);
     await page.locator('#mini .mini-word').click();
     await page.locator('#sheet .headword').first().waitFor();
   }
@@ -297,6 +298,98 @@ describe.skipIf(!BROWSERS).each([
     } finally {
       answers();
       slowLine = null;
+    }
+  }, 120_000);
+
+  it('waits for 要る when the index has already named 居る', async () => {
+    // The first touch asks for the details of all the entries read いる. Open the
+    // page after the spelling has been matched but before 要る can answer.
+    const { promise, resolve: release } = Promise.withResolvers();
+    let held = false;
+    try {
+      await lookAt(
+        NEEDED,
+        async (page) => {
+          expect(await page.locator('#reader-choice').getAttribute('data-state')).toBe('pending');
+          expect(await page.evaluate(factsOnThePage)).toEqual({
+            kind: null,
+            level: null,
+            forms: [],
+          });
+          release();
+          await says(page).toEqual(NEEDED.says);
+          expect(await page.locator('#sheet .word-lead').first().textContent()).toContain(
+            NEEDED.meaning,
+          );
+          expect(await page.locator('#reader-choice').count()).toBe(0);
+        },
+        (context) =>
+          context.route('**/dict-v2/09.json', async (route) => {
+            held = true;
+            await promise;
+            await route.continue().catch(() => {});
+          }),
+        async (page) => {
+          await expect.poll(() => held, { timeout: 20_000 }).toBe(true);
+          await page.locator('#mini [data-sense-wait]').waitFor();
+        },
+      );
+    } finally {
+      release();
+    }
+  }, 120_000);
+
+  it('corrects the same open page when the article senses recover after a failed load', async () => {
+    const { promise, resolve: release } = Promise.withResolvers();
+    let calls = 0;
+    let recover = false;
+    try {
+      await lookAt(
+        NEEDED,
+        async (page) => {
+          expect(await page.evaluate(factsOnThePage)).toEqual({
+            kind: null,
+            level: null,
+            forms: [],
+          });
+          expect(await page.locator('#sheet .word-lead').count()).toBe(0);
+          expect(await page.locator('#sheet-take').isEnabled()).toBe(true);
+          expect(await page.locator('#sheet #reader-choice').count()).toBe(1);
+          // A redraw can replace the waiting box before the entry arrives.
+          // Keep the scroll range on the sheet through every intermediate paint.
+          await page.addStyleTag({
+            content: '#sheet::after { content: ""; display: block; min-height: 200vh; }',
+          });
+          const sheet = await page.locator('#sheet').elementHandle();
+          const before = await sheet.evaluate((el) => {
+            el.scrollTop = 80;
+            return el.scrollTop;
+          });
+          expect(before).toBe(80);
+          release();
+          await says(page).toEqual(NEEDED.says);
+          expect(await sheet.evaluate((el) => el === document.getElementById('sheet'))).toBe(true);
+          expect(await page.locator('#sheet #reader-choice').count()).toBe(0);
+          expect(await sheet.evaluate((el) => el.scrollTop)).toBe(before);
+          expect(calls).toBeGreaterThan(2);
+        },
+        (context) =>
+          context.route('**/data/articles/senses.json', async (route) => {
+            // fetchData retries a transport error once. Keep the file unavailable
+            // until the learner opens the waiting card.
+            if (++calls === 1) return route.abort();
+            if (!recover) return route.fulfill({ status: 503, body: '' });
+            await promise;
+            await route.continue().catch(() => {});
+          }),
+        async (page) => {
+          await expect.poll(() => calls, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+          await page.locator('#mini .mini-gloss[data-sense-wait]').first().waitFor();
+          recover = true;
+        },
+      );
+    } finally {
+      release();
     }
   }, 120_000);
 
