@@ -3357,27 +3357,44 @@ function undo() {
  * page scrolled, the system took the touch) only puts the card back.
  */
 function attachSwipe(face) {
-  let x0 = null;
-  let y0 = 0;
-  let pid = null;
-  let dx = 0;
-  let dy = 0;
+  // A language redraw replaces the face but keeps the queue and its position.
+  // Let either face finish the same gesture. Undo and a later pass get new queues.
+  if (ui.swipe?.current()) return ui.swipe.listen(face);
+  ui.swipe?.reset();
+  let pid = null, x0, y0, dx, dy;
   const reset = () => {
-    x0 = null;
+    face.ownerDocument?.removeEventListener('pointerup', up);
+    face.ownerDocument?.removeEventListener('pointercancel', cancel);
+    ui.swipe = null;
     pid = null;
     face.style.transform = '';
     face.dataset.swipe = '';
   };
-  face.addEventListener('pointerdown', (e) => {
-    if ((x0 !== null && e.pointerId !== pid) || e.target.closest?.('button, a, summary, input, textarea')) return;
+  function down(e) {
+    if (!face.isConnected || (e.currentTarget && e.currentTarget !== face)) return;
+    if ((pid !== null && e.pointerId !== pid) || e.target.closest?.('button, a, summary, input, textarea')) return;
+    const { queue, pos, shown, screen, revealed } = ui;
+    const id = face.dataset.card ?? queue[pos];
+    if (!id || queue[pos] !== id) return;
+    const mode = cardMode();
+    const current = () =>
+      ctx && ui.queue === queue && ui.pos === pos && queue[pos] === id && ui.shown === shown &&
+      ui.screen === screen && ui.revealed === revealed && cardMode() === mode;
+    ui.swipe?.reset();
+    ui.swipe = { current, listen, reset };
+    // Removing the captured face can send the lift outside the replacement.
+    face.ownerDocument?.addEventListener('pointerup', up);
+    face.ownerDocument?.addEventListener('pointercancel', cancel);
     pid = e.pointerId;
     x0 = e.clientX;
     y0 = e.clientY;
     dx = 0;
     dy = 0;
-  });
-  face.addEventListener('pointermove', (e) => {
-    if (x0 === null || e.pointerId !== pid) return;
+  }
+  function move(e) {
+    if (e.pointerId !== pid) return;
+    if (!ui.swipe.current()) return reset();
+    if (!face.isConnected) return reset();
     dx = e.clientX - x0;
     dy = e.clientY - y0;
     // captured once the finger travels, not on the press: a tap on a word of the back stays a
@@ -3393,20 +3410,32 @@ function attachSwipe(face) {
     // reduced motion: the card stays put, only its edge says which way (the buttons do the work)
     face.style.transform = sideways && motionOk() ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '';
     face.dataset.swipe = !sideways ? '' : dx > 40 ? 'good' : dx < -40 ? 'again' : '';
-  });
-  face.addEventListener('pointerup', (e) => {
-    if (x0 === null || e.pointerId !== pid) return;
+  }
+  function up(e) {
+    if (e.pointerId !== pid) return;
+    if (!ui.swipe.current()) return reset();
     const swiped = Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy);
     const right = dx > 0;
     reset();
-    if (!swiped) return;
+    if (!swiped || !face.isConnected) return;
     if (cardMode() === 'choice') next(right ? 'good' : 'again');
     else commit(right ? RATINGS.good : RATINGS.again);
-  });
-  face.addEventListener('pointercancel', (e) => {
-    if (x0 === null || e.pointerId !== pid) return;
-    reset();
-  });
+  }
+  function cancel(e) {
+    if (e.pointerId === pid) reset();
+  }
+  function listen(node) {
+    if (face !== node) {
+      face.style.transform = '';
+      face.dataset.swipe = '';
+    }
+    face = node;
+    face.addEventListener('pointerdown', down);
+    face.addEventListener('pointermove', move);
+    face.addEventListener('pointerup', up);
+    face.addEventListener('pointercancel', cancel);
+  }
+  listen(face);
 }
 
 /**
