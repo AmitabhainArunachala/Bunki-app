@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { readerPlaces } from './reader-places.mjs';
-import { tableOf } from '../scripts/word-entries-agree.mjs';
+import { dictionaryTable } from '../scripts/word-entries-agree.mjs';
 
 const read = (path) =>
   JSON.parse(readFileSync(new URL(`data/share_alike/${path}`, CORRIDOR), 'utf8'));
@@ -590,7 +590,15 @@ describe('the table of forms', () => {
   it('leaves out the forms nobody says, and a text is still read with all of them', () => {
     const SAID = {
       届く: ['届きます', '届いて', '届いた', '届かない', '届けば', '届こう', '届かせる', '届け'],
-      混乱: ['混乱します', '混乱して', '混乱した', '混乱しない', '混乱すれば'],
+      混乱: [
+        '混乱します',
+        '混乱して',
+        '混乱した',
+        '混乱しない',
+        '混乱すれば',
+        '混乱しよう',
+        '混乱される',
+      ],
       降る: [
         '降ります',
         '降って',
@@ -607,7 +615,7 @@ describe('the table of forms', () => {
     for (const [word, forms] of Object.entries(SAID))
       expect([word, plain(word)]).toEqual([word, forms]);
     const read = (word) => host.conjugations(word, dict[word].p).map((row) => row[2]);
-    expect(read('混乱')).toContain('混乱される');
+    expect(read('混乱')).toContain('混乱できる');
     expect(read('届く')).toContain('届かれる');
     // the fault as it was: the rule's whole table
     const old = app({ complete: ['届く'], saidForms: (word, rows) => rows });
@@ -629,9 +637,11 @@ describe('the table of forms', () => {
   it('the check of the finished pages knows the very tables the dictionary prints', () => {
     const other = Object.entries(dict).filter(([word, { p }]) => {
       const printed = p ? table(word, { p }) : [];
-      const rows = (p && host.conjugations(word, p)) || [];
-      const labels = rows.filter((row) => printed.includes(row[2])).map((row) => row[0]);
-      return (tableOf(word, p) ?? '') !== labels.join(' ');
+      return (
+        dictionaryTable(word, p)
+          .map((row) => row.split(' ')[1])
+          .join() !== printed.join()
+      );
     });
     expect(other.map(([word]) => word)).toEqual([]);
   });

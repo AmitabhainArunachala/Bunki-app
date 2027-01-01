@@ -332,7 +332,10 @@ function entriesOf(w, more = {}) {
     'shared/entry.css': '',
     'shared/fonts.css': '',
     'works/print.webp': '',
-    'tamesu/entry.json': JSON.stringify({ html: '<p>', voice: { 試す: 'c1', ためす: 'c1' } }),
+    'tamesu/entry.json': JSON.stringify({
+      html: forms(TAMESU),
+      voice: { 試す: 'c1', ためす: 'c1' },
+    }),
     'tamesu/voice/c1.mp3': 'sound',
     'tamesu/art/one.webp': '',
     ...more,
@@ -669,57 +672,83 @@ test('the whole build lays the rooms’ design beside the sky and both pages wea
 
 /* scripts/word-entries-agree.mjs: a finished word page says the same forms and readings as the app's own rooms. */
 const EN = { ます形: 'polite', て形: 'te-form', 可能: 'potential' };
-const forms = (labels) =>
-  `<section class="band" id="e-forms"><div class="forms">${labels
-    .split(' ')
-    .map(
-      (label) =>
-        `<div><b lang="ja">x</b><span><em>${EN[label] ?? 'form'}</em> <span class="jp" lang="ja">${label}</span></span></div>`,
-    )
-    .join(
-      '',
-    )}</div><div id="e-pitch"><em>form</em> <span class="jp" lang="ja">受身</span></div></section>`;
+const line = (row) => {
+  const [label, form] = row.split(' ');
+  return `<div><b lang="ja"><s>${form[0]}</s>${form.slice(1)}</b><span><em>${EN[label] ?? 'form'}</em> <span class="jp" lang="ja">${label}</span></span></div>`;
+};
+const forms = (rows) =>
+  `<section class="band" id="e-forms"><div class="forms">${rows.map(line).join('')}</div><div id="e-pitch">${line('受身 かな')}</div></section>`;
 const kanji = (glyph, lines) =>
   `<section class="band" id="e-kanji"><b lang="ja" data-c="kanji.${glyph}">${glyph}</b><p>${lines
     .map(([what, sound]) => `<em>${what}</em> <span class="jp" lang="ja">${sound}</span><br>`)
     .join('')}</p></section>`;
-const WHOLE = 'ます形 て形 た形 ない形 可能 ば形 意向形 受身 使役 命令形';
-const TODOKU = 'ます形 て形 た形 ない形 ば形 意向形 使役 命令形';
-const todoku = (html) => entryDisagrees({ word: '届く', reading: 'とどく', html });
+const rows = (text) => text.split('、');
+const TODOKU = rows(
+  'ます形 届きます、て形 届いて、た形 届いた、ない形 届かない、ば形 届けば、意向形 届こう、使役 届かせる、命令形 届け',
+);
+const TAMESU = rows(
+  'ます形 試します、て形 試して、た形 試した、ない形 試さない、可能 試せる、ば形 試せば、意向形 試そう、受身 試される、使役 試させる、命令形 試せ',
+);
+const todoku = (table) => entryDisagrees({ word: '届く', reading: 'とどく', html: forms(table) });
 
 test('a page with the forms of the app’s own table agrees', () => {
-  assert.deepEqual(todoku(forms(TODOKU)), []);
-  assert.deepEqual(entryDisagrees({ word: '歩く', reading: 'あるく', html: forms(WHOLE) }), []);
-  // a page without a table, and a word the lists do not have, are nobody's disagreement
-  assert.deepEqual(todoku('<p>'), []);
-  assert.deepEqual(entryDisagrees({ word: '〇〇', reading: 'まるまる', html: '<p>' }), []);
+  assert.deepEqual(todoku(TODOKU), []);
+  const agrees = (word, reading, html) =>
+    assert.deepEqual(entryDisagrees({ word, reading, html }), [], word);
+  const IKU =
+    'ます形 行きます、て形 行って、た形 行った、ない形 行かない、可能 行ける、ば形 行けば、意向形 行こう、受身 行かれる、使役 行かせる、命令形 行け';
+  agrees('行く', 'いく', forms(rows(IKU)));
+  agrees(
+    '寒い',
+    'さむい',
+    forms(rows('く形 寒く、て形 寒くて、た形 寒かった、ない形 寒くない、ば形 寒ければ')),
+  );
+  // verbs with forms of their own, a noun, a word nobody makes a verb of, a word the lists do not have
+  agrees('くれる', 'くれる', forms(rows('ます形 くれます、命令形 くれ')));
+  agrees('手紙', 'てがみ', '<p>');
+  agrees('交通', 'こうつう', '<p>');
+  agrees('〇〇', 'まるまる', '<p>');
+  // the lists say とける, the full dictionary ほどける as well
+  const HODOKERU =
+    'ます形 解けます、て形 解けて、た形 解けた、ない形 解けない、ば形 解ければ、意向形 解けよう';
+  const said = entryDisagrees({ word: '解ける', reading: 'ほどける', html: forms(rows(HODOKERU)) });
+  assert.ok(!said.some((text) => text.includes('is read')), said.join());
 });
 
 test('a form nobody says does not come back on a page, and a form somebody says does not go', () => {
-  for (const [labels, what] of [
-    [WHOLE, '可能'],
-    [`${TODOKU} 受身`, '受身'],
-    [TODOKU.replace(' ば形', ''), '使役'],
+  for (const [table, what] of [
+    [
+      [...TODOKU.slice(0, 7), '受身 届かれる', ...TODOKU.slice(7)],
+      'only on the page 受身 届かれる',
+    ],
+    [TODOKU.toSpliced(4, 0, '可能 届ける'), 'only on the page 可能 届ける'],
+    [TODOKU.toSpliced(4, 1), 'only in the dictionary ば形 届けば'],
     // without 使役 and 命令形 it looks like the table of a noun with する
-    [TODOKU.replace(' 使役 命令形', ''), '意向形'],
+    [TODOKU.slice(0, 6), 'only in the dictionary 使役 届かせる, 命令形 届け'],
+    [[], 'only in the dictionary ます形 届きます'],
+    // the right label over another form
+    [
+      TODOKU.with(2, 'た形 届かれる'),
+      'only on the page た形 届かれる; only in the dictionary た形 届いた',
+    ],
+    [[TODOKU[1], TODOKU[0], ...TODOKU.slice(2)], 'another order'],
   ]) {
-    const [said, ...more] = todoku(forms(labels));
-    assert.match(said, /^届く has other forms on its page than in the dictionary/u, labels);
-    assert.ok(said.includes(what) && !more.length, labels);
+    const [said, ...more] = todoku(table);
+    assert.match(said, /^届く has other forms on its page than in the dictionary/u, what);
+    assert.ok(said.includes(what) && !more.length, said);
   }
-  // 交通する is no verb: any table on its page is one too many
-  assert.equal(
-    entryDisagrees({
-      word: '交通',
-      reading: 'こうつう',
-      html: forms('ます形 て形 た形 ない形 可能 ば形 意向形 受身'),
-    }).length,
-    1,
-  );
+  // nobody says 交通する, and 手紙 is a noun: any table on such a page is one too many
+  for (const [word, reading] of [
+    ['交通', 'こうつう'],
+    ['手紙', 'てがみ'],
+  ]) {
+    const html = forms([`ます形 ${word}します`]);
+    assert.equal(entryDisagrees({ word, reading, html }).length, 1, word);
+  }
 });
 
 test('the reading of the word and of its kanji is the one the app knows', () => {
-  assert.deepEqual(entryDisagrees({ word: '届く', reading: 'とどける', html: '' }).length, 1);
+  assert.equal(entryDisagrees({ word: '届く', reading: 'とどける', html: '' }).length, 1);
   const page = (lines) =>
     entryDisagrees({ word: '手紙', reading: 'てがみ', html: kanji('紙', lines) });
   assert.deepEqual(

@@ -4,53 +4,52 @@
  * one place the app itself reads them from. */
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { saidForms } from '../prototypes/corridor/modules/word-guide.mjs';
 
-/** The labels of a whole table: a godan verb, an ichidan verb, a noun with する, an adjective (modules/dictionary.mjs). */
-const WHOLE_TABLES = [
-  'ます形 て形 た形 ない形 可能 ば形 意向形 受身 使役 命令形',
-  'ます形 て形 た形 ない形 可能・受身 ば形 意向形 使役 命令形',
-  'ます形 て形 た形 ない形 可能 ば形 意向形 受身',
-  'く形 て形 た形 ない形 ば形',
-].map((labels) => labels.split(' ').map((label) => [label]));
-
-/** Which of them the dictionary prints, by the class its lists give the word; -1 where they give none. */
-const KINDS = [
-  (word, pos) => /godan verb/u.test(pos),
-  (word, pos) => /ichidan verb/u.test(pos),
-  (word, pos) => /suru verb/u.test(pos) && !word.endsWith('する'),
-  (word, pos) => /i-adjective/u.test(pos) && !word.endsWith('いい'),
-];
-const OWN_FORMS = /v1-s|v5aru|v5r-i|v5uru|vs-i/u; // くれる, なさる, ある: the dictionary prints no table, a page may
-const kindOf = (word, pos = '') =>
-  OWN_FORMS.test(pos) || /(?:ある|有る|在る|ゆく)$/u.test(word)
-    ? -1
-    : KINDS.findIndex((kind) => kind(word, pos));
-/** The labels the dictionary prints under a listed word, for the test that holds this file to the app's own table. */
-export const tableOf = (word, pos) => {
-  const rows = WHOLE_TABLES[kindOf(word, pos)];
-  return rows ? labelsOf(saidForms(word, rows)) : null;
+const source = (name) =>
+  readFileSync(new URL(`../prototypes/corridor/${name}`, import.meta.url), 'utf8');
+/** One declaration out of the app's own source: the dictionary runs in a browser only, this script without one. */
+function lift(name, start, end) {
+  const text = source(name);
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from);
+  if (from < 0 || to < 0)
+    throw new Error(
+      `${name} has no “${start}” any more; scripts/word-entries-agree.mjs has to follow`,
+    );
+  return text.slice(from, to + end.length);
+}
+let conjugations;
+const tableBy = (word, pos) => {
+  conjugations ??= runInNewContext(
+    [
+      lift('corridor.js', '\nconst GODAN_ROW = {', '};'),
+      lift('corridor.js', '\nconst GODAN_TE = {', '};'),
+      lift('modules/dictionary.mjs', '\nfunction conjugations(', '\n}\n'),
+      'conjugations',
+    ].join('\n'),
+  );
+  return (saidForms(word, conjugations(word, pos)) ?? []).map((row) => `${row[0]} ${row[2]}`);
 };
+/** くれる, なさる, ある, 対する, 生ずる, 来る: verbs with forms of their own. The dictionary prints no table, a page may. */
+const OWN_FORMS = /v1-s|v5aru|v5r-i|v5uru|vs-[is]|vz|v2a-s|kuru verb/u;
+/** The table the dictionary prints under a listed word of this class, line by line; empty where it prints none. */
+export const dictionaryTable = (word, pos) =>
+  !pos || OWN_FORMS.test(pos) || /(?:ある|有る|在る|ゆく)$/u.test(word) ? [] : tableBy(word, pos);
 
 const part = (html, id) =>
   new RegExp(`<section[^>]*\\bid="${id}"[\\s\\S]*?</section>`, 'u').exec(html)?.[0] ?? '';
-const labelsOf = (rows) => (rows ?? []).map(([label]) => label).join(' ');
 const hiragana = (text) =>
   text.replace(/[ァ-ヶ]/gu, (c) => String.fromCodePoint(c.codePointAt(0) - 0x60));
 /** ひと.つ, ひと- and ひと（つ） are one reading. */
 const bare = (reading) => hiragana(reading).replace(/[.\-・（）]/gu, '');
 
 let lists;
-/** What the app itself knows: the readings of every listed word, and those of every kanji in its room. */
+/** What the app itself knows: the readings and the class of every word, and the readings of every kanji in its room. */
 function appLists() {
   if (lists) return lists;
-  const read = (name) =>
-    JSON.parse(
-      readFileSync(
-        new URL(`../prototypes/corridor/data/share_alike/${name}`, import.meta.url),
-        'utf8',
-      ),
-    );
+  const read = (name) => JSON.parse(source(`data/share_alike/${name}`));
   const words = new Map();
   const classes = new Map();
   const kanji = new Map();
@@ -69,6 +68,9 @@ function appLists() {
       );
       if (row.p) classes.set(word, row.p);
     }
+  // the full dictionary: 解ける is とける in the lists and ほどける as well
+  for (const [, form, reading, , forms, readings] of read('dict-v2/index.json').entries)
+    for (const word of new Set([form, ...forms])) add(words, word, [reading, ...readings]);
   for (const [glyph, row] of Object.entries(read('kanji.json').kanji))
     add(kanji, glyph, [...(row.on ?? []), ...(row.kun ?? [])]);
   const extra = read('reference-extra.json');
@@ -83,6 +85,16 @@ function appLists() {
   return (lists = { words, classes, kanji });
 }
 
+/** The table on a page, line by line: label and form. */
+const pageTable = (html) =>
+  [
+    ...part(html, 'e-forms')
+      .split(/<[^>]*\bid="e-pitch"/u)[0]
+      .matchAll(
+        /<b lang="ja">((?:(?!<\/b>)[\s\S])*)<\/b><span><em>[^<]*<\/em> <span class="jp" lang="ja">([^<]+)<\/span>/gu,
+      ),
+  ].map(([, form, label]) => `${label} ${form.replace(/<[^>]*>/gu, '')}`);
+
 /** What a page says otherwise than the app, in words for the person who builds; nothing when they agree. */
 export function entryDisagrees({ word, reading, html }) {
   const wrong = [];
@@ -90,18 +102,34 @@ export function entryDisagrees({ word, reading, html }) {
   const known = words.get(word);
   if (known?.size && !known.has(bare(reading)))
     wrong.push(
-      `${word} is read ${reading} on its page and ${[...known].join(', ')} in the word list`,
+      `${word} is read ${reading} on its page and ${[...known].join(', ')} in the dictionary`,
     );
-  const table = part(html, 'e-forms').split(/<[^>]*\bid="e-pitch"/u)[0];
-  const printed = [
-    ...table.matchAll(/<em>[^<]*<\/em> <span class="jp" lang="ja">([ぁ-んァ-ヶ一-龠・]+)/gu),
-  ].map((m) => m[1]);
-  const kind = kindOf(word, classes.get(word));
-  const agrees = (kind < 0 ? WHOLE_TABLES : [WHOLE_TABLES[kind]]).some(
-    (rows) => labelsOf(saidForms(word, rows)) === printed.join(' '),
-  );
-  if (printed.length && !agrees)
-    wrong.push(`${word} has other forms on its page than in the dictionary: ${printed.join(' ')}`);
+  const pos = classes.get(word);
+  if (html && !OWN_FORMS.test(pos ?? '')) {
+    const page = pageTable(html);
+    // a word whose class the short list doesn't name (超える) shows its table once the full dictionary has answered
+    const own = pos
+      ? [dictionaryTable(word, pos)]
+      : [
+          [],
+          ...['godan verb', 'ichidan verb', 'suru verb', 'i-adjective'].map((p) =>
+            tableBy(word, p),
+          ),
+        ];
+    if (!own.some((rows) => rows.join('\n') === page.join('\n'))) {
+      const more = page.filter((row) => !own[0].includes(row));
+      const less = own[0].filter((row) => !page.includes(row));
+      wrong.push(
+        `${word} has other forms on its page than in the dictionary: ${[
+          more.length && `only on the page ${more.join(', ')}`,
+          less.length && pos && `only in the dictionary ${less.join(', ')}`,
+          !more.length && !less.length && 'another order',
+        ]
+          .filter(Boolean)
+          .join('; ')}`,
+      );
+    }
+  }
   for (const block of part(html, 'e-kanji')
     .split(/(?=<b [^>]*data-c="kanji\.)/u)
     .slice(1)) {
