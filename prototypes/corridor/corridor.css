@@ -1931,6 +1931,28 @@ body[data-view='drift'] main > .loading.entry-light {
   --sheet-ai: #d9b25f;
   --sheet-ai-wash: rgba(217, 178, 95, 0.14);
 
+  /* S4 the strip at the top of a word's picture page (modules/drop-bar.mjs). Under it lie print and paper in every look, so
+   * it does not change with them; its glass takes the colour of the picture. Written as #rrggbb where the strip reckons
+   * with them: paper, word, gold, pearl and lit. */
+  --strip-paper: #f4ecd8;
+  --strip-field: #fdf9ee;
+  --strip-ink: #1d1914;
+  --strip-word: #fff8ea; /* the words on the glass */
+  --strip-gold: #ffe3a0; /* the word that is pointed at, and the word Saved */
+  --strip-night: #14161b; /* under Back on a phone while the text is open */
+  --strip-lacquer: #0f1013; /* the ribbon of a word not saved: black, with a gold outline and a gold mark */
+  --strip-line: rgb(210 165 72 / 0.9);
+  --strip-line-night: #f3d28a;
+  --strip-mark: #e9c46a;
+  --strip-leaf: #e9b84c; /* the ribbon of a saved word: gold leaf with a fold */
+  --strip-leaf-fold: #cf982c;
+  --strip-leaf-line: rgb(20 17 15 / 0.8);
+  /* mother-of-pearl: three colours that run into each other, on a cool picture and on a warm one; lit: while it is down */
+  --strip-pearl-cool: #7aece0 #84c4ff #c4a8ff;
+  --strip-pearl-warm: #ffce70 #d6ecc4 #ffe2a0;
+  --strip-lit-cool: #7aece0 #6ebeff #96a8ff;
+  --strip-lit-warm: #ffc458 #ffe8b2 #ffd682;
+
   /* S2 the review card — warm washi (墨・楮紙) on every desk, in every world */
   --card-ground: #f5efe0;
   --card-ground-2: #ede5d0;

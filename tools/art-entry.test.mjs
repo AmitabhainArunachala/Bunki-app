@@ -386,6 +386,34 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
   }, 90_000);
 
+  it('Save in the strip asks where: a second touch folds it, the keyboard goes in and comes back to it', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await bringDown(page);
+      const save = page.locator(`${STRIP} [data-go="save"]`);
+      const menu = page.locator('#vocabulary-list-popover');
+      await save.click();
+      await menu.waitFor();
+      await save.click();
+      await menu.waitFor({ state: 'detached' });
+      await page.locator(`${STRIP} .handle[aria-expanded="false"]`).waitFor();
+      await page.locator(`${STRIP} .handle`).focus();
+      await page.keyboard.press('Enter');
+      await page.locator(`${STRIP} .handle[aria-expanded="true"]`).waitFor();
+      await save.focus();
+      await page.keyboard.press('Enter');
+      await menu.waitFor();
+      expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+      expect(await save.evaluate((el) => el.getRootNode().activeElement === el)).toBe(true);
+      // asked twice and never told: nothing was kept
+      expect(await page.locator('#sheet-take').getAttribute('aria-pressed')).not.toBe('true');
+      expect(await page.locator(`${STRIP} .is-kept`).count()).toBe(0);
+    });
+  }, 90_000);
+
   it('comes down by itself the first time, goes up again and stays up from then on', async () => {
     await visit(
       'phone',

@@ -6,21 +6,34 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   ENTRY,
-  GOLD,
   PAGE,
-  PALE,
   REST,
   STRIP,
   brightness,
   contrast,
+  inks,
   kept,
   next,
   pigment,
   place,
   pulled,
   raking,
+  ribbonAt,
   shimmer,
 } from '../../prototypes/corridor/modules/drop-bar.mjs';
+
+const file = (path) =>
+  readFileSync(new URL(`../../prototypes/corridor/${path}`, import.meta.url), 'utf8');
+const SOURCE = file('modules/drop-bar.mjs');
+/** The strip's fixed colours, each as it stands in the app's own sheet of values: written there once, and read from there. */
+const SHEET = [...file('corridor.css').matchAll(/^ {2}(--strip-[\w-]+): ([^;]+);/gmu)].map((m) => [
+  m[1],
+  m[2],
+]);
+const values = inks((name) => Object.fromEntries(SHEET)[name] ?? '');
+const PALE = values.word;
+const GOLD = values.gold;
+const coloured = (dots, onPicture) => pigment(dots, values, onPicture);
 
 const after = (...moves) => moves.reduce((s, m) => next(s, m), REST);
 
@@ -173,6 +186,32 @@ test('a phone: the middle of the screen, half of it or what five signs need, cle
   );
 });
 
+test('a touch is measured by where the ribbon comes to rest, so a second one while it still falls means the ribbon too', () => {
+  const at = { ...place({ width: 390, need: 206 }), top: 0 };
+  const inside = (r, x, y) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  const up = ribbonAt(at, false);
+  const down = ribbonAt(at, true);
+  assert.deepEqual(up, { left: 185, right: 205, top: 3, bottom: 21 });
+  assert.deepEqual(down, { left: 185, right: 205, top: 47, bottom: 65 });
+  // and there the style puts it: in the glass, which is drawn up by its own height
+  const [, top, high] = STRIP.match(
+    /\n\.ribbon \{ [^}]*?top: ([\d.]+)px;[^}]*? height: ([\d.]+)px;/u,
+  );
+  const [, away] = STRIP.match(/\n\.glass \{ [^}]*?translateY\(-([\d.]+)px\)/u);
+  assert.deepEqual([down.top, down.bottom - down.top], [Number(top), Number(high)]);
+  assert.equal(up.top, top - away);
+  // the same finger twice: on the ribbon at rest, and a moment later where its handle waits for it
+  assert.ok(inside(up, 195, 12) && inside(down, 195, 57));
+  assert.ok(!inside(down, 195, 12) && !inside(down, 240, 57), 'beside it is the page');
+  const lower = ribbonAt({ ...at, top: 48 }, true, 59); // under a line of parts, on a screen with a notch
+  assert.deepEqual([lower.top, lower.bottom], [47 + 48 + 59, 65 + 48 + 59]);
+  assert.doesNotMatch(
+    SOURCE,
+    /\$\('\.ribbon'\)\.getBoundingClientRect/u,
+    'nothing asks where it is flying past',
+  );
+});
+
 /** A picture as the strip reads it: a few columns wide, one dot for every three lines. */
 const picture = (colour, cols = 14, rows = 300) =>
   Uint8ClampedArray.from(
@@ -198,7 +237,7 @@ test('the glass: pale words and the golden one hold 4.6 to 1 on its brightest po
   for (const [name, dots] of Object.entries(PICTURES)) {
     for (const onPicture of [false, true]) {
       // the glass multiplies: pure white under it shows the glass itself, everything else is darker
-      const { glass } = pigment(dots, onPicture);
+      const { glass } = coloured(dots, onPicture);
       for (const ink of [PALE, GOLD])
         assert.ok(contrast(ink, glass) >= 4.6, `${name}: ${glass} ${contrast(ink, glass)}`);
       assert.ok(Math.max(...glass) >= 60, `${name}: ${glass} is a colour and not black`);
@@ -215,7 +254,7 @@ test('on a dark picture itself the glass carries a film of its own light, and no
     picture((x, y) => (y > 60 && y < 200 ? [150, 104, 52] : [2, 2, 2])),
   ];
   for (const dots of dark) {
-    const { glass, film, filmed, light } = pigment(dots, true);
+    const { glass, film, filmed, light } = coloured(dots, true);
     const alone = luminance(light.map((v) => v * film));
     assert.ok(
       alone >= 0.012 && alone < 0.0135,
@@ -224,7 +263,7 @@ test('on a dark picture itself the glass carries a film of its own light, and no
     const onWhite = filmed.map((v, k) => Math.ceil(v + (light[k] - v) * film));
     assert.ok(luminance(onWhite) <= luminance(glass), `${onWhite} is no brighter than ${glass}`);
     for (const ink of [PALE, GOLD]) assert.ok(contrast(ink, onWhite) >= 4.6, `${ink} ${onWhite}`);
-    const beside = pigment(dots);
+    const beside = coloured(dots);
     assert.equal(beside.film, 0, 'beside the picture, on the paper');
     assert.deepEqual(beside.filmed, beside.glass);
   }
@@ -237,7 +276,7 @@ test('on a dark picture itself the glass carries a film of its own light, and no
     'pale green',
     'a picture that cannot be read',
   ]) {
-    const { glass, film, filmed } = pigment(PICTURES[name], true);
+    const { glass, film, filmed } = coloured(PICTURES[name], true);
     assert.equal(film, 0, name);
     assert.deepEqual(filmed, glass, name);
   }
@@ -245,7 +284,7 @@ test('on a dark picture itself the glass carries a film of its own light, and no
 
 test('the glass takes the colour that carries the picture, never the red of the word', () => {
   for (const [name, dots] of Object.entries(PICTURES)) {
-    const { hue } = pigment(dots);
+    const { hue } = coloured(dots);
     assert.ok(hue >= 20 && hue <= 335, `${name}: ${hue}`);
   }
   const blue = ([r, , b]) => b > r * 3;
@@ -258,14 +297,14 @@ test('the glass takes the colour that carries the picture, never the red of the 
     'a red word on a night',
     'a picture that cannot be read',
   ]) {
-    assert.ok(blue(pigment(PICTURES[name]).glass), `${name}: the indigo of the page's own waves`);
+    assert.ok(blue(coloured(PICTURES[name]).glass), `${name}: the indigo of the page's own waves`);
   }
-  assert.ok(blue(pigment(PICTURES['blue sea under a cream sky']).glass));
-  const field = pigment(PICTURES['yellow field']).glass;
+  assert.ok(blue(coloured(PICTURES['blue sea under a cream sky']).glass));
+  const field = coloured(PICTURES['yellow field']).glass;
   assert.ok(field[0] > field[2] && field[1] > field[2], `${field}`);
   assert.ok(
-    contrast(PALE, pigment(PICTURES['a red word on a night']).glass) >
-      contrast(PALE, pigment(PICTURES['blue sea under a cream sky']).glass),
+    contrast(PALE, coloured(PICTURES['a red word on a night']).glass) >
+      contrast(PALE, coloured(PICTURES['blue sea under a cream sky']).glass),
     'deeper beside a dark picture',
   );
 });
@@ -290,8 +329,8 @@ test('the light runs along the edge as bright as the picture is there, and the w
 });
 
 test('the light and the waves are mother-of-pearl: pale colours that run into each other, cool or with gold', () => {
-  const cool = pigment(PICTURES['blue sea under a cream sky']).pearl;
-  const warm = pigment(picture(() => [200, 140, 60])).pearl;
+  const cool = coloured(PICTURES['blue sea under a cream sky']).pearl;
+  const warm = coloured(picture(() => [200, 140, 60])).pearl;
   assert.notDeepEqual(cool, warm);
   assert.ok(
     cool.every(([r, , b]) => b > r),
@@ -302,8 +341,8 @@ test('the light and the waves are mother-of-pearl: pale colours that run into ea
     'gold on a warm one',
   );
   const lines = [
-    pigment(PICTURES['blue sea under a cream sky']).lit,
-    pigment(picture(() => [200, 140, 60])).lit,
+    coloured(PICTURES['blue sea under a cream sky']).lit,
+    coloured(picture(() => [200, 140, 60])).lit,
   ];
   assert.ok(
     lines[0].every(([r, g, b]) => g >= r && b - r >= 100),
@@ -359,11 +398,7 @@ const rules = (css) => {
 
 test('the style texts close every brace they open and not one more: a browser drops the rule after it without a word', () => {
   const texts = { ENTRY, PAGE, STRIP };
-  const source = readFileSync(
-    new URL('../../prototypes/corridor/modules/drop-bar.mjs', import.meta.url),
-    'utf8',
-  );
-  const used = [...source.matchAll(/(?:textContent = |<style>\$\{)([A-Z]+)\b/gu)].map((m) => m[1]);
+  const used = [...SOURCE.matchAll(/(?:textContent = |<style>\$\{)([A-Z]+)\b/gu)].map((m) => m[1]);
   assert.deepEqual(used.sort(), Object.keys(texts), 'every style text is read here');
   for (const [name, text] of Object.entries(texts)) {
     assert.ok(rules(text).length, name);
@@ -371,6 +406,43 @@ test('the style texts close every brace they open and not one more: a browser dr
     assert.throws(() => rules(`${text}}`), name);
     assert.throws(() => rules(text.replace('}', '')), name);
   }
+});
+
+test('the page’s bar keeps the height the app gave it: a page the strip leaves again stands where it stood', () => {
+  const height = (css, rule) => {
+    const body = css.slice(css.indexOf(rule)).match(/\{([\s\S]*?)\}/u)[1];
+    return body.match(/(?<![\w-])height: (.+?) !important/u)[1];
+  };
+  assert.equal(
+    height(PAGE, "#sheet[data-drop-bar] > .sheet-bar[data-bar='sheet'] {"),
+    height(file('bars.css'), "#sheet > .sheet-bar[data-bar='sheet'])"),
+  );
+});
+
+test('every fixed colour stands in the app’s sheet of values: none in the strip, none missing, none left over', () => {
+  const strings = SOURCE.replace(/\/\*[\s\S]*?\*\//gu, '');
+  assert.deepEqual(strings.match(/#[\da-f]{3,8}\b|(?<![\w-])(?:rgb|hsl)a?\(/giu), null);
+  const named = SHEET.map(([name]) => name);
+  assert.equal(new Set(named).size, named.length, 'each once');
+  const used = [ENTRY, PAGE, STRIP].flatMap((css) => css.match(/--strip-[\w-]+/gu));
+  inks((name) => {
+    used.push(name);
+    return Object.fromEntries(SHEET)[name];
+  });
+  assert.deepEqual([...new Set(used)].sort(), named.sort());
+  for (const of of [values.pearl, values.lit])
+    for (const page of ['cool', 'warm'])
+      assert.equal(of[page].flat().filter((v) => v >= 0 && v <= 255).length, 9, page);
+  assert.throws(
+    () => inks(() => ''),
+    'without the sheet there is no strip, and the page’s bar stands',
+  );
+});
+
+test('Save goes through the app’s own opener, and nothing in the strip keeps or removes a word by itself', () => {
+  assert.match(SOURCE, /real\.saveOneOpen\(\{ keyboard: byKeys \}\)/u);
+  assert.match(file('modules/word-entry.mjs'), /button\.saveOneOpen = openMenu;/u);
+  assert.doesNotMatch(SOURCE, /toggleTaken|saveOneRemove|savePaint\(/u);
 });
 
 test('with less motion asked for nothing of the strip moves by itself', () => {

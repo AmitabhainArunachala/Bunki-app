@@ -5,9 +5,11 @@
  * waves in it like mother-of-pearl in lacquer. At rest only the lit edge shows, and a bookmark ribbon that is its handle:
  * black, and gold for a kept word.
  *
- * It has no doors of its own. Home, search, Save, Notes and Menu press the app's own buttons, which stay in the page's bar
- * out of sight and out of the keyboard's way; Back stays the app's own button and is only put somewhere else. Where this
- * file does not load, nothing here happens and the page's bar stands as before.
+ * It has no doors of its own. Save asks where through the app's own opener (saveOneOpen); Home, search, Notes and Menu press
+ * the app's own buttons, which stay in the page's bar out of sight and out of the keyboard's way; Back stays the app's own
+ * button and is only put somewhere else. Where this file does not load, nothing here happens and the page's bar stands as
+ * before. Its fixed colours stand in the app's sheet of values (corridor.css, --strip-…); the glass is worked out from the
+ * page's own picture.
  *
  *   #sheet[data-drop-bar]   margin  wide paper: Back and the parts of the entry stand in the paper's left margin
  *                           line    a paper too narrow for that keeps its one line, with Back in it; the strip hangs under it
@@ -66,6 +68,14 @@ export function place({ width, paper = 0, need = 0, column = 0, before = 0 }) {
   return hung({ mode: 'margin', width: w, left, from: word - left, back: true });
 }
 
+/** Where the ribbon hangs when it has come to rest, up or down, in a strip that `place` has put there. A touch is measured by
+ * this and not by where the ribbon is flying past: a second touch soon after the first still means the ribbon. `top` is the
+ * upper edge of the strip's page. */
+export const ribbonAt = (at, down, top = 0) => {
+  const middle = at.left + at.ribbon, edge = top + (at.top ?? 0) + (down ? DEEP : EDGE) - 0.5;
+  return { left: middle - 10, right: middle + 10, top: edge, bottom: edge + 18 };
+};
+
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const light = (r, g, b) => 0.2126 * LINEAR[r | 0] + 0.7152 * LINEAR[g | 0] + 0.0722 * LINEAR[b | 0];
 export const contrast = (a, b) => {
@@ -76,10 +86,17 @@ export const contrast = (a, b) => {
 /* ── the picture's colours: `dots` is the picture drawn very small, a few columns wide and a dot for every three lines of the
    page, as a canvas gives it: red, green, blue and a fourth number for each dot ── */
 
-export const PALE = [255, 248, 234], GOLD = [255, 227, 160]; // the words; what is pointed at, and the word Saved
-const CLOTH = [244, 236, 216], SPAN = 57; // dots: 170 lines
-const PEARL = { cool: [[122, 236, 224], [132, 196, 255], [196, 168, 255]], warm: [[255, 206, 112], [214, 236, 196], [255, 226, 160]] }, ROUND = 330;
-const LIT = { cool: [[122, 236, 224], [110, 190, 255], [150, 168, 255]], warm: [[255, 196, 88], [255, 232, 178], [255, 214, 130]] }; // the line while the strip is down
+const SPAN = 57, ROUND = 330; // dots: 170 lines; the pearl's colours come round again after so many px
+/** The fixed colours that those of a picture are worked out with, as numbers. They stand in the app's sheet of values and
+ * nowhere else; `read` gives the text of one. `word` and `gold` are the two inks on the glass, `lit` the line while it is down. */
+export const inks = (read) => {
+  const of = (name) => read(`--strip-${name}`).match(/#[0-9a-f]{6}\b/giu).map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+  const both = (name) => ({ cool: of(`${name}-cool`), warm: of(`${name}-warm`) });
+  return { paper: of('paper')[0], word: of('word')[0], gold: of('gold')[0], pearl: both('pearl'), lit: both('lit') };
+};
+/** A worked-out colour as a style or a canvas takes it; `a` is how much of it shows. */
+const css = (colour, a = 1) => `#${[...colour, a * 255].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+const MASK = [0, 0, 0]; // only how much of it shows counts
 /** Mother-of-pearl `x` px along the strip: its three pale colours run into each other and come round again. Each ring of a
  * wave stands a little further than the one outside it. */
 export const shimmer = (pearl, x, ring = 0) => {
@@ -94,7 +111,7 @@ const painted = (hue, full, l) => [0, 8, 4].map((n) => {
  * picture, full for a bright one; a picture without colour takes the indigo of the page's own waves. On a dark picture itself
  * there is nothing for it to colour: there a `film` of its own light lies on it, so strong that it shows on black, and the glass
  * under that is so much deeper (`filmed`) that on white the two together are no brighter than the glass was alone. */
-export function pigment(dots, onPicture = false) {
+export function pigment(dots, { paper, gold, pearl, lit }, onPicture = false) {
   const hues = new Float32Array(36), n = dots.length / 4;
   let sum = 0;
   for (let i = 0; i < dots.length; i += 4) {
@@ -107,17 +124,17 @@ export function pigment(dots, onPicture = false) {
   const most = hues.indexOf(Math.max(...hues)), dull = !n || hues[most] / n < 0.0004, dark = n > 0 && sum / n < 0.2;
   const hue = dull ? 205 : most * 10 + 5, full = dull ? 0.84 : dark ? 0.7 : 0.92, want = !dark ? 0.125 : onPicture ? 0.1 : 0.075;
   // the paper's own tint is taken out again, or blue turns to teal on the cream
-  const glass = (l) => painted(hue, full, l).map((v, k) => Math.min(255, Math.round((v * 244) / CLOTH[k])));
+  const glass = (l) => painted(hue, full, l).map((v, k) => Math.min(255, Math.round((v * paper[0]) / paper[k])));
   let l = 0.03;
   while (l < 0.6 && light(...painted(hue, full, l)) < want) l += 0.004;
-  while (l > 0.02 && contrast(GOLD, glass(l)) < 4.6) l -= 0.004; // pure white under it is the worst there is, and gold the darker of its two inks
+  while (l > 0.02 && contrast(gold, glass(l)) < 4.6) l -= 0.004; // pure white under it is the worst there is, and gold the darker of its two inks
   const own = painted(hue, 1, 0.66), page = hue < 100 ? 'warm' : 'cool';
   let film = 0, under = l;
   if (dark && onPicture) {
     while (light(...own.map((v) => v * film)) < 0.012) film += 0.005;
     while (under > 0.02 && light(...glass(under).map((v, k) => Math.ceil(v + (own[k] - v) * film))) > light(...glass(l))) under -= 0.004;
   }
-  return { glass: glass(l), film, filmed: glass(under), light: own, pearl: PEARL[page], lit: LIT[page], hue };
+  return { glass: glass(l), film, filmed: glass(under), light: own, pearl: pearl[page], lit: lit[page], hue };
 }
 /** How bright the line of light is above each column: the picture's own brightness, in the band of it with the most colour and
  * play of light. */
@@ -164,7 +181,7 @@ const inlay = (still, woken, wide, dpr, pearl, glow, words) => {
   [tile.width, tile.height] = [Math.round(ROUND * dpr), Math.round(15 * dpr)];
   wave.scale(tile.width / ROUND, tile.height / 15);
   wave.lineWidth = 1.1 / dpr;
-  const rings = [15, 11.1, 7.2, 3.3].map((radius, ring) => [radius, graded(wave, along(ROUND, [1, 1], (x) => `rgb(${shimmer(pearl, x, ring).join(' ')})`), 0, 0, ROUND, 0)]);
+  const rings = [15, 11.1, 7.2, 3.3].map((radius, ring) => [radius, graded(wave, along(ROUND, [1, 1], (x) => css(shimmer(pearl, x, ring))), 0, 0, ROUND, 0)]);
   for (let n = -1; n < 4; n += 1) for (let x = n & 1 ? 15 : 0; x <= ROUND; x += 30) { // each wave hides what lies behind it
     const ring = (radius) => { wave.beginPath(); wave.arc(x, n * 7.5 + 2, radius, 0, 7); };
     wave.globalCompositeOperation = 'destination-out';
@@ -178,34 +195,37 @@ const inlay = (still, woken, wide, dpr, pearl, glow, words) => {
     const fill = (style, how = 'source-over', a = 1, y = 0, h = high) => { [pen.fillStyle, pen.globalCompositeOperation, pen.globalAlpha] = [style, how, a]; pen.fillRect(0, y, width, h); };
     [sheet.width, sheet.height] = [width, high];
     fill(pen.createPattern(tile, 'repeat'));
-    fill(graded(pen, Array.from({ length: 12 }, (_, i) => [i / 11, `rgb(0 0 0 / ${strong * Math.exp((-i * 4) / reach)})`]), 0, high, 0, 0), 'destination-in');
-    if (sheet === still) fill(graded(pen, along(wide, raking(glow), (x, v) => `rgb(0 0 0 / ${v})`), 0, 0, width, 0), 'destination-in');
+    fill(graded(pen, Array.from({ length: 12 }, (_, i) => [i / 11, css(MASK, strong * Math.exp((-i * 4) / reach))]), 0, high, 0, 0), 'destination-in');
+    if (sheet === still) fill(graded(pen, along(wide, raking(glow), (x, v) => css(MASK, v)), 0, 0, width, 0), 'destination-in');
     for (const [left, span, gold] of words) {
-      const from = (left - 10) * dpr, to = (left + span + 10) * dpr, soft = (10 * dpr) / (to - from), full = `rgb(0 0 0 / ${gold ? Math.min(1, back + 0.15) : back})`;
-      const veil = graded(pen, [[0, 'rgb(0 0 0 / 0)'], [soft, full], [1 - soft, full], [1, 'rgb(0 0 0 / 0)']], from, 0, to, 0);
+      const from = (left - 10) * dpr, to = (left + span + 10) * dpr, soft = (10 * dpr) / (to - from), full = css(MASK, gold ? Math.min(1, back + 0.15) : back);
+      const veil = graded(pen, [[0, css(MASK, 0)], [soft, full], [1 - soft, full], [1, css(MASK, 0)]], from, 0, to, 0);
       const strip = (a, top, end) => fill(veil, 'destination-out', a, Math.round(top * dpr), Math.round(end * dpr) - Math.round(top * dpr));
       strip(1, 9, 35); // the height of the letters; above and below them the waves come back
       for (let i = 1; i < 5; i += 1) { strip(1 - i / 5, 9 - i, 10 - i); strip(1 - i / 5, 34 + i, 35 + i); }
     }
     if (sheet === woken) break;
-    const shine = graded(pen, along(wide, glow, (x, v) => `rgb(${shimmer(pearl, x).join(' ')} / ${v})`), 0, 0, width, 0);
+    const shine = graded(pen, along(wide, glow, (x, v) => css(shimmer(pearl, x), v)), 0, 0, width, 0);
     for (const [y, a] of [[1, 0.75], [3, 0.3]]) fill(shine, 'source-over', a, Math.round(y * dpr), 1);
   }
 };
 
 /* ── how it looks ── */
 
-const INK = '#1d1914', PAPER = '244 236 216', LACQUER = '#0f1013', GLIDE = '.24s cubic-bezier(.3, .8, .3, 1)', LAMP = 190;
+const some = (name, much) => `color-mix(in srgb, var(--strip-${name}) ${much}%, transparent)`;
+const GLIDE = '.24s cubic-bezier(.3, .8, .3, 1)', LAMP = 190;
 // Its own layer, and the first one of the document: bars.css speaks with !important inside a layer, and there the layer
 // that is named first has the last word.
 export const PAGE = `@layer drop-bar {
-#sheet[data-drop-bar] { border-block-start: env(safe-area-inset-top, 0px) solid var(--bars-ground) !important; background: rgb(${PAPER}) !important; }
+#sheet[data-drop-bar] { border-block-start: env(safe-area-inset-top, 0px) solid var(--bars-ground) !important; background: var(--strip-paper) !important; }
 #sheet[data-drop-bar]::before { content: none !important; }
 #sheet[data-drop-bar] > .scale-thread { display: none !important; }
+/* the bar keeps the height the app has measured and given the page (bars.css): whatever the strip does inside it, and when it
+   leaves a page again, nothing under it moves */
 #sheet[data-drop-bar] > .sheet-bar[data-bar='sheet'] {
   display: block !important; position: fixed !important; z-index: 5 !important; inset: env(safe-area-inset-top, 0px) 0 auto !important;
-  height: calc(var(--drop-top, 0px) + ${DEEP}px) !important; margin: 0 !important; padding: 0 !important;
-  background: none !important; box-shadow: none !important; pointer-events: none !important; --bars-ink: ${INK};
+  height: calc(45px + env(safe-area-inset-top, 0px)) !important; margin: 0 !important; padding: 0 !important;
+  background: none !important; box-shadow: none !important; pointer-events: none !important; --bars-ink: var(--strip-ink);
 }
 #sheet[data-drop-bar] > .sheet-bar[data-bar='sheet'] > :not(#sheet-back, .drop-bar) { display: none !important; }
 #sheet[data-drop-bar] > .sheet-bar[data-bar='sheet'] > #sheet-back {
@@ -220,7 +240,7 @@ export const PAGE = `@layer drop-bar {
   width: var(--drop-width) !important; height: ${ROW}px !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; pointer-events: none !important; transform-origin: 0 0; transform: scaleY(0);
 }
 #sheet[data-drop-bar] > .drop-bar-pane.glass { mix-blend-mode: multiply; }
-#sheet[data-drop-bar] > .drop-bar-pane.cloth { z-index: 3 !important; background: rgb(${PAPER} / .9) !important; }
+#sheet[data-drop-bar] > .drop-bar-pane.cloth { z-index: 3 !important; background: ${some('paper', 90)} !important; }
 #sheet[data-drop-bar='margin'] > .drop-bar-pane.cloth { left: max(var(--drop-left), calc(var(--drop-paper) + 122px)) !important; width: calc(var(--drop-left) + var(--drop-width) - max(var(--drop-left), calc(var(--drop-paper) + 122px))) !important; }
 #sheet[data-drop-bar] > .drop-bar-pane.down { transform: none; }
 #sheet[data-drop-bar] > .drop-bar-pane.hand { transform: scaleY(var(--t)); }
@@ -240,8 +260,8 @@ export const PAGE = `@layer drop-bar {
     height: var(--drop-foot, 46px) !important; min-height: 44px !important; padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
   }
   #sheet[data-drop-bar] > .sheet-bar[data-bar='sheet'] > #sheet-back > * { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
-  #sheet[data-drop-open] > .sheet-bar[data-bar='sheet'] { --bars-ink: #fff8ea; }
-  #sheet[data-drop-open] > .sheet-bar[data-bar='sheet'] > #sheet-back { background: #14161b !important; }
+  #sheet[data-drop-open] > .sheet-bar[data-bar='sheet'] { --bars-ink: var(--strip-word); }
+  #sheet[data-drop-open] > .sheet-bar[data-bar='sheet'] > #sheet-back { background: var(--strip-night) !important; }
 }
 /* Notes is in the strip, the report and the look are in its Menu */
 body:has(#sheet[data-drop-bar]) > :is(#bunki-reports-root > .br-rail, #bunki-look-seal),
@@ -249,10 +269,10 @@ body:has(#sheet[data-drop-bar]) > #bunki-reports-root > .br-rail,
 body:has(#sheet[data-drop-bar]) > #bunki-prototype-root > .pl-rail { visibility: hidden !important; pointer-events: none !important; }
 /* Save's places and the Menu hang from the strip: a sheet of paper let down from under its lit edge */
 body:has(#sheet[data-drop-bar]) :is(#vocabulary-list-popover.is-drawer[data-drawer-for='sheet'], #gate-menu .nav-bar.gate-panel) {
-  background: rgb(${PAPER}) !important; color: ${INK} !important; border: 1px solid ${INK} !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: var(--strip-paper) !important; color: var(--strip-ink) !important; border: 1px solid var(--strip-ink) !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
-body:has(#sheet[data-drop-bar]) :is(#vocabulary-list-popover.is-drawer[data-drawer-for='sheet'], #gate-menu .nav-bar.gate-panel) * { color: inherit !important; border-color: rgb(29 25 20 / .22) !important; }
-body:has(#sheet[data-drop-bar]) :is(#vocabulary-list-popover.is-drawer[data-drawer-for='sheet'], #gate-menu .nav-bar.gate-panel) :is(input, .nav-search-door) { background: #fdf9ee !important; }
+body:has(#sheet[data-drop-bar]) :is(#vocabulary-list-popover.is-drawer[data-drawer-for='sheet'], #gate-menu .nav-bar.gate-panel) * { color: inherit !important; border-color: ${some('ink', 22)} !important; }
+body:has(#sheet[data-drop-bar]) :is(#vocabulary-list-popover.is-drawer[data-drawer-for='sheet'], #gate-menu .nav-bar.gate-panel) :is(input, .nav-search-door) { background: var(--strip-field) !important; }
 body:has(#sheet[data-drop-bar]) > #vocabulary-list-popover.is-drawer[data-drawer-for='sheet'] { top: var(--drop-hang-top) !important; left: var(--drop-hang-left) !important; right: auto !important; width: var(--drop-hang-width) !important; max-width: none !important; margin: 0 !important; }
 html:has(#sheet[data-drop-bar]) #gate-menu .nav-bar.gate-panel { top: var(--drop-hang-top) !important; left: var(--drop-hang-left) !important; right: auto !important; translate: none !important; transform: none !important; width: var(--drop-hang-width) !important; max-height: calc(100dvh - var(--drop-hang-top) - 24px) !important; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
 }`;
@@ -274,55 +294,56 @@ export const ENTRY = `
   }
   .hall[data-strip='margin'] > nav :is(.jump a, #hear) { box-sizing: border-box; min-width: 88px !important; width: auto !important; height: 40px !important; min-height: 40px; justify-content: flex-start !important; padding: 0 10px !important; }
   /* the list stands on a sheet of its own: whatever runs beside it, Back and the names stay readable */
-  .hall[data-strip='margin'] > nav::before { content: ''; box-sizing: border-box; position: absolute; inset: 0 auto 0 calc(100% - var(--sheet)); width: 122px; background: rgb(${PAPER}); border-right: 1px solid rgb(29 25 20 / .16); }
+  .hall[data-strip='margin'] > nav::before { content: ''; box-sizing: border-box; position: absolute; inset: 0 auto 0 calc(100% - var(--sheet)); width: 122px; background: var(--strip-paper); border-right: 1px solid ${some('ink', 16)}; }
   .hall[data-strip='margin'] > nav .m > * { position: relative; }
   .hall[data-strip='margin'] > nav .jump a::after { left: 0 !important; right: auto !important; top: 11px; bottom: 11px !important; width: 2px; height: auto !important; }
   .hall[data-strip='margin'] > nav #acts { margin: 20px 0 0 !important; font-size: 17px; }
   .hall[data-strip='margin'] > nav #hear { gap: 8px !important; white-space: nowrap; }
   .hall[data-strip='margin'] > nav #top { writing-mode: vertical-rl; min-width: 0 !important; padding: 20px 10px !important; order: 3; letter-spacing: .08em; }
   .hall[data-strip='margin'] > nav #pane { position: absolute !important; top: 0; right: 14px; height: 44px; margin: 0 !important; }
-  .hall[data-strip='margin'][data-strip-wave] > nav #pane { background: rgb(${PAPER}); outline: 1px solid rgb(29 25 20 / .5); } /* only while something runs under the two signs */
+  .hall[data-strip='margin'][data-strip-wave] > nav #pane { background: var(--strip-paper); outline: 1px solid ${some('ink', 50)}; } /* only while something runs under the two signs */
   .hall[data-strip='margin'] #entry .b-head { padding-top: 78px !important; }
   /* the text keeps its full measure and moves out of the list's way */
   .hall[data-strip='margin'] #entry :is(.band > .m, .band > summary > .m, #old > .m, #foot > .m) { margin-left: max(88px, calc((100% - 896px) / 2)) !important; margin-right: auto !important; }
 }
 @media (max-width: ${WIDE - 0.02}px) {
-  .hall[data-strip='phone'] .eye { background: ${LACQUER}; color: rgb(${PALE.join(' ')}); opacity: 1; }
+  .hall[data-strip='phone'] .eye { background: var(--strip-lacquer); color: var(--strip-word); opacity: 1; }
   .hall[data-strip='phone'] #gist { padding-left: 48px !important; padding-right: var(--drop-acts, 186px) !important; } /* what Back takes, the gap before the buttons gives */
 }`;
 
 export const STRIP = `
-:host { position: absolute !important; inset: 0 !important; display: block !important; pointer-events: none; color: rgb(${PALE.join(' ')}); font-family: var(--bars-font, serif); -webkit-text-size-adjust: 100%; }
+:host { position: absolute !important; inset: 0 !important; display: block !important; pointer-events: none; color: var(--strip-word); font-family: var(--bars-font, serif); -webkit-text-size-adjust: 100%; }
 button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .well { position: absolute; top: var(--drop-top, 0px); left: var(--drop-left, 25%); width: var(--drop-width, 50%); height: ${DEEP + 20}px; overflow: hidden; }
 /* from the first moment of the fall its place takes the touch, or a quick click would go through to the page */
 .down .well::before { content: ''; position: absolute; inset: 0 0 auto; height: ${DEEP}px; pointer-events: auto; }
 /* everything that falls; its box is the glass and its lit edge. The colour itself is the page's (see the page's rules): here are its cut ends and its light */
 .glass { position: absolute; inset: 0 0 auto; height: ${DEEP}px; pointer-events: auto; transform: translateY(-${ROW}px); }
-.dusk .glass { background: rgb(var(--light) / var(--film)); } /* on a dark picture itself: its own light, evenly; the edge below covers its end */
+.dusk .glass { background: color-mix(in srgb, var(--light) var(--film), transparent); } /* on a dark picture itself: its own light, evenly; the edge below covers its end */
 .glass::before {
-  content: ''; position: absolute; inset: 0 0 auto; height: ${ROW}px; pointer-events: none; --cut: linear-gradient(rgb(var(--light) / .3), rgb(var(--light)));
+  content: ''; position: absolute; inset: 0 0 auto; height: ${ROW}px; pointer-events: none; --cut: linear-gradient(color-mix(in srgb, var(--light) 30%, transparent), var(--light));
   background: var(--cut) 0 0 / var(--hair, 1px) 100% no-repeat, var(--cut) 100% 0 / var(--hair, 1px) 100% no-repeat;
 }
 canvas { position: absolute; inset: 0 auto auto 0; width: var(--drop-width, 50%); height: ${ROW}px; pointer-events: none; }
 /* the light that follows the hand: a window over waves drawn once, and the waves in it. Both only shift, against each other */
-.lamp { position: absolute; inset: 0 auto auto 0; width: ${LAMP}px; height: ${ROW}px; overflow: hidden; opacity: 0; pointer-events: none; will-change: transform; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35% 65%, transparent); mask-image: linear-gradient(90deg, transparent, #000 35% 65%, transparent); }
+.lamp { position: absolute; inset: 0 auto auto 0; width: ${LAMP}px; height: ${ROW}px; overflow: hidden; opacity: 0; pointer-events: none; will-change: transform; -webkit-mask-image: linear-gradient(90deg, transparent, currentcolor 35% 65%, transparent); mask-image: linear-gradient(90deg, transparent, currentcolor 35% 65%, transparent); }
 .lamp canvas { will-change: transform; }
 .lamp.on { opacity: 1; }
 /* the line of light, and under it the thickness of the glass. At rest the line is pale; down it is switched on */
-.edge { position: absolute; top: ${ROW}px; width: 100%; height: ${EDGE}px; background: var(--glow, linear-gradient(#dcf1f5, #dcf1f5)) 0 0 / 100% 1.5px no-repeat, var(--deep, #06293c); }
-.edge::before { content: ''; position: absolute; inset: 0 0 auto; height: 1.5px; background: var(--lit, none); }
+.edge { position: absolute; top: ${ROW}px; width: 100%; height: ${EDGE}px; background: var(--glow) 0 0 / 100% 1.5px no-repeat, var(--deep); }
+.edge::before { content: ''; position: absolute; inset: 0 0 auto; height: 1.5px; background: var(--lit); }
 .inlay, .edge::before { opacity: 0; }
 canvas[width='0'] { opacity: 0 !important; } /* not drawn yet; once it is, the waves come in like the light */
 svg { display: block; }
 /* a bookmark ribbon: the handle, and once the word is kept the same ribbon in gold */
-.ribbon { position: absolute; top: ${DEEP - 0.5}px; left: calc(var(--ribbon, 50%) - 10px); width: 20px; height: 18px; fill: ${LACQUER}; stroke: rgb(210 165 72 / .9); stroke-width: .75; }
-.ribbon .way { fill: none; stroke: #e9c46a; stroke-width: 1.5; transform-origin: 0 6.5px; }
+.ribbon { position: absolute; top: ${DEEP - 0.5}px; left: calc(var(--ribbon, 50%) - 10px); width: 20px; height: 18px; fill: var(--strip-lacquer); stroke: var(--strip-line); stroke-width: .75; }
+.ribbon .way { fill: none; stroke: var(--strip-mark); stroke-width: 1.5; transform-origin: 0 6.5px; }
 /* black on a dark picture: a full outline, whole on all its sides */
-.dusk .glass:not(.is-kept) .ribbon:not(.gold) { margin-top: .75px; overflow: visible; stroke: #f3d28a; stroke-width: 1.5; }
-.dusk .glass:not(.is-kept) .ribbon:not(.gold) .way { stroke: rgb(${GOLD.join(' ')}); }
-.ribbon.gold { fill: #e9b84c; stroke: rgb(20 17 15 / .8); clip-path: inset(0 0 100%); }
-.ribbon.gold .way { stroke: ${INK}; }
+.dusk .glass:not(.is-kept) .ribbon:not(.gold) { margin-top: .75px; overflow: visible; stroke: var(--strip-line-night); stroke-width: 1.5; }
+.dusk .glass:not(.is-kept) .ribbon:not(.gold) .way { stroke: var(--strip-gold); }
+.ribbon.gold { fill: var(--strip-leaf); stroke: var(--strip-leaf-line); clip-path: inset(0 0 100%); }
+.ribbon .fold { fill: var(--strip-leaf-fold); }
+.ribbon.gold .way { stroke: var(--strip-ink); }
 .is-kept .ribbon.gold { clip-path: inset(0); }
 .held .ribbon { visibility: hidden; } /* what hangs there covers it */
 .row { position: absolute; top: 0; left: var(--from, 2px); right: 4px; height: ${ROW}px; display: flex; visibility: hidden; transition: visibility 0s .24s; }
@@ -335,9 +356,9 @@ svg { display: block; }
 .row svg * { stroke-width: 2.1; }
 .row [data-go='search'] { margin: 0 -5px; }
 /* the word that is pointed at, or that the keyboard has reached: the lit edge under it turns to gold */
-.row button::after { content: ''; grid-area: 1 / 2; align-self: end; justify-self: stretch; height: ${EDGE}px; margin: 0 -6px; transform: translateY(${EDGE}px); background: rgb(${GOLD.join(' ')}); pointer-events: none; opacity: 0; }
+.row button::after { content: ''; grid-area: 1 / 2; align-self: end; justify-self: stretch; height: ${EDGE}px; margin: 0 -6px; transform: translateY(${EDGE}px); background: var(--strip-gold); pointer-events: none; opacity: 0; }
 .row button:focus-visible::after { opacity: 1; }
-.yes { visibility: hidden; color: rgb(${GOLD.join(' ')}); }
+.yes { visibility: hidden; color: var(--strip-gold); }
 .is-kept .yes { visibility: inherit; }
 .is-kept .no { visibility: hidden; }
 .down .glass { transform: none; }
@@ -350,7 +371,7 @@ svg { display: block; }
 .under .handle { height: 32px; }
 .down .handle { top: calc(var(--drop-top, 0px) + ${ROW - 2}px); height: 30px; }
 button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.handle:focus-visible { border: 2px solid ${INK}; }
+.handle:focus-visible { border: 2px solid var(--strip-ink); }
 @media (min-width: ${WIDE}px) {
   .row button { padding: 0 12px; font-size: 18px; }
   .row [data-go='search'] { margin: 0; }
@@ -375,7 +396,7 @@ button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 
 const MARKUP = `<div class="strip"><button type="button" class="handle" aria-expanded="false"></button><div class="well"><div class="glass">
 <canvas class="inlay" width="0"></canvas><div class="lamp"><canvas width="0"></canvas></div><div class="edge"></div>
-${['', ' gold'].map((leaf) => `<svg class="ribbon${leaf}" viewBox="-10 0 20 18" aria-hidden="true">${leaf && '<path d="M-9 0h9v12l-9 5z" stroke="none"/><path d="M0 0h9v17l-9-5z" fill="#cf982c" stroke="none"/>'}<path d="M-9 0H9V17L0 12-9 17z"${leaf && ' fill="none"'}/><path class="way" d="m-4 5 4 3 4-3"/></svg>`).join('')}
+${['', ' gold'].map((leaf) => `<svg class="ribbon${leaf}" viewBox="-10 0 20 18" aria-hidden="true">${leaf && '<path d="M-9 0h9v12l-9 5z" stroke="none"/><path class="fold" d="M0 0h9v17l-9-5z" stroke="none"/>'}<path d="M-9 0H9V17L0 12-9 17z"${leaf && ' fill="none"'}/><path class="way" d="m-4 5 4 3 4-3"/></svg>`).join('')}
 <div class="row"><button type="button" data-go="home"><span></span></button><button type="button" data-go="search"></button><button type="button" data-go="save"><span class="no"></span><span class="yes"></span></button><button type="button" data-go="notes"><span></span></button><button type="button" data-go="menu"><span></span></button></div></div></div></div>`;
 
 /* ── on the page ── */
@@ -386,6 +407,7 @@ const num = (v) => `${Math.round(v * 10) / 10}px`;
 
 /** Gives back what art-entry.mjs calls each time a page's entry comes, stands or goes: `bar(sheet)`. */
 export function createDropBar({ tx, keep }) {
+  const look = getComputedStyle(document.documentElement), values = inks((name) => look.getPropertyValue(name)); // without them no strip: the page's bar stands
   const style = document.createElement('style');
   style.dataset.dropBar = '';
   style.textContent = PAGE;
@@ -517,7 +539,7 @@ export function createDropBar({ tx, keep }) {
   /** What hangs from the strip: under it, as wide as it is, a phone's over the whole width. */
   const hang = () => {
     if (!now) return;
-    const top = sheet.querySelector(':scope > .sheet-bar').getBoundingClientRect().bottom, small = now.mode === 'phone';
+    const top = strip.getBoundingClientRect().top + now.top + DEEP, small = now.mode === 'phone';
     for (const [name, value] of [['top', top], ['left', small ? 0 : now.left], ['width', small ? sheet.clientWidth : now.width]]) set(document.documentElement, `--drop-hang-${name}`, num(value));
   };
 
@@ -534,7 +556,7 @@ export function createDropBar({ tx, keep }) {
     if (late) soonDrawn();
   };
   /** Back keeps its place: dark on the paper, pale while the glass lies under it. */
-  const ink = (covered) => app('back')?.style.setProperty('--bars-ink', covered && now?.back ? `rgb(${PALE.join(' ')})` : '');
+  const ink = (covered) => app('back')?.style.setProperty('--bars-ink', covered && now?.back ? 'var(--strip-word)' : '');
   const wave = () => { // the two view signs take a piece of paper while a wave runs under them, or text that reaches as far as they stand
     const h = hall(), box = (name) => h.querySelector(name)?.getBoundingClientRect();
     const under = now?.mode === 'margin' && ((h.querySelector('#entry').scrollTop > 24 && box('#entry .facts')?.right > box('nav #pane')?.left)
@@ -589,17 +611,17 @@ export function createDropBar({ tx, keep }) {
   const tint = () => {
     const dusk = now.mode === 'phone' && !now.open && paints.film > 0;
     root.classList.toggle('dusk', dusk);
-    panes[1].style.background = `rgb(${(dusk ? paints.filmed : paints.glass).join(' ')})`;
+    panes[1].style.background = css(dusk ? paints.filmed : paints.glass);
   };
   /** What a picture gives the glass and its edge. Without one the quiet colours: indigo, and light even from end to end. */
   const colour = (picture) => {
-    paints = pigment(picture?.dots ?? [], now.mode === 'phone');
+    paints = pigment(picture?.dots ?? [], values, now.mode === 'phone');
     glow = picture ? brightness(picture.dots, picture.cols) : [1, 1];
     tint();
-    set(root, '--light', paints.light.join(' '));
-    set(root, '--film', paints.film.toFixed(3));
-    set(root, '--deep', `rgb(${paints.glass.map((v) => Math.round(v * 0.45)).join(' ')})`);
-    const line = (of, white) => `linear-gradient(90deg, ${along(now.width, glow, (x, v) => `rgb(${shimmer(of, x).map((c) => Math.round(c + (255 - c) * white * v)).join(' ')})`).map(([at, c]) => `${c} ${(at * 100).toFixed(1)}%`).join(', ')})`;
+    set(root, '--light', css(paints.light));
+    set(root, '--film', `${(paints.film * 100).toFixed(1)}%`);
+    set(root, '--deep', css(paints.glass.map((v) => v * 0.45)));
+    const line = (of, white) => `linear-gradient(90deg, ${along(now.width, glow, (x, v) => css(shimmer(of, x).map((c) => c + (255 - c) * white * v))).map(([at, c]) => `${c} ${(at * 100).toFixed(1)}%`).join(', ')})`;
     set(root, '--glow', line(paints.pearl, 0.72));
     set(root, '--lit', line(paints.lit, 0.35));
   };
@@ -637,7 +659,7 @@ export function createDropBar({ tx, keep }) {
   };
   const soonDrawn = () => { clearTimeout(waits); waits = setTimeout(() => (window.requestIdleCallback ?? ((f) => f()))(draw, { timeout: 400 }), 60); };
 
-  /* ── a press on a sign is a press on the app's own button ── */
+  /* ── a press on a sign: Save's own opener, and for the others a press on the app's own button ── */
   /** What the strip has no room for stands in the Menu it opened: the report, and on a phone the way home. */
   const more = (id, title, sub, real) => {
     const list = document.querySelector('#gate-menu .nav-more');
@@ -662,7 +684,8 @@ export function createDropBar({ tx, keep }) {
     // the app folds Save's places away as soon as a finger goes down beside them: a second press on Save is that fold
     if (name === 'save' && folding) { folding = false; move('chosen'); return; }
     hang();
-    real.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: byKeys ? 0 : 1 }));
+    if (name === 'save') { if (real.getAttribute('aria-busy') !== 'true') real.saveOneOpen({ keyboard: byKeys }); } // as its own press: not while it is still saving
+    else real.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: byKeys ? 0 : 1 }));
     paint();
     if (name === 'menu') {
       if (!now.home) more('nav-home', sign('home').textContent, app('home')?.title ?? '', app('home'));
@@ -712,9 +735,10 @@ export function createDropBar({ tx, keep }) {
   };
   handle.addEventListener('pointerup', drop);
   handle.addEventListener('pointercancel', drop);
+  const hangs = () => ribbonAt(now, state.down, strip.getBoundingClientRect().top);
   /** What of the page lies under a touch beside the ribbon itself: a word, a speaker, a link. That touch is the page's. */
   const beneath = ({ clientX: x, clientY: y }) => {
-    const r = $('.ribbon').getBoundingClientRect();
+    const r = hangs();
     if (y < r.top || (x >= r.left && x <= r.right && y <= r.bottom)) return null;
     handle.style.pointerEvents = 'none';
     let at = document.elementFromPoint(x, y), inner;
@@ -732,7 +756,7 @@ export function createDropBar({ tx, keep }) {
     clearTimeout(hover);
     // only a pointer that came here: Safari also reports the one that lies still while the handle passes under it
     if (e.pointerType === 'mouse' && !e.buttons && e.composedPath()[0] === handle && (e.clientX !== lies[0] || e.clientY !== lies[1])) {
-      const r = $('.ribbon').getBoundingClientRect(), to = (r.left + r.right) / 2;
+      const r = hangs(), to = (r.left + r.right) / 2;
       aim = !state.down && Math.abs(e.clientX - to) < 12 ? [to, r.bottom + 4] : null; // it came for the ribbon, and as long as it stays there it means the ribbon
       move('edge');
     }
