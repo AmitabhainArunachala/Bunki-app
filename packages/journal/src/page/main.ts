@@ -8,6 +8,7 @@ import { KEY, parse } from '../store';
 import type { Encounter, Look, Page, Reply, Told } from '../types';
 import { pass, passClose, passVerdict } from '../wall';
 import {
+  changedDrafts,
   clock,
   afterImport,
   listenForRestores,
@@ -34,7 +35,8 @@ import {
   trial,
 } from './desk';
 import { beforeAction, both, el } from './dom';
-import { begin, drillCard, offer } from './drill';
+import { otherPages, showDrafts } from './drafts';
+import { begin, drillCard, leavePractice, offer } from './drill';
 import { beginLead, hang, leaveTree, typedOn } from './choose';
 import { adviceCard, besideBlock, isDone, leaveLesson, ownLinesBlock } from './coach';
 import { ways } from './lead';
@@ -1175,14 +1177,15 @@ function paint(): void {
   const cursor = document.querySelector<HTMLTextAreaElement>('#page')?.selectionStart ?? 0;
   const parts =
     step === 'writing' ? drawWriting() : step === 'looking' ? drawLooking() : drawDone(shownPage);
-  sheet.replaceChildren(...[wayBack(), path(step), ...parts].filter((n) => n !== null));
+  showDrafts(unfinished);
+  sheet.replaceChildren(...[wayBack(), path(step), ...parts, otherPages].filter((n) => n !== null));
   const area = document.querySelector<HTMLTextAreaElement>('#page');
   if (held && area) {
     area.focus({ preventScroll: true });
     area.setSelectionRange(cursor, cursor);
   }
 }
-painted(paint, showRestored);
+painted(paint, showRestored, (editOnly) => showDrafts(unfinished, editOnly));
 
 /** Inside the app the page was opened from a room, and that's where it leads back to. */
 function wayBack(): HTMLElement | null {
@@ -1215,18 +1218,25 @@ function watchBook(): void {
   });
 }
 
-function showRestored(): void {
+function showRestored(selected?: string): void {
   watchBook();
   edition += 1;
   leaveTree();
   leaveLesson();
+  leavePractice();
   desk.reading = desk.drill = desk.busy = late = told = null;
   desk.coming = desk.silent = hiding = false;
   const page = s.last(desk.book);
   if (page) desk.page = page;
   else Object.assign(desk, s.open(desk.book, clock(), newId()));
   desk.chosen = desk.page.looks.find((l) => !l.shown)?.at ?? null;
+  if (selected && selected !== desk.page.id) desk.reading = pageOf(selected) ?? null;
   draw();
+  if (selected) {
+    const target = document.querySelector<HTMLElement>('#page') ?? sheet;
+    if (target === sheet) target.tabIndex = -1;
+    target.focus();
+  }
 }
 
 /** The history entry survives a reload. The flag also covers a reload that stalls. */
@@ -1318,6 +1328,7 @@ async function start(): Promise<void> {
   }
   window.addEventListener('storage', (event) => {
     if (event.key === KEY || event.key === RESTORE) receiveBook(unfinished());
+    else if (event.key?.startsWith(KEY + '.unread.')) changedDrafts(unfinished());
   });
   window.addEventListener('pagehide', () => {
     const draft = unfinished();

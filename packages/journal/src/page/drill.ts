@@ -23,8 +23,14 @@ export interface Going {
 }
 
 type Made = Pick<Going, 'from'> & { item: Drill };
-const used: Told[] = [];
+let used: Told[] = [];
 let ready: { s: Standing; as: Form; own: From; made: Promise<Made | null> } | null = null;
+
+/** A prepared exercise and a reply on its way belong to the previous book. */
+export function leavePractice(): void {
+  used = [];
+  ready = null;
+}
 
 const source = ({ place: { page } }: Standing): From => ({ page, seal: pageOf(page)?.seal });
 
@@ -37,10 +43,11 @@ async function make(s: Standing, as: Form): Promise<Made | null> {
   const own = source(s);
   const { level } = desk.book;
   const about = { kind: 'drill', on: null, point: s.point, as, level } as const;
+  const history = used;
   const sent = tell({ ...about, page: { ja: line(s), from: [own] }, used: used.slice(-8) });
   const raw = await sent?.raw;
   const item = raw ? passDrill(raw, as, s.point) : null;
-  if (!sent || !item) return null;
+  if (!sent || !item || used !== history) return null;
   const from: Made['from'] = [own, ...sent.from];
   used.push({ ja: item.line || item.en, from });
   return { item, from };

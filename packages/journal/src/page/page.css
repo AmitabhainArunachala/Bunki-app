@@ -972,3 +972,56 @@ summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Other writing from the same day, below the sheet. */
+.drafts {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.drafts > section {
+  border-top: 1px solid var(--rule);
+  padding-block: 0.9rem;
+}
+.drafts h2 {
+  font-weight: normal;
+  font-size: 1.15rem;
+  color: var(--soft);
+}
+.drafts .both {
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+.drafts .both small {
+  font-size: 0.875rem;
+  opacity: 1;
+}
+.drafts button {
+  text-align: left;
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.draft-toggle {
+  font-size: 1.15rem;
+  color: var(--ai);
+  padding: 0.6rem 0;
+}
+.draft-toggle:is(:hover, :focus-visible) .both > span,
+.draft-toggle[aria-expanded='true'] .both > span {
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.draft-reading:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  padding-block: 0.5rem 1.2rem;
+}
+.draft-reading .own-line {
+  white-space: pre-wrap;
+}
+.draft-reading [role='status']:empty {
+  display: none;
+}

@@ -1,7 +1,7 @@
 import { advice, lessonPutOffToday, noteOffer, type Advice } from '../advice';
 import { acceptChoose, acceptOwn, makeLesson, ownLineOf, type Lesson } from '../lesson';
 import * as s from '../session';
-import type { Page } from '../types';
+import type { Book, Page } from '../types';
 import { desk, draw, keep, mayQuote, now, pageOf } from './desk';
 import { both, el } from './dom';
 
@@ -31,20 +31,22 @@ export function besideBlock(p: Page): HTMLElement | null {
       );
 }
 
-export const ownLinesBlock = (p: Page): HTMLElement | null =>
+export const ownLinesBlock = (p: Page, book: Book | null = desk.book): HTMLElement | null =>
   p.ownLines && p.ownLines.length > 0
     ? el(
         'section',
         { className: 'own-lines' },
         el('h2', {}, both('自分の文', 'Lines of your own')),
-        ...p.ownLines.map((l) => el('p', { className: 'own-line', lang: 'ja' }, ownPart(p, l))),
+        ...p.ownLines.map((l) =>
+          el('p', { className: 'own-line', lang: 'ja' }, ownPart(p, l, book)),
+        ),
       )
     : null;
 
 /** Of a line that goes on from another page only what was added, once that page may not be quoted. */
-const ownPart = (p: Page, l: NonNullable<Page['ownLines']>[number]): string => {
+const ownPart = (p: Page, l: NonNullable<Page['ownLines']>[number], book: Book | null): string => {
   const { ja, from = p.id, seal, lent = 0 } = l;
-  return from === p.id || mayQuote([{ page: from, seal }]) ? ja : ja.slice(lent);
+  return from === p.id || (book && s.holds(book, [{ page: from, seal }])) ? ja : ja.slice(lent);
 };
 
 function lessonDoneCard(): HTMLElement {

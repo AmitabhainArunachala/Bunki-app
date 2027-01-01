@@ -177,13 +177,7 @@ const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, valu
 const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
   was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
 const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(isPlain) ? book : null; };
-/* The journal leaves a place for notices when it first opens. This device-only copy lets even
- * a sleeping editor see what was restored if an old window has already saved over it. Reserve the
- * space before touching the book. Only the complete notice counts, once per window. */
-function putBook(storage, key, here, text) {
-  const notice = `${key}.restore`;
-  const previous = storage.getItem(notice);
-  if (previous === null) return void (here === text || keep(storage, key, text));
+function journalReceipt(previous, here, text) {
   const prior = parsed(previous);
   const before = bookOf(here), after = bookOf(text);
   const pages = new Map(before?.pages.map((p) => [p.id, p]));
@@ -192,7 +186,29 @@ function putBook(storage, key, here, text) {
   const clocks = prior?.raw === text && here === text
     ? { count: prior.count, unchanged: prior.unchanged }
     : { count: before?.count ?? 0, unchanged };
-  const receipt = JSON.stringify({ id: globalThis.crypto.randomUUID(), ...clocks, raw: text });
+  return JSON.stringify({ id: globalThis.crypto.randomUUID(), ...clocks, raw: text });
+}
+
+/* The journal leaves a place for notices when it first opens. This device-only copy lets even
+ * a sleeping editor see what was restored if an old window has already saved over it. Reserve the
+ * space before touching the book. Only the complete notice counts, once per window. */
+function putBook(storage, key, here, text) {
+  const notice = `${key}.restore`;
+  const previous = storage.getItem(notice);
+  // A full browser may have refused the empty slot when the journal opened.
+  // Try once more after writing the book. Only a readable page can have an open editor.
+  if (previous === null) {
+    if (here !== text) keep(storage, key, text);
+    try {
+      if (bookOf(text).pages.some((page) => Array.isArray(page.looks) && Array.isArray(page.more)) &&
+          storage.getItem(key) === text && storage.getItem(notice) === null)
+        keep(storage, notice, journalReceipt(previous, here, text));
+    } catch {
+      // Without a notice the journal joins both copies and offers the other draft.
+    }
+    return;
+  }
+  const receipt = journalReceipt(previous, here, text);
   const pending = '?' + receipt;
   try {
     keep(storage, notice, pending);

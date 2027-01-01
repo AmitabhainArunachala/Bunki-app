@@ -599,6 +599,7 @@ describe('the page itself, as it asks and as it speaks', () => {
     show: () => void;
     asked: string[];
     calls: string[];
+    bodies: string[];
     heard: [string, (e: object) => void][];
     fire: (name: string, e?: object) => void;
     reloads: () => number;
@@ -610,6 +611,7 @@ describe('the page itself, as it asks and as it speaks', () => {
     Object.assign(sheet, { id: 'sheet' });
     Object.assign(picture, { id: 'picture' });
     root.append(sheet, picture);
+    const bodies: string[] = [];
     const [asked, calls]: [string[], string[]] = [[], []];
     let heard: [string, (e: object) => void][] = [];
     const waits: (() => void)[] = [];
@@ -641,6 +643,10 @@ describe('the page itself, as it asks and as it speaks', () => {
         visibilityState: 'visible',
       },
       localStorage: {
+        get length() {
+          return Object.keys(s.all).length;
+        },
+        key: (i: number) => Object.keys(s.all)[i] ?? null,
         getItem: (k: string): string | null => {
           if (refuses) throw new Error('SecurityError');
           return s.get(k);
@@ -664,6 +670,7 @@ describe('the page itself, as it asks and as it speaks', () => {
       InputEvent: class {},
       fetch: (to: string, sent?: { body?: string }): Promise<Response> => {
         calls.push(to);
+        if (sent?.body) bodies.push(sent.body);
         if (to === 'book') {
           if (file.helper !== 'away') file.raw = sent?.body ?? file.raw;
           const ok = file.helper === 'there' && file.raw !== null;
@@ -714,7 +721,7 @@ describe('the page itself, as it asks and as it speaks', () => {
       sends?.();
       await rest();
     };
-    return { s, asked, calls, heard, sheet, press, field, type, pause, ...acts };
+    return { s, asked, calls, bodies, heard, sheet, press, field, type, pause, ...acts };
   }
 
   const gives = (request: (name: string, o: object, hold: Hold) => unknown): object => ({
@@ -814,6 +821,497 @@ describe('the page itself, as it asks and as it speaks', () => {
   const notice = `${KEY}.restore`;
   const bringBack = (s: Shelf, raw = restoredRaw): Promise<{ failed: number }> =>
     putDevicePart({ local: { [KEY]: raw } }, { storage: { getItem: s.get, setItem: s.set } });
+
+  const another = 'Another draft of this day';
+  const use = 'Use this one';
+  const slot = (n: number): string => `${KEY}.unread.${n}`;
+  const writtenNow = book.pages.at(-1)!;
+  const aside = (page: Page): string => JSON.stringify({ ...emptyBook(), pages: [page] });
+  const offered = (sheet: Stand): Stand[] =>
+    sheet.all().filter((e) => e.tag === 'button' && e.textContent.includes(another));
+
+  describe('another draft of this day', () => {
+    it(
+      'retains the notes of each version without changing the other days',
+      async () => {
+        const note = (id: string, n: number) =>
+          ({
+            kind: 'encounter',
+            form: 1,
+            n,
+            at: n,
+            day: writtenNow.day,
+            place: { page: id, range: [0, 2] },
+            as: 'gap',
+            help: 'none',
+            right: true,
+            on: 'pattern:other',
+          }) as const;
+        const original = { ...book, notes: [note('p0', 1), note('now', 2)] };
+        const other = { ...restored, notes: [note('p1', 5), note('now', 7)] };
+        const s = shelf({ [KEY]: JSON.stringify(original), [slot(1)]: JSON.stringify(other) });
+        const one = await start(() => reply(false), { s });
+        for (const notes of [[note('p0', 1), note('now', 7)], original.notes]) {
+          await one.press(another);
+          await one.press(use);
+          expect(parse(s.get(KEY))!.notes).toEqual(notes);
+        }
+        expect(parse(s.get(slot(2)))!.notes).toEqual([note('now', 2)]);
+      },
+      SLOW,
+    );
+
+    it(
+      'offers unfinished words even if the open field has not fired yet',
+      async () => {
+        const one = await start(() => reply(false));
+        one.field().value = SHORT;
+        await bringBack(one.s);
+        one.fire('storage', { key: KEY });
+        expect(one.field().value).toBe(restoredText);
+        expect(offered(one.sheet)).toHaveLength(1);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(SHORT);
+        one.field().value = LONG;
+        await one.press(use);
+        expect(one.field().value).toBe(SHORT);
+        expect(asideIn(one.s.all)).toEqual(expect.arrayContaining([SHORT, LONG, restoredText]));
+      },
+      SLOW,
+    );
+
+    it(
+      'shows a difference in just one attempt, including the sentence said again',
+      async () => {
+        const p = receive({ ...writtenNow, text: TEXT }, TEXT, pass(TEXT, ANSWER)!.reply)!;
+        const first = p.looks[0]!;
+        const tried = {
+          ...p,
+          looks: [
+            { ...first, tries: [SHORT], again: { line: LONG, also: null } },
+            ...p.looks.slice(1),
+          ],
+        };
+        const s = shelf({
+          [KEY]: JSON.stringify(put(book, p)),
+          [slot(1)]: aside(tried),
+          [slot(2)]: aside(tried),
+          [slot(3)]: aside(p),
+        });
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(1);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(SHORT);
+        expect(one.sheet.textContent).toContain(LONG);
+        await one.press(use);
+        expect(offered(one.sheet)).toHaveLength(1);
+        expect(parse(s.get(KEY))!.pages.at(-1)!.looks).toEqual(tried.looks);
+      },
+      SLOW,
+    );
+
+    it(
+      'withdraws a question lent by a different version even when the words still match',
+      async () => {
+        const old = signed(book.pages[0]!);
+        const q = {
+          ja: 'その日の朝は？',
+          from: [
+            { page: 'now', seal: undefined },
+            { page: old.id, seal: old.seal },
+          ],
+        };
+        const from = put(put(book, old), { ...writtenNow, asked: [q.ja], asks: [q] });
+        const s = shelf({
+          [KEY]: JSON.stringify(from),
+          [slot(1)]: aside({ ...old, ownLines: [{ ja: LONG, target: 'x' }] }),
+        });
+        const one = await start(() => reply(false), { s });
+        await one.press(another);
+        await one.press(use);
+        expect(parse(s.get(KEY))!.pages.at(-1)).toMatchObject({ asked: [], asks: [] });
+        await one.press('Back to today');
+        expect(one.sheet.textContent).not.toContain(q.ja);
+      },
+      SLOW,
+    );
+
+    it(
+      'takes a mark that arrived after choosing, before the helper save',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        await one.press(another);
+        await one.press(use);
+        s.set(slot(42), aside({ ...writtenNow, care: true }));
+        await one.pause();
+        one.fire('storage', { key: slot(42) });
+        await one.press('Look together');
+        await one.pause();
+        expect(one.bodies).toEqual([]);
+      },
+      SLOW,
+    );
+
+    it(
+      'cancels the exchange if another writer arrives during the first write',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        const { set } = s;
+        await one.press(another);
+        s.set = (k, v) => {
+          set(k, v);
+          if (k === slot(2))
+            set(KEY, JSON.stringify(counted(book, put(book, { ...writtenNow, text: LONG }))));
+        };
+        await one.press(use);
+        expect([one.field().value, lastIn(s.get(KEY))]).toEqual([LONG, LONG]);
+        expect(asideIn(s.all)).toContain(restoredText);
+      },
+      SLOW,
+    );
+
+    it(
+      'does not replace a larger helper backup by a partial book after choosing',
+      async () => {
+        const file: File = {
+          raw: JSON.stringify({
+            ...book,
+            pages: [...book.pages, { ...writtenNow, id: 'far', text: TEXT }],
+          }),
+          helper: 'there',
+        };
+        const one = await start(() => reply(false), { file });
+        const prior = file.raw;
+        install(one.s, restoredRaw);
+        one.fire('storage', { key: notice });
+        one.s.set(slot(5), aside({ ...writtenNow, text: LONG, begun: writtenNow.begun + 10 }));
+        one.fire('storage', { key: slot(5) });
+        await one.press(another);
+        await one.press(use);
+        expect(one.field().value).toBe(LONG);
+        await one.pause();
+        expect(file.raw).toEqual(prior);
+      },
+      SLOW,
+    );
+
+    it(
+      'keeps the page on disk as well as typing still on screen when space returns',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        const { set } = s;
+        s.set = (k, v) => (k === KEY ? fails() : set(k, v));
+        one.type(LONG);
+        expect(lastIn(s.get(KEY))).toBe(writtenNow.text);
+        s.set = set;
+        await one.press(another);
+        await one.press(use);
+        expect(lastIn(s.get(KEY))).toBe(restoredText);
+        expect(asideIn(s.all)).toEqual(expect.arrayContaining([LONG, writtenNow.text]));
+      },
+      SLOW,
+    );
+
+    it(
+      'preserves a withdrawn version’s notes when an automatic join laid it aside',
+      async () => {
+        const page = finish({ ...writtenNow, text: LONG });
+        const before = noteWritten(put(book, page), page, { at: 1, day: page.day });
+        const one = await start(() => reply(false), { from: before });
+        expect(before.notes.length).toBeGreaterThan(0);
+        install(one.s, restoredRaw);
+        one.fire('storage', { key: KEY });
+        await one.press(another);
+        await one.press(use);
+        expect(parse(one.s.get(KEY))!.notes).toEqual(before.notes);
+      },
+      SLOW,
+    );
+
+    it.each(['late mark', 'absent source'])(
+      'keeps a borrowed line private — %s',
+      async (source) => {
+        const donor = signed(book.pages[0]!);
+        const from = source === 'late mark' ? put(book, donor) : book;
+        const id = source === 'late mark' ? donor.id : 'absent';
+        const ownLines = [
+          {
+            ja: donor.text + SHORT,
+            from: id,
+            lent: donor.text.length,
+            seal: donor.seal!,
+            target: 'practice',
+          },
+        ];
+        const s = shelf({
+          [KEY]: JSON.stringify(from),
+          [slot(1)]: aside({ ...writtenNow, text: LONG, ownLines }),
+        });
+        const one = await start(() => reply(false), { s });
+        // The separate list changed before the notification.
+        s.set(slot(0), JSON.stringify([id]));
+        await one.press(another);
+        const preview = one.sheet.all().find((e) => e.className === 'draft-reading')!;
+        expect(preview.textContent).toContain(SHORT);
+        expect(preview.textContent).not.toContain(donor.text);
+        await one.press(use);
+        await one.pause();
+        expect(one.bodies).toEqual([]);
+      },
+      SLOW,
+    );
+    it(
+      'keeps the existing whole-book sync for an ordinary day without a separate draft',
+      async () => {
+        const from = mark(book, new Set(['p0']));
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { from, file });
+        one.type(SHORT);
+        await one.pause();
+        expect(one.asked).toEqual([]);
+        expect(one.bodies).toEqual([one.s.get(KEY)]);
+        expect(file.raw).toBe(one.s.get(KEY));
+      },
+      SLOW,
+    );
+
+    it.each(['released importer', 'no room for either notice', 'room at the second try'])(
+      'can read and use the other writing after %s',
+      async (mode) => {
+        const old = mode === 'released importer';
+        const s = shelf({
+          [KEY]: JSON.stringify(old ? { ...book, count: 5, changed: { now: 5 } } : book),
+        });
+        const { set } = s;
+        if (!old) s.set = (k, v) => (k === notice ? fails() : set(k, v));
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(0);
+        if (old) set(KEY, restoredRaw);
+        else {
+          expect(s.get(notice)).toBeNull();
+          if (mode === 'room at the second try') s.set = set;
+          expect((await bringBack(s)).failed).toBe(0);
+          expect(Boolean(s.get(notice))).toBe(mode === 'room at the second try');
+        }
+        one.fire('storage', { key: KEY });
+        if (!old) {
+          lay(s, put(book, { ...writtenNow, text: LONG }));
+          one.fire('storage', { key: KEY });
+        }
+        const on = one.field().value;
+        const other = on === restoredText ? LONG : restoredText;
+        expect(offered(one.sheet)).toHaveLength(1);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(other);
+        await one.press(use);
+        expect([one.field().value, lastIn(s.get(KEY))]).toEqual([other, other]);
+        expect(asideIn(s.all)).toContain(on);
+      },
+      SLOW,
+    );
+
+    it(
+      'shows a draft arriving alone and folds it without touching the editor or sending words',
+      async () => {
+        const one = await start(() => reply(false));
+        const area = one.field();
+        area.value = '変換中';
+        const before = one.calls.length;
+        one.s.set(slot(1), restoredRaw);
+        one.fire('storage', { key: slot(1) });
+        expect(offered(one.sheet)).toHaveLength(1);
+        expect(one.sheet.textContent).not.toContain(restoredText);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(restoredText);
+        await one.press('Back');
+        expect(one.sheet.textContent).not.toContain(restoredText);
+        expect(one.field()).toBe(area);
+        expect(area.value).toBe('変換中');
+        expect(one.calls).toHaveLength(before);
+      },
+      SLOW,
+    );
+
+    it(
+      'keeps the exact shorter page first at every exchange, even with a longer prefix already aside',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        const { set } = s;
+        const writes: string[] = [];
+        s.set = (k, v) => {
+          writes.push(k);
+          set(k, v);
+        };
+        for (const text of [restoredText, writtenNow.text, restoredText]) {
+          expect(offered(one.sheet)).toHaveLength(1);
+          await one.press(another);
+          await one.press(use);
+          expect(one.field().value).toBe(text);
+          expect(parse(s.get(slot(2)))?.pages).toEqual([writtenNow]);
+          expect(s.get(slot(1))).toBe(restoredRaw);
+        }
+        expect(writes.indexOf(slot(2))).toBeLessThan(writes.indexOf(KEY));
+        expect(s.get(slot(3))).toBeNull();
+      },
+      SLOW,
+    );
+
+    it.each([slot(2), KEY])(
+      'can retry when full writing %s',
+      async (key) => {
+        const raw = JSON.stringify(book);
+        const s = shelf({ [KEY]: raw, [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        await one.press(another);
+        const { set } = s;
+        s.set = (k, v) => (k === key ? fails() : set(k, v));
+        await one.press(use);
+        expect([s.get(KEY), s.get(slot(1)), one.field().value]).toEqual([
+          raw,
+          restoredRaw,
+          writtenNow.text,
+        ]);
+        expect(one.sheet.textContent).toContain('もう一度');
+        expect(one.sheet.textContent).toContain('Try again');
+        s.set = set;
+        await one.press('Try again');
+        expect(one.field().value).toBe(restoredText);
+      },
+      SLOW,
+    );
+
+    it(
+      'checks again if a second writer saved while the draft stood open',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        await one.press(another);
+        const other = counted(book, put(book, { ...writtenNow, text: SHORT }));
+        lay(s, other);
+        await one.press(use);
+        expect([lastIn(s.get(KEY)), one.field().value]).toEqual([SHORT, SHORT]);
+        expect(one.sheet.textContent).toContain(another);
+        expect(s.get(slot(1))).toBe(restoredRaw);
+      },
+      SLOW,
+    );
+
+    it(
+      'opens by day and identity even when two pages share a day and a station is used again',
+      async () => {
+        const missing = { ...writtenNow, id: 'missing', text: SHORT };
+        const older = { ...book.pages[0]!, station: missing.station, text: LONG };
+        const s = shelf({
+          [KEY]: JSON.stringify(book),
+          [slot(1)]: JSON.stringify({
+            ...book,
+            pages: [older, writtenNow, missing, { ...writtenNow, text: TEXT }],
+          }),
+        });
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(3);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(SHORT);
+        expect(one.sheet.textContent).not.toContain(LONG);
+        await one.press(use);
+        const pages = parse(s.get(KEY))!.pages;
+        expect(pages).toHaveLength(4);
+        expect(pages.find((p) => p.id === missing.id)).toMatchObject(missing);
+        expect(pages.find((p) => p.id === 'now')).toMatchObject(writtenNow);
+        expect(offered(one.sheet)).toHaveLength(2);
+      },
+      SLOW,
+    );
+
+    it(
+      'shows only the learner’s writing when only attempts and lines differ',
+      async () => {
+        const p = receive({ ...writtenNow, text: TEXT }, TEXT, pass(TEXT, ANSWER)!.reply)!;
+        const tried = {
+          ...attempt(p, p.looks[0]!.at, SHORT),
+          ownLines: [{ target: 'x', ja: '借りた続き', from: 'unknown', lent: 3 }],
+        };
+        const s = shelf({ [KEY]: JSON.stringify(put(book, p)), [slot(1)]: aside(tried) });
+        const one = await start(() => reply(false), { s });
+        await one.press(another);
+        const preview = one.sheet.all().find((x) => x.className === 'draft-reading')!;
+        expect(preview.textContent).toContain(SHORT);
+        expect(preview.textContent).toContain('続き');
+        expect(preview.textContent).not.toContain('借りた');
+        expect(preview.textContent).not.toContain(p.looks[0]!.better);
+        await one.press(use);
+        expect(parse(s.get(KEY))!.pages.at(-1)!.looks).toEqual(tried.looks);
+      },
+      SLOW,
+    );
+
+    it.each(['chosen', 'current', 'list', 'other copy'])(
+      'keeps a mark from the %s, withdraws questions and sends no partial backup even on reopening',
+      async (source) => {
+        const p = { ...writtenNow, care: source === 'current' };
+        const draft = {
+          ...p,
+          text: LONG,
+          care: source === 'chosen',
+          asked: ['古い質問'],
+          tomorrow: 'あした',
+        };
+        const s = shelf({ [KEY]: JSON.stringify(put(book, p)), [slot(1)]: aside(draft) });
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { s, file });
+        await one.press(another);
+        if (source === 'list') s.set(slot(0), JSON.stringify(['now']));
+        if (source === 'other copy') s.set(slot(2), aside({ ...p, care: true, text: SHORT }));
+        await one.press(use);
+        const current = parse(s.get(KEY))!.pages.at(-1)!;
+        expect(current).toMatchObject({ care: true, text: LONG, asked: [], tomorrow: null });
+        one.type(LONG + '！');
+        await one.pause();
+        one.fire('pagehide');
+        const again = await start(() => reply(false), { s, file });
+        await again.press('Look together');
+        await again.pause();
+        expect([...one.bodies, ...again.bodies]).toEqual([]);
+        expect(file.raw).toBeNull();
+      },
+      SLOW,
+    );
+
+    it(
+      'withdraws a delayed coach answer even for the same id',
+      async () => {
+        const s = shelf({
+          [KEY]: JSON.stringify(book),
+          [slot(1)]: aside({ ...writtenNow, ownLines: [{ ja: LONG, target: 'x' }] }),
+        });
+        const one = await start(() => reply(false), { s });
+        let answer!: (r: Response) => void;
+        const sent: string[] = [];
+        vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+          sent.push(String(init.body));
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        });
+        await one.press('Look together');
+        await one.press(another);
+        await one.press(use);
+        answer(new Response(reply(true)));
+        await new Promise((r) => setTimeout(r, 20));
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).not.toContain(LONG);
+        expect(parse(s.get(KEY))!.pages.at(-1)!.step).toBe('writing');
+        expect(one.field().value).toBe(writtenNow.text);
+        expect(parse(s.get(KEY))!.pages.at(-1)!.ownLines?.[0]?.ja).toBe(LONG);
+        expect(parse(s.get(KEY))!.pages.at(-1)!.care).toBe(false);
+      },
+      SLOW,
+    );
+  });
 
   it.each(['storage', 'pagehide', 'visibilitychange'])(
     'keeps a real restore when a late uncounted save arrives on %s',

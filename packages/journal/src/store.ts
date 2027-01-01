@@ -1,10 +1,12 @@
 import { emptyBook, mark, STATIONS } from './session';
-import type { Book, Look, Page } from './types';
+import type { Book, Look, Note, Page } from './types';
 
 /** Where the book lies. Two calls, so that the app can give it a better place later. */
 export interface Shelf {
   get(key: string): string | null;
   set(key: string, value: string): void;
+  /** A browser may also hold older, time-numbered copies. */
+  keys?(): string[] | undefined;
 }
 
 export const KEY = 'bunki.journal.trial.v1';
@@ -179,22 +181,31 @@ function covers(p: Page, other: Page): boolean {
   );
 }
 
+/** One append-only place shared by automatic saves and deliberate exchanges. */
+export function appendDraft(shelf: Shelf, page: Page, notes: Note[], reserve = 0): void {
+  let n = 1;
+  while (shelf.get(`${KEY}.unread.${n}`) !== null) n++;
+  const key = `${KEY}.unread.${n}`;
+  const raw = JSON.stringify({ ...emptyBook(), pages: [page], notes });
+  if (reserve) shelf.set(key, raw + ' '.repeat(reserve));
+  shelf.set(key, raw);
+  if (shelf.get(key) !== raw) throw new Error('Draft not kept');
+}
+
 /**
  * Lays pages aside, each state of them once and as a small book of its own. Gives back those for
  * which there's no room, with some to spare: the book that goes on must not be the one that lacks it.
  */
-export function layAside(shelf: Shelf, pages: Page[], kept?: Book): Page[] {
+export function layAside(shelf: Shelf, pages: Page[], kept?: Book, source?: Book): Page[] {
   const on = new Map(kept?.pages.map((p) => [p.id, p]));
   return pages.filter((page) => {
     const winner = on.get(page.id);
     if (winner && covers(winner, page)) return false;
     const held = laidAside(shelf).flatMap((raw) => parse(raw)?.pages ?? []);
     if (held.some((p) => p.id === page.id && covers(p, page))) return false;
-    let n = 1;
-    while (shelf.get(`${KEY}.unread.${n}`) !== null) n += 1;
-    const raw = JSON.stringify({ ...emptyBook(), pages: [page] });
     try {
-      for (const spare of [20_000, 0]) shelf.set(`${KEY}.unread.${n}`, raw + ' '.repeat(spare));
+      const notes = source?.notes.filter((n) => n.place.page === page.id) ?? [];
+      appendDraft(shelf, page, notes, 20_000);
       return false;
     } catch {
       return true;
@@ -239,7 +250,7 @@ export function take(
   } catch {
     // the browser is full: the marks still hold as long as the book is open
   }
-  owed.push(...layAside(shelf, pages, book));
+  for (const source of both) owed.push(...layAside(shelf, source.pages, book, source));
   const late = new Set(pages.flatMap((p) => (ids.has(p.id) && (!p.care || p.ahead) ? p.id : [])));
   return late.size > 0 ? mark(book, late, pages) : book;
 }
@@ -250,7 +261,7 @@ export function take(
  */
 const MARKS = `${KEY}.unread.0`;
 /** The marked pages in such a list, or in a whole book that was laid aside. */
-function marksIn(raw: string | null): string[] {
+export function marksIn(raw: string | null): string[] {
   try {
     const v: unknown = JSON.parse(raw ?? '[]');
     if (isBook(v)) return marked(v);
@@ -261,7 +272,13 @@ function marksIn(raw: string | null): string[] {
 }
 
 /** Putting back a saved copy lays its list and its book here as well, from 1 or 2 on without a gap. */
-function laidAside(shelf: Shelf): string[] {
+export function laidAside(shelf: Shelf): string[] {
+  const keys = shelf.keys?.();
+  if (keys) {
+    const prefix = KEY + '.unread.';
+    const names = keys.filter((k) => k.startsWith(prefix) && /^\d+$/u.test(k.slice(prefix.length)));
+    return names.flatMap((k) => shelf.get(k) ?? []);
+  }
   const all: string[] = [];
   for (let n = 0; ; n += 1) {
     const raw = shelf.get(`${KEY}.unread.${n}`);

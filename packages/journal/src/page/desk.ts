@@ -1,7 +1,19 @@
 import { accept, build, type Ask, type Draft } from '../ask';
+import { exchange, type DraftPage } from '../drafts';
 import type { When } from '../record';
 import * as s from '../session';
-import { alike, counted, KEY, lay, layAside, parse, take, type Shelf } from '../store';
+import {
+  alike,
+  counted,
+  KEY,
+  lay,
+  layAside,
+  laidAside,
+  marksIn,
+  parse,
+  take,
+  type Shelf,
+} from '../store';
 import type { Book, From, Page } from '../types';
 import type { Lead } from '../wall';
 import type { Going } from './drill';
@@ -65,7 +77,10 @@ export function tell<K extends Ask['kind']>(
   draft: Draft<K>,
   live?: { signal: AbortSignal; hear: (soFar: string) => void },
 ): { ask: Extract<Ask, { kind: K }>; from: From[]; raw: Promise<string | null> } | null {
-  const { ask, from } = build(desk.book, draft);
+  // A mark can arrive from a separate copy before its storage event.
+  const safe = protectedBook(desk.book);
+  if (!safe) return null;
+  const { ask, from } = build(safe, draft);
   const body = accept(ask);
   if (body === null || !helper.here) return null;
   const raw = live
@@ -77,7 +92,52 @@ export function tell<K extends Ask['kind']>(
 export const shelf: Shelf = {
   get: (k) => localStorage.getItem(k),
   set: (k, v) => localStorage.setItem(k, v),
+  keys: () =>
+    typeof localStorage.key === 'function'
+      ? Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '')
+      : undefined,
 };
+
+export function protectedBook(book: Book, backup = false): Book | null {
+  try {
+    const held = laidAside(shelf);
+    const ids = new Set([
+      ...marksIn(shelf.get(KEY)),
+      ...held.flatMap(marksIn),
+      ...book.pages.filter((p) => p.care).map((p) => p.id),
+    ]);
+    // Ordinary whole-book sync is separate from asking the tutor. A marked
+    // draft stays here even after adoption, later edits and reopening. The
+    // numbered copy survives all three, so we need no flag in the live book.
+    if (backup && ids.size && held.some((raw) => parse(raw)?.pages.some((p) => ids.has(p.id))))
+      return null;
+    // The source of a borrowed beginning can be marked and absent from this book.
+    if (
+      backup &&
+      book.pages.some((p) => p.ownLines?.some((l) => l.from && l.lent && ids.has(l.from)))
+    )
+      return null;
+    return book.pages.some((p) => !p.care && ids.has(p.id)) ? s.mark(book, ids) : book;
+  } catch {
+    return null;
+  }
+}
+
+/** A backup is all or nothing. In particular, never send the rest of the book
+ * in place of a helper's complete copy when one page has to stay here. */
+function sendLater(pending: Book): void {
+  window.clearTimeout(sending);
+  sending = window.setTimeout(() => {
+    if (pending !== desk.book || newer() !== null || desk.owed.length) return;
+    const present = new Set(pending.pages.map((p) => p.id));
+    if (helperPages.some((id) => !present.has(id))) return;
+    const safe = protectedBook(pending, true);
+    if (safe === pending) {
+      helperPages = [...present];
+      void send(pending);
+    }
+  }, 1200);
+}
 
 export const saved = el('p', { className: 'saved', attr: { role: 'status' } });
 
@@ -91,6 +151,7 @@ export const clock = (): Date => new Date(Date.now() + ahead() * 86_400_000);
 export const now = (): When => ({ at: clock().getTime(), day: s.dayOf(clock()) });
 
 let sending = 0;
+let helperPages: string[] = [];
 
 /** Keep the starting point of unsaved edits across retries when the browser is full. */
 let unsaved: Book | null = null;
@@ -151,6 +212,7 @@ function imported(sign: string): { raw: string; book: Book } | undefined {
 
 /** Opening can straddle an import while the helper is fetching its copy. */
 export function opening(copy: Book | null): Book {
+  helperPages = copy?.pages.map((p) => p.id) ?? [];
   const raw = shelf.get(KEY);
   const sign = notice();
   const backup = imported(sign);
@@ -183,7 +245,7 @@ export function receiveBook(draft: Page | null, pending = desk.book): void {
   const owed: Page[] = [];
   const prior = restored && desk.seen !== null ? { raw: desk.seen, book: restored } : undefined;
   const book = take(shelf, backup ? copy : desk.book, Date.now(), owed, backup ?? prior);
-  if (!backup && copy !== desk.book) owed.push(...layAside(shelf, copy.pages, book));
+  if (!backup && copy !== desk.book) owed.push(...layAside(shelf, copy.pages, book, copy));
   if (shelf.get(KEY) !== raw || notice() !== sign) return;
   try {
     if (owed.length) throw new Error('no room for draft');
@@ -227,6 +289,7 @@ export function keep(next: Book): void {
   const on = next.pages.find((p) => p.id === desk.page.id);
   if (there && ((unsaved && !alike(there, blockedBy)) || afterImport()))
     return receiveBook(null, next);
+  const editOnly = !there && !desk.owed.length;
   let owed: Page[] = [];
   unsaved ??= desk.book;
   desk.book = counted(desk.book, next, there?.count);
@@ -255,11 +318,8 @@ export function keep(next: Book): void {
   if (on && !alike(on, desk.page)) draw();
   window.clearTimeout(sending);
   // what found no room in this browser still stands in the file
-  const pending = desk.book;
-  if (owed.length === 0)
-    sending = window.setTimeout(() => {
-      if (pending === desk.book && newer() === null) void send(pending);
-    }, 1200);
+  if (owed.length === 0) sendLater(desk.book);
+  refreshDrafts(editOnly);
 }
 
 /** Whether all that lies on the desk lies in this browser too. */
@@ -274,7 +334,7 @@ export function leave(): void {
   if (there) {
     // A legacy writer or an imported backup didn't set aside our version for us.
     if ((there.count ?? 0) <= (desk.book.count ?? 0))
-      desk.owed.push(...layAside(shelf, desk.book.pages, there));
+      desk.owed.push(...layAside(shelf, desk.book.pages, there, desk.book));
     return;
   }
   desk.seen = lay(shelf, desk.book);
@@ -285,9 +345,52 @@ export function keepPage(page: Page): void {
   keep(s.put(desk.book, page));
 }
 
+/** Use the live book, not the one under a preview opened before another save. */
+export function chooseDraft(choice: DraftPage, opened: Book, field: Page | null): boolean {
+  if (newer()) {
+    receiveBook(field);
+    return false;
+  }
+  if (opened !== desk.book) {
+    refreshDrafts();
+    return false;
+  }
+  const current = (): boolean => opened === desk.book && !notice() && shelf.get(KEY) === desk.seen;
+  if (!current()) return false;
+  desk.owed = layAside(shelf, desk.owed);
+  if (desk.owed.length) return false;
+  const raw = exchange(shelf, opened, choice, field, current);
+  if (!raw) {
+    if (newer()) receiveBook(field);
+    return false;
+  }
+  desk.seen = raw;
+  desk.book = parse(raw)!;
+  restored = blockedBy = unsaved = null;
+  saved.textContent = '残しました · kept on this device';
+  showRestored(choice.page.id);
+  sendLater(desk.book);
+  return true;
+}
+
+/** A marked copy can arrive on its own, without a write to the main book. */
+export function changedDrafts(field: Page | null): void {
+  const safe = protectedBook(desk.book);
+  if (!safe || safe === desk.book) return refreshDrafts();
+  if (field) desk.owed.push(...layAside(shelf, [field], safe));
+  desk.book = safe;
+  showRestored();
+}
+
 let paint = (): void => undefined;
-let showRestored = (): void => undefined;
-export const painted = (f: () => void, restoredPage: () => void): void => {
+let showRestored: (id?: string) => void = () => undefined;
+let refreshDrafts: (editOnly?: boolean) => void = () => undefined;
+export const painted = (
+  f: () => void,
+  restoredPage: (id?: string) => void,
+  refresh: (editOnly?: boolean) => void,
+): void => {
+  refreshDrafts = refresh;
   paint = f;
   showRestored = restoredPage;
 };

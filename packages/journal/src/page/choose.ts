@@ -235,6 +235,9 @@ function another(): void {
 
 export function leaveTree(): void {
   only();
+  streams.clear();
+  past = [];
+  ahead = null;
   window.clearTimeout(pause);
   current = null;
   desk.lead = null;
