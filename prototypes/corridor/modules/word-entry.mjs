@@ -860,48 +860,37 @@ async function unsaveEverywhere(node) {
     const same = sameItem(node);
     // D23: the removal names the card this control stood for when it was painted; another entry's card is never touched
     const expected = node.t === 'word' ? wordNodeIdentity(node, S) : null;
+    const expectedRows = canonicalRecordJson(S.taken.filter(same));
     const holds = (record) => {
+      if (canonicalRecordJson(record.taken.filter(same)) !== expectedRows) {
+        throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
+      }
       if (expected && !sameWordIdentity(expected, wordCardIdentity(record, node.id))) {
         throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
       }
     };
-    const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
-    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
-      const rows = S.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
-      const hadPriorSuppression = (S.assessmentLearning.suppressions || []).some((row) => row.key === key);
-      let removedSuppression = null;
-      if (
-        !(await suppressAssessmentCards(
-          { kind: 'remove', key },
-          expected ? holds : null,
-          (committed) => {
-            removedSuppression = committed;
-          },
-        ))
-      ) {
-        return null;
-      }
-      let memberships = [];
-      const listed = await commitStorePatch((latest) => {
-        const out = listsWithout(latest, node);
-        memberships = out.memberships;
-        return memberships.length ? { lists: out.lists } : {};
-      });
-      return listed
-        ? { assessment: true, rows, memberships, answer, removedSuppression, hadPriorSuppression }
-        : null;
-    }
+    const capture = (latest) => ({
+      rows: latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row)),
+      answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
+    });
     let took = null;
+    if (S.assessmentLearning && ['word', 'kanji', 'grammar', 'particle', 'sentence', 'question'].includes(node.t)) {
+      // Bind the inverse to the same queued snapshot the host removes from.
+      const remember = (latest) => {
+        holds(latest);
+        took = {
+          ...capture(latest), assessment: true, memberships: listsWithout(latest, node).memberships,
+          hadPriorSuppression: latest.assessmentLearning.suppressions.some((row) => row.key === key),
+        };
+      };
+      const removed = await suppressAssessmentCards({ kind: 'remove', key, removeFromLists: true },
+        remember, (entry) => { took.removedSuppression = entry; });
+      return removed ? took : null;
+    }
     const ok = await commitStorePatch((latest) => {
       holds(latest);
-      const rows = latest.taken.map((row, index) => ({ row, index })).filter(({ row }) => same(row));
       const out = listsWithout(latest, node);
-      took = {
-        assessment: false,
-        rows,
-        memberships: out.memberships,
-        answer: node.t === 'word' ? canonicalRecordJson(latest.deepWords?.[node.id] ?? null) : null,
-      };
+      took = { ...capture(latest), assessment: false, memberships: out.memberships };
       return { taken: latest.taken.filter((row) => !same(row)), ...(out.memberships.length ? { lists: out.lists } : {}) };
     });
     return ok ? took : null;
