@@ -124,7 +124,7 @@ function defineRows() {
     // whose menu stands in its card or row (or a bar's drawer)
     'saveOne', 'reopenSaveMenu', 'openPlainSaveMenu', 'placeSaveMenu',
     // the tray count repaints in place after a save or a removal (0b413f3f, 2026-10-15), on the Today tab too (gate frame)
-    'syncTrayCount', 'paintKeptCount',
+    'syncTrayCount', 'paintKeptCount', 'savedCards', 'refreshSavedCounts',
     // SAVE (2026-11-11): ask first, save second; a saved word's Save names its place (modules/save-places.mjs), its box
     // shows the place line, the bar shows Saved today, and each box opened is counted in the record
     'noteBoxOpened', 'savedPlace', 'savedInParts', 'placeWords', 'paintPlaceLine', 'paintSavedToday', 'savedTodayCount', 'startOfDay',
