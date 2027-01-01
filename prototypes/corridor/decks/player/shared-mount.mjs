@@ -4,6 +4,10 @@ import {onTrialReplaced,sharedStudyRuntime,sharedPresentationBinding} from '../.
 import {openBunkiStudyVoice} from '../../modules/shared-study-voice.mjs';
 import {acceptIntentEntries} from '../../vendor/shared-study-engine/client/engine.mjs';
 let serial=0;
+// M12 · Bunki's word pages, handed over by corridor.js when it loads this module. Never imported from here: word-entry.mjs
+// imports corridor.js, and that starts the whole app on a page that asked only for the study screen.
+let roomWordDoor=null;
+export function takeWordDoor(door) {roomWordDoor=typeof door?.open==='function'?door:null;}
 /** calls back when an open record has ended: a pairing that is over, or an unpaired record that a backup has replaced */
 const hearEnd=(paired,adapter,listener)=>paired?paired.onClosed?.(listener):onTrialReplaced(adapter,listener);
 const element=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
@@ -112,7 +116,7 @@ function pinnedUnavailable(root,english,onLeave) {
   root.replaceChildren(back,message);
 }
 
-export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedStudy}={}) {
+export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedStudy,words=roomWordDoor}={}) {
   const request=++serial,root=element('section');root.dataset.sharedStudy='loading';main.append(root);
   // a paired host that has stopped on this page does not start again here: the page says so and offers to reopen
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
@@ -201,7 +205,8 @@ export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedS
     disposers.add(stop);
     return ()=>{disposers.delete(stop);stop();};
   };
-  frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
+  const deckWords=typeof words?.open==='function'?words:null;void deckWords?.ready?.()?.catch?.(()=>{});
+  frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{}),...(deckWords?{openWord:(word,stands,closeBox)=>deckWords.open(word,stands,closeBox)}:{})});
   frame.src=url.href;root.append(frame);
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
   const unhear=hearEnd(paired,adapter,notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});
@@ -226,6 +231,8 @@ let room=null;
 // M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading,sentence})}, from corridor.js); kept
 // for retries. sentence is the text the word stands in, from which a form on the card finds its dictionary form
 let roomCards=null;
+// M12 · Bunki's own page of a word touched in the room ({open(word,stands),ready()}, from corridor.js); kept for retries too
+let roomWords=null,roomCovered=false,deckCovered=false;
 const CARD_KEPT=new Set(['created','already-kept']);
 
 /** M6 · Unknown in the room asks the platform's requestCard; Bunki keeps the word and answers in the engine's own
@@ -385,6 +392,7 @@ export function closeRoom() {
     try{current.frame?.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
   }
   document.getElementById(ROOM_ID)?.remove();
+  roomCovered=false;deckCovered=false;
   toolsCarried=false;markRoomOpen(false);
 }
 
@@ -415,9 +423,33 @@ const roomTools=Object.freeze({
   carry:on=>{toolsCarried=!!on;if(toolsCarried&&'studyRoomOpen' in document.documentElement.dataset)document.documentElement.dataset.studyRoomTools='';else delete document.documentElement.dataset.studyRoomTools;},
 });
 
+/** While a page covers the card, the card's own frame may still take the keyboard (the engine gives its card the focus after
+ * every redraw): Escape and the page's keys would then do nothing. The frame hands it back to the page. */
+function keysBackToPage() {
+  // once the browser has finished handing the focus to the frame; during the event itself the page would not get it
+  setTimeout(()=>{
+    const sheet=(roomCovered||deckCovered)&&document.getElementById('sheet');
+    if(sheet&&!sheet.contains(document.activeElement))(sheet.querySelector('#sheet-back')||sheet).focus({preventScroll:true});
+  },0);
+}
+/** M12 · a word's page lies beneath the room's layer: the room steps out of sight while a page is open and stands again as
+ * it was. Unseen, not put away: its card, its place and its voice go on. */
+export function coverRoom(covered) {
+  const host=document.getElementById(ROOM_ID),df=document.querySelector('#app [data-shared-study] iframe'),up=!!host&&!host.hidden;
+  roomCovered=!!covered&&up;
+  if(covered&&df)deckCovered=true;
+  if(covered)for(const frame of [up&&room?.frame,df])frame?.contentWindow?.addEventListener?.('focus',keysBackToPage);
+  if(up){host.inert=roomCovered;host.style.visibility=roomCovered?'hidden':'visible';markRoomOpen(!roomCovered);}
+  if(!covered){
+    if(up){const doc=room?.frame?.contentDocument;(doc?.querySelector('section.study [data-card]')||doc?.querySelector('[data-card]')||room?.frame||host.querySelector('button'))?.focus?.({preventScroll:true});deckCovered=false;}
+    else if(deckCovered){deckCovered=false;const card=df?.contentDocument?.querySelector('section.study [data-card]');if(card)card.focus({preventScroll:true});else df?.focus?.({preventScroll:true});}
+  }
+}
+
 /** Leave the room standing but out of sight: its card, scroll and session stay as they are. */
 export function hideRoom() {
   const host=document.getElementById(ROOM_ID);
+  roomCovered=false;
   if(!host||host.hidden)return;
   markRoomOpen(false);
   host.hidden=true;host.style.display='none';
@@ -427,16 +459,19 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true,cards=roomCards,voiceOnReveal=roomVoice,language=roomLanguage,leave=roomLeave}={}) {
+export async function showRoom({english=true,cards=roomCards,words=roomWordDoor,voiceOnReveal=roomVoice,language=roomLanguage,leave=roomLeave}={}) {
   roomCards=typeof cards?.keep==='function'?cards:null;
+  roomWords=typeof words?.open==='function'?words:null;
   roomLeave=typeof leave==='function'?leave:null;
   roomVoice=voiceOnReveal;roomLanguage=language;
-  const host=roomHost();
-  host.hidden=false;host.style.display='block';markRoomOpen(true);
+  const host=roomHost(),unread=!host.hidden&&host.dataset.unread!==undefined;
+  host.hidden=false;host.style.display='block';host.inert=roomCovered;host.style.visibility=roomCovered?'hidden':'visible';markRoomOpen(!roomCovered);
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
   placeRoom(host);
   // a standing room shown again in another language: its way out is named in that language too
-  if(room){host.querySelector('[data-room-exit]')?.setAttribute('aria-label',english?'Back to Bunki':'Bunkiに戻る');room.voice?.setQuiet?.(false);room.followVoice();room.frame?.focus?.();return;}
+  if(room){host.querySelector('[data-room-exit]')?.setAttribute('aria-label',english?'Back to Bunki':'Bunkiに戻る');room.voice?.setQuiet?.(false);room.followVoice();if(!roomCovered)room.frame?.focus?.();return;}
+  // it ended beneath a page: the line that says so stays until it is answered, however often Bunki draws the room again
+  if(unread)return;
   // Bunki's one voice switch is the room's "say answers aloud when shown" (his must M16): the room reads and writes it
   // through its port, and a room left standing while the switch changed follows it when shown again.
   const followers=new Set();
@@ -493,7 +528,8 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=roomV
   }):null;
   // M6 · an unpaired room's card requests become Bunki cards; a paired room's go to its own server, as before
   const keeper=!paired&&roomCards?roomCards:null;
-  frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room===mine)host.querySelector('[data-room-exit]')?.remove();},tools:roomTools,
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room!==mine)return;host.querySelector('[data-room-exit]')?.remove();void roomWords?.ready?.();},tools:roomTools,
+    ...(roomWords?{openWord:(word,stands,closeBox)=>roomWords?.open(word,stands,closeBox)??false}:{}),
     ...(typeof paired?.synchronize==='function'?{syncNow:async()=>{await paired.synchronize();}}:{}),binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
     ...(!voice&&!audio?{silent:true}:{}),
     ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{}),
@@ -502,10 +538,12 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=roomV
   host.replaceChildren(frame);roomExit(host,english);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=hearEnd(paired,adapter,notice=>{
     unhear?.();if(room!==mine)return;
-    const away=!paired&&host.hidden;closeRoom();
+    const away=!paired&&host.hidden,covered=roomCovered;closeRoom();
     if(away)return; // nobody is looking at it: the next visit simply opens the record in place
     const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);
     roomMessage(next,english,notice.line,notice.code);
+    // a page of Bunki's is being read over the room: the line waits beneath it, as the room did, until the page is closed
+    if(covered){next.dataset.unread='';coverRoom(true);}
   });
   if(unhear)disposers.add(unhear);
 }
