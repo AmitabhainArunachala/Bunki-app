@@ -5,7 +5,7 @@
  * same; tools/musts.test.mjs compares them. The first six are not there. */
 export const GRAMMAR_NOTES = {
   'n4-you-ni-naru': [
-    '前はできなかったことができる、前はしなかったことをする、という変化を表す。',
+    '前はできなかったことができる、前はしなかったことをするなど、前とは違う状態に変わることを表す。',
     'A new ability, habit or state of things. For an ability the verb stands in its “can” form: 話せるようになる (come to be able to speak). ことになる instead reports what was decided or how things turned out.',
   ],
   'n4-teiku': [
@@ -74,7 +74,7 @@ export const GRAMMAR_NOTES = {
   ],
   'n1-tari-tomo': [
     '一番小さい単位でも絶対に許さない、またはできないと強く言うときに使う。',
-    'Takes the smallest unit, one yen, one second, one person, and refuses even that, so a negative follows: 一秒たりとも無駄にできない (can’t waste even one second). Much stiffer than も.',
+    'Denies even the smallest unit, so a negative follows, be it a ban, an inability or a plain fact: 一日たりとも忘れたことはない (never forgotten, not for one day). 何人（なんぴと）たりとも is “no one at all”. Much stiffer than も.',
   ],
   'n1-zu-niwa-okanai': [
     '①自然にそうさせてしまうことを表す。②強い決意で必ずそうすることを表す。',
@@ -82,6 +82,6 @@ export const GRAMMAR_NOTES = {
   ],
   'n1-o-kinji-enai': [
     '硬い書きことばで、自然に湧いてくる強い感情を抑えられないことを表す。',
-    'After a noun of feeling such as 怒り or 同情, or after 涙. Formal, written, and usually the speaker’s own feeling. ずにはいられない follows a verb and is less stiff: 泣かずにはいられない (can’t help crying).',
+    'After a noun of feeling such as 怒り or 同情, of doubt such as 疑問, or after 涙. Formal, written, and usually the speaker’s own reaction. ずにはいられない follows a verb and is less stiff: 泣かずにはいられない (can’t help crying).',
   ],
 };

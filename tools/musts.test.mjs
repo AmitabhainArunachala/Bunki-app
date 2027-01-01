@@ -482,6 +482,12 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       expect(shared).toHaveLength(14);
       for (const { p, mJa } of shared) expect(mJa, p).toBe(study.get(p));
     });
+    it('a change of state, a plain fact and a noun of doubt are named where the pattern covers them', () => {
+      const point = (id) => joined.find((row) => row.id === id);
+      expect(point('n4-you-ni-naru').mJa).toContain('前とは違う状態');
+      expect(point('n1-tari-tomo').note).toMatch(/fact: 一日たりとも忘れたことはない.*何人/u);
+      expect(point('n1-o-kinji-enai').note).toContain('doubt such as 疑問');
+    });
     it('each stands whole in the list and on its page, in both languages', () => {
       for (const english of [true, false]) {
         const { el } = fakeDocument();
