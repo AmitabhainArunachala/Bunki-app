@@ -789,6 +789,16 @@ test('a form nobody says does not come back on a page, and a form somebody says 
   const english = forms(KURU).replace('past', 'negative');
   wrong('来る', 'くる', '1547720', english, 'た形 negative and the dictionary past');
   wrong('くれる', 'くれる', '1269130', forms(rows('て形 くれって、た形 くれた')), 'くれって');
+  // the same for those the short list lacks, and for 来る written in kana
+  for (const [word, reading, seq, te, not] of [
+    ['為さる', 'なさる', '1157090', '為さって', '為さして'],
+    ['やって来る', 'やってくる', '1012790', 'やって来て', 'やって来って'],
+    ['くる', 'くる', '1547720', 'きて', 'くて'],
+  ]) {
+    const html = forms([`て形 ${te}`]);
+    assert.deepEqual(entryDisagrees({ word, reading, seq, html }), [], word);
+    wrong(word, reading, seq, html.replace(line(`て形 ${te}`), line(`て形 ${not}`)), not);
+  }
 });
 
 test('the reading of the word and of its kanji is the one the app knows', () => {

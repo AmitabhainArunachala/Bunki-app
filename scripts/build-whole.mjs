@@ -42,7 +42,6 @@ import {
 import { copyFile, link as linkFile, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
-import { entryDisagrees } from './word-entries-agree.mjs';
 
 export const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -254,7 +253,7 @@ export function dress(html, { sky = null } = {}) {
 
 /** The words the entries' list names. The app asks for a word's text, its recordings and the shared files by these names:
  * one that is not there would open an empty page, so it stops the build. */
-function entryWords(folder, need) {
+function entryWords(folder, need, { entryDisagrees }) {
   const read = (path, what) => JSON.parse(readFileSync(need(join(folder, path), what), 'utf8'));
   const list = read('index.json', 'the word entries’ list');
   if (list.v !== 1 || !Array.isArray(list.entries) || !list.entries.length)
@@ -388,7 +387,8 @@ export async function buildWhole({
     plan.has(to) && part !== 'door'
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
-  const words = entries ? entryWords(entries, need) : [];
+  // (the check reads the app's dictionary, which a build without word entries does without)
+  const words = entries ? entryWords(entries, need, await import('./word-entries-agree.mjs')) : [];
   if (entries && !existsSync(join(site, `${ENTRIES}index.json`)))
     refuse('the site build is older than its place for word entries');
   const journalFiles = journal ? journalPage(journal, need) : [];

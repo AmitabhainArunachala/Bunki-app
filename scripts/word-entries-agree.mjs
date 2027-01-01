@@ -44,7 +44,10 @@ const ownForms = (word, pos) => {
   if (/v1-s/u.test(pos)) return { te: [`${one}て`], order: [one] };
   if (/v5aru/u.test(pos)) return { te: [`${one}って`], order: [`${one}い`] };
   if (/v5r-i/u.test(pos)) return { te: [`${one}って`], order: [`${one}れ`] };
-  if (/kuru verb/u.test(pos)) return { te: [`${one}て`], order: [`${one}い`] };
+  if (/kuru verb/u.test(pos))
+    return word.endsWith('くる')
+      ? { te: [`${two}きて`], order: [`${two}こい`] }
+      : { te: [`${one}て`], order: [`${one}い`] };
   if (/vz/u.test(pos)) return { te: [`${two}じて`], order: [`${two}じろ`, `${two}ぜよ`] };
   if (/vs-[is]/u.test(pos)) return { te: [`${two}して`], order: [`${two}しろ`, `${two}せよ`] };
   return {};
@@ -119,15 +122,16 @@ const readingsOf = (entry, word) =>
     )
     .map(({ kana }) => kana);
 /** The class of a word the short list doesn't have, by the dictionary's own tags, in the words of the short list. */
-const classOf = (tags) =>
-  tags.some((t) => /^(?:v1-s|v5aru|v5r-i|v5uru|vs-[is]|vz|v2a-s|vk)$/u.test(t))
-    ? 'vs-s'
-    : [
-        [/^v5/u, 'godan verb'],
-        [/^v1$/u, 'ichidan verb'],
-        [/^vs$/u, 'suru verb'],
-        [/^adj-i$/u, 'i-adjective'],
-      ].find(([tag]) => tags.some((t) => tag.test(t)))?.[1];
+const classOf = (tags) => {
+  const own = tags.find((t) => /^(?:v1-s|v5aru|v5r-i|v5uru|vs-[is]|vz|v2a-s|vk)$/u.test(t));
+  if (own) return own === 'vk' ? 'kuru verb' : own;
+  return [
+    [/^v5/u, 'godan verb'],
+    [/^v1$/u, 'ichidan verb'],
+    [/^vs$/u, 'suru verb'],
+    [/^adj-i$/u, 'i-adjective'],
+  ].find(([tag]) => tags.some((t) => tag.test(t)))?.[1];
+};
 
 /** The class of the word with this number, by the rule of the word page itself: いる "to be" is not the short list's いる, 要る. */
 const classOfEntry = (entry, word, dict) =>
