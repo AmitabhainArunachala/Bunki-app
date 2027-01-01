@@ -28,7 +28,8 @@ function keptWordProjection(record) {
     const answer = savedAnswerFor({ t: 'word', id: row.id }, record);
     const key = JSON.stringify([row.id, identity.kind, identity.seq || null,
       identity.reading ?? null, identity.gloss ?? null]);
-    return { key, id: row.id, label: row.label || row.id, identity,
+    const caption = D.wordCaption?.({ ...row, keptAnswer: answer });
+    return { key, id: row.id, label: caption?.word || row.label || row.id, identity,
       reading: identity.reading || answer?.reading || '', status: answer?.status || 'unavailable', answer,
       // why this word's star stands in the 宙 sky; '' when the record holds no reason
       why: keptStarWhy(record, row.id, now, notYet) };
@@ -172,7 +173,7 @@ function paintWordSave(button, on) {
     // The sheet and the save menu both repaint this button. Its accessible name always names the full destination.
     if (button.dataset.sheetSaveAction) {
       said.append(el('span', 'sheet-save-detail', before), destination, el('span', 'sheet-save-detail', after));
-      button.setAttribute('aria-label', `${said.textContent.replace(/ ✓$/u, '')} · ${button.saveOneLabel}`);
+      button.setAttribute('aria-label', `${said.textContent.replace(/ ✓$/u, '')} · ${button.dataset.sheetSaveName || button.saveOneLabel}`);
     } else said.append(before, destination, after);
     button.replaceChildren(said);
     button.title = `${before}${name}${after}`;
@@ -190,7 +191,7 @@ function paintWordSave(button, on) {
   button.classList.toggle('taken', on);
   button.setAttribute('aria-pressed', String(on));
   if (button.dataset.sheetSaveAction) {
-    button.setAttribute('aria-label', on ? `${button.textContent} · ${button.saveOneLabel}` : button.dataset.sheetSaveAction);
+    button.setAttribute('aria-label', on ? `${button.textContent} · ${button.dataset.sheetSaveName || button.saveOneLabel}` : button.dataset.sheetSaveAction);
   }
   button.title = '';
 }
@@ -1036,10 +1037,12 @@ function listGloss(item) {
 function listToMarkdown(name, items) {
   const lines = [`# ${name} — Bunki`, '', `${items.length} 件 · ${dayKey()}`, ''];
   for (const item of items) {
-    const r = listReading(item);
+    const reading = listReading(item);
+    const caption = D.wordCaption?.(item, reading);
+    const r = caption?.reading || reading;
     const g = listGloss(item);
     const kind = item.t !== 'word' ? `［${item.kind || NODE_KIND[item.t]?.[0] || item.t}］` : '';
-    lines.push(`- ${item.label}${r ? `（${r}）` : ''}${kind}${g ? ` — ${g}` : ''}`);
+    lines.push(`- ${caption?.word || item.label}${r ? `（${r}）` : ''}${kind}${g ? ` — ${g}` : ''}`);
   }
   return lines.join('\n') + '\n';
 }
