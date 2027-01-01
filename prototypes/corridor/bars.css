@@ -76,8 +76,8 @@ html[data-tint='akane'] { --bars-seal: #d98a75; --bars-line: #8f5a4c; }
 
 /* Seven 44px targets plus the two gutters leave 8px at 320. Keep those pixels for the
    captions when the reader enlarges the type. A larger report glyph needs no wider target. */
-@media (width < 430px) {
-  html { --bars-w-bug: 44px; --bars-w-notes: clamp(50px, 3rem, 58px); --bars-in: 2px; }
+@media (max-width: 429.98px) {
+  html { --bars-w-bug: 44px; --bars-w-notes: clamp(50px, 3rem, 58px); --bars-in: clamp(0px, 100vw - 19rem, 2px); }
 }
 @media (max-width: 374.98px) {
   html { --bars-w-notes: 50px; --bars-in: 0px; }
@@ -89,7 +89,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 @layer bars {
 
 /* ══ THE HEAD · a room's bar and a word page's bar ════════════════════ */
-:is(body:not(.zen):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
+:is(body:not(.zen):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
   box-sizing: border-box !important;
   height: calc(45px + env(safe-area-inset-top, 0px)) !important; min-height: 0 !important;
   padding: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + var(--bars-w-notes) + var(--bars-w-look) + env(safe-area-inset-right, 0px)) 1px calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
@@ -207,7 +207,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 
   /* language: both are printed in full ink, the one in use is underlined */
   & > .lang-switch > button {
-    display: inline-flex !important; font-size: 0 !important; padding-inline: calc(var(--bars-in) - 3px) !important;
+    display: inline-flex !important; font-size: 0 !important; padding-inline: max(0px, calc(var(--bars-in) - 3px)) !important;
   }
   & > .lang-switch > button::before, & > .lang-switch > button::after {
     display: inline-block !important; position: static !important; inset: auto !important; width: auto !important; height: 1.5rem !important;
@@ -249,8 +249,74 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
   }
 }
 @media (min-width: 900px) {
-  :is(body:not(.zen):not(.ui-bi):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
+  :is(body:not(.zen):not(.ui-bi):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
 }
+/* The initial drift has no Home button and its disabled Back gives up its place on a phone.
+   A direct link reserves both places, including across the change from article to sheet.
+   The native link leaves a stalled load. Once the room changes, the app owns Home again. */
+#opening-home { display: none; }
+body[data-opening-bar] {
+  --bars-back-slot: 44px;
+  --bars-home-slot: max(44px, calc(3.1 * var(--bars-word) + 2 * var(--bars-in)));
+  @media (max-width: 374.98px) { --bars-home-slot: 44px; }
+  @media (min-width: 900px) { --bars-back-slot: calc(3.5 * var(--bars-word) + 2 * var(--bars-in)); }
+
+  &:not(.zen):is([data-view='reader'], :not([data-ready]), :has(#sheet)) :is(#app > .chrome, #sheet > .sheet-bar)[data-bar] {
+    & > :is(#back, #sheet-back) { width: var(--bars-back-slot) !important; }
+    & > :is(#bar-home, #sheet-home) { width: var(--bars-home-slot) !important; }
+  }
+  &[data-view='drift']:not([data-ready]):not(.zen) {
+    & #app > .chrome[data-bar='room']:has(> .bar-gate) {
+      & > #back:disabled { visibility: hidden !important; }
+      & > .bar-gate { margin-left: var(--bars-home-slot) !important; }
+      @media (max-width: 520px) {
+        & > .bar-gate { margin-left: calc(var(--bars-back-slot) + var(--bars-home-slot)) !important; }
+      }
+    }
+    &:has(#app:not([inert]) > .chrome:not([inert]) > .bar-gate[aria-expanded='false']) > #opening-home {
+      display: block; position: fixed; z-index: 21; top: env(safe-area-inset-top, 0px);
+      left: calc(env(safe-area-inset-left, 0px) + var(--bars-pad) + var(--bars-back-slot));
+      width: var(--bars-home-slot); text-align: center; text-decoration: none; color: var(--bars-ink);
+      font: var(--bars-weight) var(--bars-word) / 44px var(--bars-font); letter-spacing: .005em; white-space: nowrap;
+    }
+    &.ui-bi > #opening-home [lang='ja'], &:not(.ui-bi) > #opening-home [lang='en'] { display: none; }
+    @media (max-width: 374.98px) {
+      & > #opening-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      & > #opening-home::before { content: '宙'; font: 800 1.0625rem/44px var(--bars-ja); }
+    }
+
+    /* The two destinations have no tabs until ready. Keep their buttons on a second line. */
+    @media (max-width: 520px) {
+      & #app > .chrome[data-bar='room'] {
+        overflow: visible !important; margin-bottom: 44px !important;
+        & > :is(#chrome-dojo, #tray) {
+          position: absolute !important; top: 100% !important; left: calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
+          background: var(--bars-ground) !important;
+        }
+        & > #tray { left: calc(var(--bars-pad) + 44px + env(safe-area-inset-left, 0px)) !important; }
+        & > #tray::before { content: '' !important; }
+      }
+    }
+  }
+}
+/* A word link waits twice. After ready, the reader can still be waiting for its tokens.
+   Its empty Save has no target. Keep the word's places until its sheet or the text arrives. */
+body[data-opening-bar='word'][data-view='reader']:has(#app #reader:empty + .note):has(#chrome-keep[data-save-rest]):not(:has(#sheet)) {
+  & #chrome-keep[data-save-rest] { display: none !important; }
+  @media (max-width: 429.98px) {
+    --bars-w-bug: 44px;
+    & > #bunki-reports-root > .br-rail {
+      inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+      width: var(--bars-w-bug) !important;
+    }
+  }
+}
+/* Before the first render the popovers have no host bar. They appear with that render,
+   even if loading the data never finishes. A personal collection can open without ready. */
+body:is([data-opening-bar], [data-opening-room]):not([data-view]):has(> #app:empty) > :is(#bunki-prototype-root, #bunki-reports-root) > :is(.pl-rail, .br-rail) {
+  visibility: hidden !important;
+}
+
 /* the layout under test: its gate stood in the middle and left the name the bar's left side; now Menu has one place,
    so the app's own rule holds there too: where the tabs or the path say the room's name and an article's level, the
    head does not print them (the name stays the bar's words for a screen reader) */
@@ -262,9 +328,9 @@ html[data-layout='places'] body.has-primary-tabs:not(.zen) #app > .chrome[data-b
 body:has(#app .kp-study, #app .kp-done) #app > .chrome[data-bar='room'] { padding-right: var(--bars-pad) !important; }
 
 /* the three that stand over the head: report, Notes, Look. Placed from the right edge, in the same line of type. */
-body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
+body:not(.zen):is(:is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
   & > #bunki-reports-root > .br-rail {
-    position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+    position: fixed !important; inset: var(--bars-report-top, env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
     width: var(--bars-w-bug) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
   }
@@ -318,6 +384,14 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
 /* an article's head carries Save as well: on a phone under 430 the report sign closes the head's second line, at its
    right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left. */
 @media (max-width: 429.98px) {
+  /* Only an article ends with the sign on the path. A linked word keeps it beside Notes. */
+  body[data-opening-bar='reader'][data-view='drift']:not([data-ready]) {
+    --bars-w-bug: 0rem;
+    & > #bunki-reports-root > .br-rail {
+      --bars-w-bug: 2.75rem;
+      --bars-report-top: calc(45px + env(safe-area-inset-top, 0px));
+    }
+  }
   body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;

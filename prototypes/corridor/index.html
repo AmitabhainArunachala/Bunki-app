@@ -122,6 +122,23 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Before the data arrives, Home can leave a stalled request without waiting for the router. -->
+    <a id="opening-home"><span lang="en">Home</span><span lang="ja">ホーム</span></a>
+    <script id="opening-bar">
+      // A link can wait for its text while the actual room is still the sky.
+      (function () {
+        const home = new URL(location.href);
+        const query = home.searchParams;
+        if (query.get('read')) document.body.dataset.openingBar = query.get('word') ? 'word' : 'reader';
+        else if (query.get('kanji')) document.body.dataset.openingBar = 'kanji';
+        else if (query.get('room') || query.get('deck')) document.body.dataset.openingRoom = '1';
+        if (document.body.dataset.openingBar) {
+          home.search = '';
+          home.hash = '';
+          document.getElementById('opening-home').href = home.href;
+        }
+      })();
+    </script>
     <script defer src="reference-core.js"></script>
     <script defer src="reference-ui.js"></script>
     <script defer src="kanji-structure.js"></script>

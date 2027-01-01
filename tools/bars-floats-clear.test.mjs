@@ -323,7 +323,11 @@ describe('the rules that keep the floating buttons clear', () => {
   });
 
   it('the report sign’s push follows only the page whose drawer is open, and stays above the tabs on a full drawer', () => {
-    const phone = css.split('@media (max-width: 429.98px) {')[1]?.split('\n}')[0] || '';
+    const phone = css
+      .split('@media (max-width: 429.98px) {')
+      .slice(1)
+      .map((block) => block.split('\n}')[0])
+      .join('\n');
     expect(phone).not.toBe('');
     const rules = [...phone.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, sel, body]) => ({
       selector: sel.replace(/\s+/gu, ' ').trim(),

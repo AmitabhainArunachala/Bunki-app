@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
@@ -73,6 +74,49 @@ describe('the bars’ face', () => {
 
 describe('the head before the app is ready', () => {
   const css = read('bars.css');
+
+  it.each([
+    ['?read=story', 'reader'],
+    ['?read=story&word=%E8%81%B7%E6%A5%AD', 'word'],
+    ['?kanji=生', 'kanji'],
+    ['?read=&word=孤', undefined],
+    ['?room=shelf', undefined, '1'],
+    ['?deck=n2', undefined, '1'],
+    ['?sky=1', undefined],
+    ['', undefined],
+  ])(
+    'reserves only the opening bar for %s without changing the active room',
+    (search, expected, room) => {
+      const script = /<script id="opening-bar">([\s\S]*?)<\/script>/u.exec(read('index.html'));
+      for (const base of [
+        'https://preview.invalid/index.html',
+        'https://live.invalid/next/',
+        'file:///tmp/one.html',
+      ]) {
+        const body = { dataset: { view: 'drift' } };
+        const home = {};
+        runInNewContext(script?.[1] ?? '', {
+          document: { body, getElementById: (id) => id === 'opening-home' && home },
+          location: { href: base + search + '#part' },
+          URL,
+        });
+        expect(body.dataset.openingBar).toBe(expected);
+        expect(body.dataset.openingRoom).toBe(room);
+        expect(body.dataset.view).toBe('drift');
+        expect(home.href).toBe(expected ? base : undefined);
+      }
+    },
+  );
+
+  it('keeps the report next to Notes while a word waits for its article file', () => {
+    const waiting =
+      css.split("body[data-opening-bar='word'][data-view='reader']")[1]?.split('\n}')[0] || '';
+    expect(waiting).toContain('#reader:empty + .note');
+    expect(waiting).toContain('#chrome-keep[data-save-rest]');
+    expect(waiting).toContain(':not(:has(#sheet))');
+    expect(waiting).toMatch(/--bars-w-bug:\s*44px/u);
+    expect(waiting).toMatch(/\.br-rail\s*\{\s*inset: env\(safe-area-inset-top/u);
+  });
 
   it('is never held back: no timed blankout, and Learn, Today and the crumb are not dropped before ready', () => {
     expect(css).not.toMatch(/bars-not-yet|bars-unsaid/u);
@@ -519,6 +563,87 @@ describe.skipIf(!BROWSERS).each([
     await page.waitForTimeout(400);
     return at;
   };
+
+  it('keeps Notes and Report still when only the linked word’s article is late', async () => {
+    const { context, page } = await visitor({ ...PHONE, viewport: { width: 320, height: 568 } });
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      await context.route('**/data/articles/**', async (route) => {
+        await held;
+        await route.continue().catch(() => {});
+      });
+      await drawn(page, '?read=bunki-essay-n1-city&word=職業');
+      await page.locator('body[data-ready] #reader:empty + .note').waitFor();
+      const signs = ['#prototype-open', '#bunki-report-bug'];
+      const boxes = () =>
+        Promise.all(
+          signs.map(async (id) => {
+            const sign = page.locator(id);
+            await sign.click({ trial: true, timeout: 5000 });
+            return sign.boundingBox();
+          }),
+        );
+      const before = await boxes();
+      expect(await page.locator('#chrome-keep[data-save-rest]').isVisible()).toBe(false);
+      release();
+      await page.locator('#sheet-take').waitFor();
+      const after = await boxes();
+      for (const [i, box] of before.entries())
+        for (const key of ['x', 'y', 'width', 'height'])
+          expect(Math.abs(after[i][key] - box[key])).toBeLessThanOrEqual(2.5);
+    } finally {
+      release();
+      await context.close();
+    }
+  }, 60_000);
+
+  it.each(['?read=bunki-essay-n1-city', '?read=bunki-essay-n1-city&word=職業'])(
+    'at 320 every door answers while %s waits, then Menu and Search stay put',
+    async (address) => {
+      const { context, page, data } = await slowVisitor({
+        ...PHONE,
+        viewport: { width: 320, height: 568 },
+      });
+      try {
+        await drawn(page, address);
+        const first = await page.evaluate(firstMoment);
+        expect(first.ready).toBe(false);
+        expect(first.head.ground).toBe(first.barsGround);
+        const buttons = page.locator('#app > .chrome');
+        const box = async (selector) => {
+          const node = page.locator(selector).first();
+          await node.click({ trial: true, timeout: 5000 });
+          return node.boundingBox();
+        };
+        const menu = await box('#bar-gate');
+        const search = await box('#chrome-search');
+        for (const selector of ['#opening-home', '#chrome-dojo', '#tray', '#lang button'])
+          await box(selector);
+        await buttons.locator('.bar-gate').click();
+        await page.locator('#gate-menu').waitFor();
+        await page.keyboard.press('Escape');
+        data.arrive();
+        const word = address.includes('&word=');
+        await page.locator(word ? '#sheet-take' : '#chrome-keep').waitFor();
+        expect(await page.locator('#opening-home').isVisible()).toBe(false);
+        for (const [before, id] of [
+          [menu, word ? '#sheet-gate' : '#bar-gate'],
+          [search, word ? '#sheet-search' : '#chrome-search'],
+        ]) {
+          const after = await box(id);
+          for (const key of ['x', 'y', 'width', 'height'])
+            expect(Math.abs(after[key] - before[key])).toBeLessThanOrEqual(2.5);
+        }
+      } finally {
+        data.arrive();
+        await context.close();
+      }
+    },
+    60_000,
+  );
 
   it.each([
     ['an article', 'a phone', '?read=bunki-essay-n1-city', PHONE],
