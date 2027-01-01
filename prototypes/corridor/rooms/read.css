@@ -94,8 +94,22 @@ html[data-room='shelf'] #shelf-body .story-instrument .story-kicker {
   letter-spacing: 0.06em;
 }
 html[data-room='shelf'] #shelf-body .story-instrument .story-mine { color: var(--color-live); font-weight: 600; }
+/* The heading below carries the full title. Wrap the trail's text inside its slot before
+   clamping it, so even the unpainted range stays within the phone's width. */
+@media (max-width: 599px) {
+  html[data-room='reader'] #app > .scale-thread[data-scale='article'] > .scale-current {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 /* the level is a printer's seal: a hairline 朱 square, never a pill */
-:is(html[data-room='shelf'] #shelf-body .story-instrument, html[data-room='reader'] .reader-meta) .level-chip {
+:is(html[data-room='shelf'] #shelf-body .story-instrument, html[data-room='reader'] :is(.reader-meta, .article-facts)) .level-chip {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
@@ -112,7 +126,7 @@ html[data-room='shelf'] #shelf-body .story-instrument .story-mine { color: var(-
 
 /* at night the seal's red is lifted by the world's light ink so its level reads at 4.5:1 on the raised lacquer (it read
    3.8:1 in 浪 and 雷) */
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) :is(html[data-room='shelf'] #shelf-body .story-instrument, html[data-room='reader'] .reader-meta) .level-chip {
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) :is(html[data-room='shelf'] #shelf-body .story-instrument, html[data-room='reader'] :is(.reader-meta, .article-facts)) .level-chip {
   color: color-mix(in srgb, var(--color-signal) 70%, var(--color-ink));
 }
 
@@ -2129,6 +2143,17 @@ html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-about-
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts { font: 400 var(--type-chrome)/1.6 var(--font-ui); color: var(--color-ink-2); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dt { font-weight: 600; color: var(--color-muted); }
 html[data-room='reader'] body:not(#\#):not(#\#) .article-sources .article-facts dd { color: var(--color-ink-2); }
+/* Borrow half the gap above and below each credit. The link itself owns the hit
+   area, including on a wrapped attribution, so neighbouring targets stay apart. */
+html[data-room='reader'] .article-about .inline-link {
+  display: inline-block;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding-block: max(0px, 22px - 0.5lh);
+  margin-block: -4px;
+  vertical-align: middle;
+}
 
 /* =====================================================================================
    THE SHELF AS A PAGE (night redesign 2026-11-23). One subject (the lead reading, set as the hero), then
