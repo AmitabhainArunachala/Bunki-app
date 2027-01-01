@@ -507,6 +507,15 @@ describe.skipIf(!BROWSERS).each([
     // covered: its middle answers to something that is no part of it
     const covered = (n) => {
       const r = n.getBoundingClientRect();
+      // At phone width the trail is a clipped 1px label for assistive technology
+      // (corridor.css). It has no hit point. Still check every control and any printed trail.
+      if (
+        n.matches('.crumb') &&
+        r.width <= 1 &&
+        r.height <= 1 &&
+        getComputedStyle(n).clipPath === 'inset(50%)'
+      )
+        return false;
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !(hit && (n === hit || n.contains(hit)));
     };
@@ -522,7 +531,9 @@ describe.skipIf(!BROWSERS).each([
       ready: document.body.dataset.ready === '1',
       error: document.body.dataset.error || '',
       barsGround: ground,
-      timedBlankout: [head, ...(head ? head.querySelectorAll('*') : [])].filter((n) =>
+      // Personal texts have their own controls and a boot error replaces the whole room.
+      // Neither has room chrome. Keep reporting a missing head to callers that require one.
+      timedBlankout: (head ? [head, ...head.querySelectorAll('*')] : []).filter((n) =>
         getComputedStyle(n)
           .animationName.split(',')
           .some((a) => a.trim().startsWith('bars-')),
@@ -571,7 +582,8 @@ describe.skipIf(!BROWSERS).each([
       release = resolve;
     });
     try {
-      await context.route('**/data/articles/**', async (route) => {
+      // Boot needs articles/index.json to reach the reader. Only hold the requested body.
+      await context.route('**/data/articles/bunki-essay-n1-city.json', async (route) => {
         await held;
         await route.continue().catch(() => {});
       });

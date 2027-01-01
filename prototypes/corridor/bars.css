@@ -251,20 +251,24 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 @media (min-width: 900px) {
   :is(body:not(.zen):not(.ui-bi):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
 }
-/* The initial drift has no Home button and its disabled Back gives up its place on a phone.
-   A direct link reserves both places, including across the change from article to sheet.
-   The native link leaves a stalled load. Once the room changes, the app owns Home again. */
-#opening-home { display: none; }
-body[data-opening-bar] {
+/* Reserve the same space before Menu in rooms, articles and sheets, whatever opened them.
+   On a wide screen Back includes the chevron and its gap. Allow three kana for ホーム. */
+body {
   --bars-back-slot: 44px;
   --bars-home-slot: max(44px, calc(3.1 * var(--bars-word) + 2 * var(--bars-in)));
+  @media (min-width: 375px) { &.ui-bi { --bars-home-slot: max(44px, calc(2.6 * var(--bars-word) + 2 * var(--bars-in))); } }
   @media (max-width: 374.98px) { --bars-home-slot: 44px; }
-  @media (min-width: 900px) { --bars-back-slot: calc(3.5 * var(--bars-word) + 2 * var(--bars-in)); }
+  @media (min-width: 900px) { --bars-back-slot: calc(1.0625rem + 2.1 * var(--bars-word) + 2 * var(--bars-in)); }
 
-  &:not(.zen):is([data-view='reader'], :not([data-ready]), :has(#sheet)) :is(#app > .chrome, #sheet > .sheet-bar)[data-bar] {
+  &:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar)[data-bar]:has(> .bar-gate) {
     & > :is(#back, #sheet-back) { width: var(--bars-back-slot) !important; }
     & > :is(#bar-home, #sheet-home) { width: var(--bars-home-slot) !important; }
   }
+}
+/* The initial drift has no Home button and its disabled Back gives up its place on a phone.
+   The native link leaves a stalled load. Once the room changes, the app owns Home again. */
+#opening-home { display: none; }
+body[data-opening-bar] {
   &[data-view='drift']:not([data-ready]):not(.zen) {
     & #app > .chrome[data-bar='room']:has(> .bar-gate) {
       & > #back:disabled { visibility: hidden !important; }
@@ -289,6 +293,7 @@ body[data-opening-bar] {
     @media (max-width: 520px) {
       & #app > .chrome[data-bar='room'] {
         overflow: visible !important; margin-bottom: 44px !important;
+        box-shadow: 0 44px var(--bars-ground), 0 45px var(--bars-line) !important;
         & > :is(#chrome-dojo, #tray) {
           position: absolute !important; top: 100% !important; left: calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
           background: var(--bars-ground) !important;
@@ -301,7 +306,7 @@ body[data-opening-bar] {
 }
 /* A word link waits twice. After ready, the reader can still be waiting for its tokens.
    Its empty Save has no target. Keep the word's places until its sheet or the text arrives. */
-body[data-opening-bar='word'][data-view='reader']:has(#app #reader:empty + .note):has(#chrome-keep[data-save-rest]):not(:has(#sheet)) {
+body[data-opening-bar='word'][data-view='reader']:has(#app #reader:empty + .note):has(#app > .chrome > #chrome-keep[data-save-rest]):not(:has(#sheet)) {
   & #chrome-keep[data-save-rest] { display: none !important; }
   @media (max-width: 429.98px) {
     --bars-w-bug: 44px;
@@ -396,7 +401,9 @@ body:not(.zen):is(:is(:not([data-view='drift']), [data-opening-bar]:not([data-re
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
   }
-  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+  /* The path is present even while a linked word waits. Keep this below the waiting
+     word rule in specificity so the path alone cannot pull Report down a row. */
+  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(:where(#app) > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
   }
   /* Only the article's sign follows the open drawer. Reserve 44px for it and 4px before the tabs. */
@@ -501,7 +508,7 @@ body:not(.zen) #primary-tabs {
   box-sizing: border-box !important; height: auto !important; min-height: 0 !important;
   padding: 8px max(2px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(2px, env(safe-area-inset-left, 0px)) !important;
   gap: 8px 0 !important; flex-wrap: wrap !important; align-items: flex-start !important; justify-content: flex-start !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
   background: var(--bars-ground) !important; background-blend-mode: normal !important;
   border: 0 !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -525,10 +532,13 @@ body:not(.zen) #primary-tabs {
   }
   & > .primary-tab::before, & > .primary-tab::after { content: none !important; }
   & > .primary-tab:focus-visible { outline: 2px solid var(--bars-ink) !important; }
-  & > #tab-study-room { --bars-grow: 2.3; }
+  /* Keep SRS Study Room on the same line even in a wider fallback serif. */
+  & > #tab-study-room { --bars-grow: 3; }
   & > #tab-me { --bars-grow: .85; }
 
   & > .primary-tab > .primary-tab-label {
+    /* Avoid rounding each glyph's advance before the two fonts are exchanged. */
+    text-rendering: geometricPrecision !important;
     display: block !important; position: static !important; order: 2 !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; opacity: 1 !important;
     font-size: 1em !important; font-weight: inherit !important; line-height: 1.2 !important; letter-spacing: inherit !important; color: inherit !important;
@@ -638,6 +648,11 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
     flex: 0 1 auto !important; flex-direction: row !important; justify-content: center !important; gap: .5rem !important; padding: 0 6px !important;
   }
   body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; max-width: none !important; }
+  /* The desktop row is centred as a whole. Reserve each name's measure so a change
+     in one name's width cannot move the stations on either side. */
+  body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { min-width: 2.85em !important; }
+  body.ui-bi:not(.zen) #primary-tabs > #tab-study-room > .primary-tab-label { min-width: 7.5em !important; }
+  body.ui-bi:not(.zen) #primary-tabs > #tab-me > .primary-tab-label { min-width: 1.5em !important; }
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; }
   body:not(.zen) #primary-tabs > .primary-tab > .station-node { font-size: 1.5715em !important; width: 1.3637em !important; height: 1.3637em !important; }
 
