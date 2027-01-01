@@ -3,7 +3,7 @@ import { calendarSlots, calendarView, calendarPress, calendarMember } from './mo
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
-import { sha256 } from './vendor/shared-study-engine/client/schema/event.mjs'; import { teacherContextCanonicalText } from './teacher-context.mjs';
+import { sha256 } from './modules/nihongo-speech/schema/event.mjs'; import { teacherContextCanonicalText } from './teacher-context.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';

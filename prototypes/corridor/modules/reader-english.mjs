@@ -30,7 +30,7 @@ export function readingTitle(p, english = false) {
 
 const encoder = new TextEncoder();
 const editionSignature = (p) => JSON.stringify([p.id, p.title, p.text, p.tokens.map(t => [t.s, t.b || '']), p.paras || []]);
-async function sha256(bytes) {
+async function editionHash(bytes) {
   const result = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(result), x => x.toString(16).padStart(2, '0')).join('');
 }
@@ -39,7 +39,7 @@ export async function alignEnglish(p, book) {
   const row = book[p.id], tokens = p.tokens;
   if (!Array.isArray(row?.lines) || row.lines.length === 0) return null;
   const snapshot = editionSignature(p);
-  if (await sha256(encoder.encode(snapshot)) !== row.seal || tokens !== p.tokens || snapshot !== editionSignature(p)) return null;
+  if (await editionHash(encoder.encode(snapshot)) !== row.seal || tokens !== p.tokens || snapshot !== editionSignature(p)) return null;
   let start = 0;
   const lines = [];
   for (const [i, t] of tokens.entries()) {
@@ -58,7 +58,7 @@ async function readEnglish() {
     const response = await fetch('data/catalog-english.json', { credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!response.ok) throw new Error('Missing edition');
     const bytes = await response.arrayBuffer();
-    if (await sha256(bytes) !== 'ddaaa62ab5be5118f10a54b965aa72a27b604686c4c50e937db633cbac9147f3') throw new Error('Edition changed');
+    if (await editionHash(bytes) !== 'ddaaa62ab5be5118f10a54b965aa72a27b604686c4c50e937db633cbac9147f3') throw new Error('Edition changed');
     return JSON.parse(new TextDecoder().decode(bytes));
   })().catch(error => { pending = null; throw error; });
   return pending;
