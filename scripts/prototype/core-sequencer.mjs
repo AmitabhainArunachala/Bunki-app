@@ -1,6 +1,6 @@
 // Splits the unit test files between the parts of `next / core` by how long each took there
 // (core-test-times.json), and runs the longest first. With --shard=i/n every file goes to exactly
-// one part. The last quarter of the parts gets the quiet files: they measure real seconds, so they
+// one part. The last three eighths of the parts get the quiet files: they measure real seconds, so they
 // run away from the heavy ones. Every file is placed, longest first, on the part of its kind with
 // the least work so far. A file missing from the times counts as a few seconds and is run first in
 // its part, so a new slow file does not start last. tools/core-sequencer.test.mjs holds that no file
@@ -18,7 +18,7 @@ export const PARTS = 16;
 
 /** How many of the parts, the last ones, run the quiet files and nothing else. */
 export function quietParts(count) {
-  return count > 1 ? Math.max(1, Math.floor(count / 4)) : 0;
+  return count > 1 ? Math.max(1, Math.floor((count * 3) / 8)) : 0;
 }
 
 /** The names, longest first. */

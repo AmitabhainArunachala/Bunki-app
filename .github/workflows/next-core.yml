@@ -8,7 +8,7 @@
 # runner, so no second browser competes with the walk or with a verifier. The unit test files are
 # split by their measured time
 # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
-# not the sum, sets the time. Parts 13 to 16 hold the few files that measure real seconds and run them
+# not the sum, sets the time. Parts 11 to 16 hold the few files that measure real seconds and run them
 # one at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 # Each part checks that it ran its own files, all of them and no other (scripts/prototype/core-report.mjs).
 #
@@ -61,9 +61,9 @@ jobs:
           - part: 10
             label: unit tests 10 of 16
           - part: 11
-            label: unit tests 11 of 16
+            label: unit tests 11 of 16, the timed ones
           - part: 12
-            label: unit tests 12 of 16
+            label: unit tests 12 of 16, the timed ones
           - part: 13
             label: unit tests 13 of 16, the timed ones
           - part: 14
@@ -98,6 +98,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit
@@ -153,7 +154,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           workers=--maxWorkers=2
-          if [ "$PART" -gt 12 ]; then workers=--no-file-parallelism; fi
+          if [ "$PART" -gt 10 ]; then workers=--no-file-parallelism; fi
           bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' \
             npx vitest run --shard="$PART/16" "$workers" \
             --reporter=default --reporter=./scripts/prototype/core-report.mjs
@@ -192,6 +193,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit
@@ -219,6 +221,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none
       - name: No key in what this change adds
         env:
           GITLEAKS: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz

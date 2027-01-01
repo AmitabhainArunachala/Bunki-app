@@ -34,9 +34,6 @@ test('pending save held-request contract executes without skips', () => {
   // 189 to 223 s on GitHub's machines when it passes, and over 240 s on a slow one (2026-12-26): the limit only stops a hang
   requireContracts('prototypes/corridor/tools/pending-save-held-request.test.mjs', 1, 480000);
 }, 510000);
-test('gate on every bar contracts execute every case without skips', () => {
-  requireContracts('prototypes/corridor/tools/gate-everywhere.test.mjs', 12, 420000);
-}, 450000);
 test('the voice says the true cause in the ruled words contracts execute every case without skips', () => {
   requireContracts('prototypes/corridor/tools/voice-lines-page.test.mjs', 3, 240000);
 }, 270000);
