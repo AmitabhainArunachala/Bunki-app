@@ -8,7 +8,7 @@ import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
 import { aiTeachingSubject } from './teacher.mjs';
 import { recordNoteExpected } from './voice.mjs';
-import { wordCaptureState, wordSaveFacts } from './word-entry.mjs';
+import { roomWordExample, wordCaptureState, wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 import { openSlip } from './word-entry.mjs';
 
@@ -3725,6 +3725,9 @@ function exampleOrder(node, examples) {
   // M10 · the sentences nearest the learner's level first; the word's own sentence from his article still leads
   const near = typeof exampleLevelFirst === 'function' ? exampleLevelFirst(rest) : rest;
   const first = own ? [own, ...near.filter((ex) => ex.en).slice(0, 2)] : near.slice(0, 3);
+  // the sentence the word was met in on a study card leads them all; it is the learner's, so Sources credits nobody
+  const room = typeof roomWordExample === 'function' ? roomWordExample(node) : null;
+  if (room) first.unshift({ ...room, credit: {} });
   return { first, more: near.filter((ex) => !first.includes(ex)), sensitive };
 }
 

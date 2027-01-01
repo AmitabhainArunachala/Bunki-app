@@ -360,6 +360,13 @@ if (!vm.SourceTextModule) {
         keepCardKeys() {
           throw Error('a deck frame keeps every key');
         },
+        // the frame links these by name too; only a host that opens Bunki's word pages (port.openWord) has them called
+        ignoreHeldKeys() {
+          throw Error('a deck frame without word pages holds no key back');
+        },
+        openInBunki() {
+          throw Error('a deck frame without word pages opens none');
+        },
       },
       'article-source.mjs': {
         shownAttribution() {
