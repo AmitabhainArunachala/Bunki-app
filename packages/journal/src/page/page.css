@@ -944,3 +944,31 @@ summary {
 .path .skipped {
   opacity: 0.45;
 }
+
+.coach {
+  display: grid;
+  gap: 0.7rem;
+  padding-block: 0.4rem;
+}
+.coach .advice {
+  margin: 0;
+}
+.lesson-card {
+  display: grid;
+  gap: 0.6rem;
+}
+.pair-lines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+.pair-lines p {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.8;
+}
+@media (max-width: 640px) {
+  .pair-lines {
+    grid-template-columns: 1fr;
+  }
+}

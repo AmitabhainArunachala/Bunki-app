@@ -23,8 +23,8 @@ export interface Missing {
 export interface Reply {
   slips: Slip[];
   missing: Missing[];
-  /** the page says that somebody may be in danger: nothing is mended today */
-  care: boolean;
+  /** the page says that somebody may be in danger: nothing is mended today. Null where it isn't said */
+  care: boolean | null;
 }
 
 /** What was said of a try that differs from our own version. */
@@ -101,6 +101,8 @@ export interface Ahead {
   en: string;
   /** pieces from earlier pages with which an answer can begin */
   fits: string[];
+  /** the other pages that were in the request it answers, if that's known */
+  from?: From[];
 }
 
 /** 1 is N5 and 5 is N1. */
@@ -114,6 +116,18 @@ export interface Mend {
   point: PointId;
 }
 
+/** Where words come from: a page, and the number of its text when they were taken. */
+export interface From {
+  page: string;
+  seal: number | undefined;
+}
+
+/** Words on their way to the tutor or to another page, with all the pages they come from. */
+export interface Told {
+  ja: string;
+  from: From[];
+}
+
 export interface Page {
   id: string;
   /** the learner's own calendar day, 2026-12-26 */
@@ -125,10 +139,20 @@ export interface Page {
   /** as written. Nothing but the learner's hand ever changes it */
   text: string;
   asked: string[];
+  /**
+   * The same questions with the pages they come from, and among them always the page on which they
+   * were made. One that isn't in here, or doesn't say so, is shown and told to nobody.
+   */
+  asks?: Told[];
   looks: Look[];
   more: Look[];
   missing: (Missing & { kept: boolean })[];
   care: boolean;
+  /**
+   * Somebody has read the page and found no danger in it, with the words that this is a number out
+   * of. It's missing on a page nobody has read, and on every page from before it was kept.
+   */
+  seal?: number | undefined;
   /** what was put right on the way, by taking an offer while writing */
   mends: Mend[];
   /** the pieces of the tree that went onto the page, in the order they were put there */
@@ -145,6 +169,11 @@ export interface Page {
   shows: Depth | null;
   /** the line the next session begins with */
   tomorrow: string | null;
+  /**
+   * Lines finished alone in a small lesson; they never change `text`. The first `lent` letters are
+   * quoted from the page `from`, which was read with the number `seal`.
+   */
+  ownLines?: { ja: string; target: string; from?: string; seal?: number; lent?: number }[];
 }
 
 export interface Habit {
@@ -207,7 +236,25 @@ export interface Written extends Noted {
   changed: number;
 }
 
-export type Note = Judgment | Encounter | Written;
+export type OfferEvent = 'given' | 'taken' | 'put-off' | 'alone';
+
+/** A coaching offer or what became of it. Only added, never rewritten. */
+export interface OfferNote {
+  form: 1;
+  n: number;
+  at: number;
+  day: string;
+  kind: 'offer';
+  of: 'advice' | 'lesson';
+  target: string;
+  pageId: string;
+  event: OfferEvent;
+  /** older versions read every non-written note's `on` and `place`; these never match a standing */
+  on: 'pattern:other';
+  place: { page: string; range: [number, number] };
+}
+
+export type Note = Judgment | Encounter | Written | OfferNote;
 
 export type Level = 1 | 2 | 3;
 
@@ -219,4 +266,11 @@ export interface Book {
   /** led one step at a time, or free. Either can be changed at any moment */
   led: boolean;
   level: Level;
+  /** raised by every save */
+  count?: number;
+  /**
+   * For each page the count at which it was last changed. It stands here and not on the page: a
+   * backup is put back only where nothing on a page says otherwise.
+   */
+  changed?: Record<string, number>;
 }

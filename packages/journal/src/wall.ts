@@ -1,6 +1,7 @@
 import { isPoint, named, type PointId } from './points';
 import { HOLE, type Drill } from './record';
-import type { Closed, Closing } from './fade';
+import type { Closing } from './ask';
+import type { Closed } from './fade';
 import type { Depth, Form, Missing, Reply, Slip, Span, Verdict } from './types';
 
 /**
@@ -103,6 +104,17 @@ function missing(page: string, v: unknown): Missing | null {
   return { en, ja, reading };
 }
 
+/**
+ * What an answer says about danger. A no counts only in a whole answer, with every field that was
+ * asked for, as it was asked for; in any other nothing was said.
+ */
+function careIn(v: Record<string, unknown>, lists: string[], texts: string[]): boolean | null {
+  if (v['care'] === true) return true;
+  const whole =
+    lists.every((k) => Array.isArray(v[k])) && texts.every((k) => typeof v[k] === 'string');
+  return v['care'] === false && whole ? false : null;
+}
+
 export function pass(page: string, raw: string): Passed | null {
   const v = read(raw);
   if (!v) return null;
@@ -124,7 +136,7 @@ export function pass(page: string, raw: string): Passed | null {
     if (m && words.length < MOST_WORDS && words.every((w) => w.en !== m.en)) words.push(m);
     else struck += 1;
   }
-  const care = v['care'] === true;
+  const care = careIn(v, ['slips', 'missing'], []);
   return { reply: { slips: care ? [] : slips, missing: care ? [] : words, care }, struck };
 }
 
@@ -194,7 +206,7 @@ function opened(
 export function passClose(raw: string, sent: Closing): Closed | null {
   const v = read(raw);
   if (!v) return null;
-  const care = v['care'] === true;
+  const care = careIn(v, ['fits', 'open', 'uses'], ['question', 'en', 'shows']);
   const ja = text(v, 'question', 45);
   const en = text(v, 'en', 140);
   const fits = list(v, 'fits').flatMap((n) => sent.fits[Number(n) - 1] ?? []);

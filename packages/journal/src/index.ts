@@ -1,5 +1,7 @@
+export * from './advice';
 export * from './ask';
 export * from './came';
+export * from './lesson';
 export * from './fade';
 export * from './points';
 export * from './record';

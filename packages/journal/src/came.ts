@@ -1,6 +1,6 @@
-import type { PointId } from './points';
+import { isPoint, type PointId } from './points';
 import { wrote, type When } from './record';
-import { sentences } from './session';
+import { cleared, sentences } from './session';
 import type { Book, Half, Page, Span, Taken, Way, Written } from './types';
 
 /**
@@ -102,6 +102,7 @@ export function cameBy(page: Page): Came[] {
 }
 
 export const noteWritten = (book: Book, page: Page, now: When): Book => {
+  if (page.care) return book;
   const all = cameBy(page);
   return wrote(
     book,
@@ -146,18 +147,61 @@ export function tally(book: Book): Tally {
     c[how] += 1;
     all.set(key, c);
   }
+  const pagesById = new Map(book.pages.map((p) => [p.id, p]));
+  const writtenByPage = new Map<string, Written[]>();
+  for (const n of book.notes) {
+    if (n.kind !== 'written' || !pagesById.has(n.place.page)) continue;
+    const whole = n.way === 'own' && n.pieces.length === 0;
+    const { own = whole ? [{ range: n.place.range, half: n.half }] : [], changed = 0 } =
+      n as Partial<Written>;
+    const list = writtenByPage.get(n.place.page) ?? [];
+    list.push({ ...n, own, changed });
+    writtenByPage.set(n.place.page, list);
+  }
+  const aloneByPage = new Map<string, string[]>();
+  for (const n of book.notes) {
+    if (n.kind !== 'offer' || n.event !== 'alone') continue;
+    const list = aloneByPage.get(n.pageId) ?? [];
+    list.push(n.target);
+    aloneByPage.set(n.pageId, list);
+  }
   for (const page of book.pages) {
-    for (const { range, way } of notedOn(book, page).flatMap((n) => n.pieces)) {
+    if (!cleared(page)) continue;
+    const noted = writtenByPage.get(page.id) ?? [];
+    for (const { range, way } of noted.flatMap((n) => n.pieces)) {
       const piece = page.pieces.find((p) => p.put === page.text.slice(...range));
       if (!piece) continue;
       count(out.pieces, piece.ja, way);
       for (const id of piece.points ?? []) count(out.points, id, way);
       for (const j of JOINTS) if (piece.ja.includes(j)) count(out.joints, j, way);
     }
-    for (const { at, text, half } of ownOn(book, page)) {
-      const how = half === 'alone' ? 'alone' : 'own';
-      for (const id of page.uses.find((u) => u.at === at)?.points ?? []) count(out.points, id, how);
-      for (const j of JOINTS) if (text.includes(j)) count(out.joints, j, how);
+    for (const n of noted)
+      for (const { range, half } of n.own) {
+        const at = range[0];
+        const text = page.text.slice(...range);
+        const how = half === 'alone' ? 'alone' : 'own';
+        for (const id of page.uses.find((u) => u.at === at)?.points ?? [])
+          count(out.points, id, how);
+        for (const j of JOINTS) if (text.includes(j)) count(out.joints, j, how);
+      }
+    const seenLines = new Set<string>();
+    for (const l of page.ownLines ?? []) {
+      if (seenLines.has(l.ja)) continue;
+      seenLines.add(l.ja);
+      const target = l.target;
+      if (target.startsWith('joint:')) count(out.joints, target.slice('joint:'.length), 'alone');
+      else if (target.startsWith('point:')) {
+        const id = target.slice('point:'.length);
+        if (isPoint(id)) count(out.points, id, 'alone');
+      }
+    }
+    for (const target of aloneByPage.get(page.id) ?? []) {
+      if ((page.ownLines ?? []).some((l) => l.target === target)) continue;
+      if (target.startsWith('joint:')) count(out.joints, target.slice('joint:'.length), 'alone');
+      else if (target.startsWith('point:')) {
+        const id = target.slice('point:'.length);
+        if (isPoint(id)) count(out.points, id, 'alone');
+      }
     }
   }
   return out;

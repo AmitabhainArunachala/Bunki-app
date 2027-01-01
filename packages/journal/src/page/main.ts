@@ -1,30 +1,39 @@
+import { noteAdviceGiven } from '../advice';
 import { leaveHalf, notedOn, noteWritten, sayHow } from '../came';
-import { aheadFor, closed, closing } from '../fade';
+import { aheadFor, aheadOf, closed, ending, here } from '../fade';
 import { named } from '../points';
 import * as r from '../record';
 import * as s from '../session';
-import { lay, take } from '../store';
-import type { Encounter, Look, Page } from '../types';
+import { KEY, parse, take } from '../store';
+import type { Encounter, Look, Page, Reply, Told } from '../types';
 import { pass, passClose, passVerdict } from '../wall';
 import {
   clock,
+  countIn,
   desk,
   draw,
+  isKept,
   isLed,
   keep,
   keepPage,
+  leave,
+  mayQuote,
   moveOn,
+  newer,
   now,
+  pageOf,
   painted,
   saved,
   shelf,
+  tell,
   trial,
 } from './desk';
 import { both, el } from './dom';
 import { begin, drillCard, offer } from './drill';
 import { beginLead, hang, leaveTree, typedOn } from './choose';
+import { adviceCard, besideBlock, isDone, ownLinesBlock } from './coach';
 import { ways } from './lead';
-import { fetchCopy, helper, say } from './line';
+import { fetchCopy, helper } from './line';
 import { dayInWords, placeInEnglish, ROAD } from './stations';
 
 const sat = Date.now();
@@ -76,8 +85,10 @@ function drawPicture(shown: Page): void {
 }
 
 function turnTo(p: Page): void {
-  desk.reading = p.id === desk.page.id ? null : p;
+  // the road may have been drawn before a mark came: what is read is the page as the book has it now
+  desk.reading = p.id === desk.page.id ? null : (pageOf(p.id) ?? p);
   desk.chosen = null;
+  told = null;
   draw();
 }
 
@@ -88,7 +99,7 @@ const things = (n: number): string =>
 /** Where you are, what comes next, and one line that says what happens here. */
 function path(step: Page['step']): HTMLElement {
   const p = desk.page;
-  const n = p.looks.length;
+  const n = p.care ? 0 : p.looks.length;
   const at = { writing: 0, looking: 1, done: 2 }[step];
   const says = [
     desk.drill
@@ -110,7 +121,7 @@ function path(step: Page['step']): HTMLElement {
               '書いているあいだは、何も直しません。',
               'Nothing is corrected while you write. A word that won’t come can stay in English.',
             ),
-    p.care || n === 0
+    n === 0
       ? both('読みました。', 'Read.')
       : both(
           `${count(n)}だけ見ます。まず、自分で。`,
@@ -274,15 +285,11 @@ function drawWriting(): (Node | null)[] {
   ready();
   requestAnimationFrame(grow);
   const tree = led ? hang(area, ready) : null;
-  const from = back || desk.offered ? null : s.fromLastTime(desk.book, page);
-  // alone there's no help, but there is something to write about
-  const asks = page.asked.at(-1) ?? aheadFor(desk.book, page)?.ja;
   return [
     back,
-    from
-      ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
-      : null,
-    ways(),
+    drawQuote(page),
+    drawUnread(page),
+    page.care ? null : ways(),
     tree
       ? el(
           'div',
@@ -291,9 +298,7 @@ function drawWriting(): (Node | null)[] {
           el('div', { className: 'sheet' }, tree.ghost, area),
           along(),
         )
-      : asks && !back
-        ? el('div', {}, el('p', { className: 'quiet-ask', attr: { lang: 'ja' } }, asks), area)
-        : area,
+      : el('div', {}, back ? null : drawAsk(page), area),
     tree?.box ?? null,
     desk.silent ? noAnswer() : null,
     el('div', { className: 'foot end' }, stop, helper.here ? go : null),
@@ -326,15 +331,21 @@ const noAnswer = (): HTMLElement =>
     ),
   );
 
+async function readBy({ id, text }: Page): Promise<Reply | null> {
+  const raw = await tell({ kind: 'look', on: id, page: here({ id, text }, text) })?.raw;
+  return (raw && pass(text, raw)?.reply) || null;
+}
+
 async function lookTogether(): Promise<void> {
-  const sent = desk.page.text;
+  const sent = desk.page;
+  // a marked page goes nowhere, and says at once what it would say after a reading
+  if (sent.care) return takeBack(sent.id);
   desk.busy = 'look';
   desk.silent = false;
   draw();
-  const raw = await say({ kind: 'look', page: sent });
+  const reply = await readBy(sent);
   desk.busy = null;
-  const passed = raw === null ? null : pass(sent, raw);
-  const next = passed ? s.receive(desk.page, sent, passed.reply) : null;
+  const next = reply && s.receive(desk.page, sent.text, reply);
   if (next) {
     keepPage(next);
     keep(r.mendedOnTheWay(r.found(desk.book, next, next.looks, now()), next, now()));
@@ -422,7 +433,8 @@ function close(): void {
   // a page that was never looked at still has what was put right on the way
   if (desk.page.step === 'writing') keep(r.mendedOnTheWay(desk.book, desk.page, now()));
   keepPage(leaveHalf(desk.page, isLed() ? 'led' : 'alone'));
-  keep(noteWritten(desk.book, desk.page, now()));
+  // another window may have closed it by now, and its sentences count once
+  if (desk.page.step !== 'done') keep(noteWritten(desk.book, desk.page, now()));
   keepPage(s.finish(desk.page));
   desk.chosen = null;
   window.scrollTo({ top: 0 });
@@ -434,7 +446,8 @@ let onAgain: HTMLButtonElement | null = null;
 
 /** Tomorrow's question grows out of today's last line. It stands at the end of the page in grey. */
 function drawMorrow(p: Page): HTMLElement {
-  const { ahead, tomorrow: line } = p;
+  const ahead = aheadOf(desk.book, p);
+  const line = s.cleared(p) && p.tomorrow;
   morrow.replaceChildren(
     ahead
       ? both(`あした：「${ahead.ja}」`, ahead.en)
@@ -448,26 +461,156 @@ function drawMorrow(p: Page): HTMLElement {
   return morrow;
 }
 
+/** A place on the sheet that is filled anew by itself, so that nothing typed beside it is lost. */
+function place(make: (p: Page) => HTMLElement | null): (p: Page) => HTMLElement {
+  const at = el('div');
+  return (p) => {
+    const made = make(p);
+    at.replaceChildren(...(made ? [made] : []));
+    at.hidden = made === null;
+    return at;
+  };
+}
+
+// what the journal says about a page waits until it has been read: somebody may be in danger
+const drawCoach = place((p) => (desk.coming ? null : adviceCard(p)));
+const drawBack = place((p) => (p.care ? null : comingBack(p)));
+const drawHow = place((p) => {
+  const how = s.cleared(p) ? sayHow(notedOn(desk.book, p)) : null;
+  return how && el('p', { className: 'how' }, both(how.ja, how.en));
+});
+const drawQuote = place((p) => {
+  const from = desk.drill || desk.offered ? null : s.fromLastTime(desk.book, p);
+  return from
+    ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
+    : null;
+});
+// alone there's no help, but there is something to write about
+const drawAsk = place((p) => {
+  const asks = s.askedOn(desk.book, p).at(-1) ?? aheadFor(desk.book, p);
+  return asks && el('p', { className: 'quiet-ask', attr: { lang: 'ja' } }, asks.ja);
+});
+
+/** the finished page that is being read right now, and the last one that has something to be told */
+let late: string | null = null;
+let told: string | null = null;
+
+/** A sheet that is being written on isn't touched: there only the line about this is drawn anew. */
+const drawRead = (id: string): void =>
+  (desk.reading ?? desk.page).id === id
+    ? draw()
+    : void [drawQuote, drawUnread, drawAsk].map((f) => f(desk.page));
+
+/** A finished page that nobody has read yet, sent by a press alone. True if the next one may follow. */
+async function lookBack(p: Page): Promise<boolean> {
+  const { id } = p;
+  late = id;
+  told = null;
+  drawRead(id);
+  const reply = await readBy(p);
+  late = null;
+  const page = pageOf(id);
+  const next = reply && page ? s.receiveLate(page, p.text, reply) : null;
+  told = next && !next.care ? null : id;
+  if (next)
+    keep(next.care ? s.mark(s.put(desk.book, next), new Set([id])) : s.put(desk.book, next));
+  if (next?.care) takeBack(id);
+  else drawRead(id);
+  return told === null;
+}
+
+/** Of the last four finished pages those that nobody has read in this version, the newest first. */
+const unread = (): Page[] =>
+  desk.book.pages
+    .filter((p) => p.step === 'done' && !p.care && p.id !== desk.page.id)
+    .slice(-4)
+    .filter((p) => !s.cleared(p))
+    .reverse();
+
+/** One after the other, by one press. It ends where nobody answers or somebody may be in danger. */
+async function lookBackAll(): Promise<void> {
+  for (const p of unread()) if (!(await lookBack(p))) return;
+  if (desk.page.text === '' && isLed()) beginLead();
+  offer();
+}
+
+/** What has finished pages read. As long as one is being read, no other can be sent. */
+const reads = (go: () => Promise<unknown>, busy: boolean, ja: string, en: string): HTMLElement =>
+  el(
+    'button',
+    { className: 'quiet', set: { disabled: late !== null }, on: { click: () => void go() } },
+    busy ? both('読んでいます……', 'Reading your page') : both(ja, en),
+  );
+
+/** A page from before this was kept lends nothing until it's read, and that is said here. */
+const drawUnread = place((p) => {
+  if (told !== null && pageOf(told)?.care) return careLine();
+  const first = p.care || !helper.here ? undefined : unread()[0];
+  const says = both(
+    'まだ読み直していないページがあります。',
+    'Some earlier pages haven’t been read since the update. Nothing comes back from those yet.',
+  );
+  const go = reads(lookBackAll, late !== null, '読んでもらう', 'Have the last ones read');
+  return first ? el('div', { className: 'none' }, told === first.id ? noAnswer() : says, go) : null;
+});
+
+/** Not while its own reading is on the way, and never for a page that was marked or read already. */
+const drawLate = place((p) =>
+  p.care || s.cleared(p) || p.text.trim() === '' || !helper.here || (desk.coming && !desk.reading)
+    ? null
+    : reads(() => lookBack(p), late === p.id, 'いっしょに見る', 'Look together'),
+);
+
 async function lookAhead(): Promise<void> {
   const { page } = desk;
-  if (page.care || page.ahead || page.text.trim() === '' || !helper.here) return;
-  const sent = closing(desk.book, page);
+  const sent = page.ahead ? null : tell(ending(desk.book, page));
+  if (!sent) return;
   desk.coming = true;
   drawMorrow(page);
-  const raw = await say({ kind: 'close', page: s.mended(page), ...sent });
-  desk.coming = false;
-  const got = raw === null ? null : passClose(raw, sent);
-  if (got) {
-    keep(closed(desk.book, page.id, got));
-    desk.page = desk.book.pages.find((p) => p.id === desk.page.id) ?? desk.page;
+  drawCoach(page);
+  const raw = await sent.raw;
+  const open = desk.page.id === page.id;
+  if (open) desk.coming = false;
+  const got = raw === null ? null : passClose(raw, sent.ask);
+  const now = pageOf(page.id);
+  // it counts only for the words that were sent; a mark holds whatever stands there by now
+  if (got && (got.care || (now && s.mended(now) === sent.ask.page))) {
+    const ahead = got.ahead && { ...got.ahead, from: sent.from };
+    keep(closed(desk.book, page.id, { ...got, ahead }));
   }
-  if (desk.page.id !== page.id || desk.reading !== null) return;
-  // somebody may be in danger: then there's no question, and the page says what matters more
-  if (got?.care) {
-    keepPage({ ...desk.page, care: true, tomorrow: null, step: 'looking', looks: [], more: [] });
-    draw();
-  } else drawMorrow(desk.page);
+  if (got?.care) return takeBack(page.id);
+  if (!open || desk.reading !== null) return;
+  drawMorrow(desk.page);
+  drawCoach(desk.page);
+  drawHow(desk.page);
+  drawLate(desk.page);
+  // its own points come with the answer, but not over an exercise that is being worked on
+  if (desk.drill === null && desk.page.mends.length > 0) drawBack(desk.page);
 }
+
+/**
+ * Somebody may be in danger: then there's no question, and the page says what matters more. What it
+ * had lent to other places goes at once, and a sheet that is being written on isn't touched.
+ */
+function takeBack(id: string): void {
+  if (desk.page.id === id) keepPage({ ...desk.page, step: 'looking' });
+  const its = desk.drill?.from.some((f) => f.page === id) === true;
+  if (its || desk.reading !== null || desk.page.step !== 'writing') draw();
+  else drawRead(id);
+  // and the pieces it lent to the choices
+  if (desk.page.step === 'writing' && isLed()) beginLead();
+}
+
+/** What the page says when somebody may be in danger. */
+const careLine = (): HTMLElement =>
+  el(
+    'p',
+    { className: 'care' },
+    both(
+      '今日は何も直しません。ひとりでいないで、だれかに話してください。',
+      'Nothing gets mended today. Please don’t stay alone with this: talk to somebody near you, or call your local emergency number if it’s urgent.',
+    ),
+  );
 
 const leaveIt = (l: Look): HTMLElement =>
   el(
@@ -671,8 +814,11 @@ async function second(
   better: string,
   tried: string,
 ): Promise<ReturnType<typeof passVerdict>> {
-  const raw = await say({ kind: 'also', page: desk.page.text, quote, better, tried });
-  return raw === null ? null : passVerdict(raw);
+  const { id, text } = desk.page;
+  const of = (ja: string): Told => here(desk.page, ja);
+  const words = { quote: of(quote), better: of(better), tried: of(tried) };
+  const raw = await tell({ kind: 'also', on: id, page: of(text), ...words })?.raw;
+  return raw && desk.page.text === text ? passVerdict(raw) : null;
 }
 
 async function again(l: Look, line: string): Promise<void> {
@@ -714,21 +860,11 @@ async function attempt(l: Look, line: string): Promise<void> {
 }
 
 function drawLooking(): (Node | null)[] {
-  const { page } = desk;
+  const page = desk.page.care ? { ...desk.page, looks: [], more: [] } : desk.page;
   const chosen = page.looks.find((l) => l.at === desk.chosen) ?? null;
   const next = page.looks.find((l) => !l.shown);
   const parts: (Node | null)[] = [printed(page)];
-  if (page.care)
-    parts.push(
-      el(
-        'p',
-        { className: 'care' },
-        both(
-          '今日は何も直しません。ひとりでいないで、だれかに話してください。',
-          'Nothing gets mended today. Please don’t stay alone with this: talk to somebody near you, or call your local emergency number if it’s urgent.',
-        ),
-      ),
-    );
+  if (page.care) parts.push(careLine());
   else if (page.looks.length === 0)
     parts.push(
       el('p', { className: 'clean' }, both('直すところはありません。', 'There’s nothing to mend.')),
@@ -753,7 +889,7 @@ function drawLooking(): (Node | null)[] {
         both('ほかにも見る', `${page.more.length} more, if you want them`),
       ),
     );
-  parts.push(wordsMissing());
+  parts.push(wordsMissing(), besideBlock(desk.page));
   // the slip itself leads on; this is for a page with nothing on it, and for stopping early
   parts.push(
     el(
@@ -838,9 +974,7 @@ function pointRow(p: r.Standing): HTMLElement {
   const name = named(p.point);
   const when = whenItComes(p.from);
   const how = HOW[p.next] ?? ['', ''];
-  const l = desk.book.pages
-    .find((x) => x.id === p.place.page)
-    ?.looks.find((x) => x.at === p.place.range[0]);
+  const l = pageOf(p.place.page)?.looks.find((x) => x.at === p.place.range[0]);
   return el(
     'li',
     {},
@@ -899,9 +1033,8 @@ function drawDone(p: Page): (Node | null)[] {
   for (const { text, by } of all)
     right.append(by === 'writer' ? text : el('mark', { className: by }, text));
   const twice = all.some((x) => x.by !== 'writer');
-  const back = p.care ? null : comingBack(p);
-  const how = p.care ? null : sayHow(notedOn(desk.book, p));
   return [
+    told === p.id ? (p.care ? careLine() : noAnswer()) : null,
     el(
       'div',
       { className: twice ? 'pair' : '' },
@@ -916,8 +1049,10 @@ function drawDone(p: Page): (Node | null)[] {
             : both('今日のページ', 'Your page'),
         ),
         right,
-        how ? el('p', { className: 'how' }, both(how.ja, how.en)) : null,
+        drawHow(p),
+        ownLinesBlock(p),
       ),
+      drawCoach(p),
       twice
         ? el(
             'details',
@@ -927,13 +1062,15 @@ function drawDone(p: Page): (Node | null)[] {
           )
         : null,
     ),
-    back,
+    drawBack(p),
     wordsMissing(),
+    besideBlock(p),
     desk.reading === null && !p.care ? drawMorrow(p) : null,
     desk.reading === null && !p.care ? habitLine() : null,
     el(
       'div',
       { className: 'foot end' },
+      drawLate(p),
       trial && desk.reading === null
         ? (onAgain = el(
             'button',
@@ -974,13 +1111,23 @@ function tomorrow(): void {
   turnPage();
 }
 
+/** A new page, or the one that lies open. The advice on the last one stood there to be read. */
+function nextPage(): ReturnType<typeof s.open> {
+  const left = s.last(desk.book);
+  const read = left && !desk.coming && !isDone(left);
+  const book = read ? noteAdviceGiven(desk.book, left, left.day, now()) : desk.book;
+  return s.open(book, clock(), newId());
+}
+
 function turnPage(): void {
-  const o = s.open(desk.book, clock(), newId());
+  const o = nextPage();
+  desk.page = o.page;
   keep(o.book);
-  keepPage(o.page);
   desk.reading = null;
   desk.chosen = null;
   desk.drill = null;
+  desk.coming = false;
+  told = null;
   leaveTree();
   settleIn();
   window.scrollTo({ top: 0 });
@@ -994,6 +1141,7 @@ function settleIn(): void {
 }
 
 painted(() => {
+  if (desk.drill && !mayQuote(desk.drill.from)) desk.drill = null;
   const shownPage = desk.reading ?? desk.page;
   const step = desk.reading ? 'done' : desk.page.step;
   document.body.dataset['step'] = step;
@@ -1023,53 +1171,74 @@ function wayBack(): HTMLElement | null {
   );
 }
 
-/** Somebody comes back to the page, and by now the helper may be there. Every letter is kept already. */
+/**
+ * Somebody comes back to the page. By now another window may have saved a newer book, or the helper
+ * may be there. Every letter is kept already.
+ */
 function lookAgain(): void {
-  if (document.visibilityState !== 'visible' || helper.here) return;
+  if (document.visibilityState !== 'visible') return;
+  if (newer()) return isKept() ? location.reload() : keep(desk.book);
+  if (helper.here) return;
   void fetchCopy().then(() => {
     if (helper.here) location.reload();
   });
 }
 
-/** A second window would write over the first. It says so and lets go. */
-async function alone(): Promise<boolean> {
-  if (!('locks' in navigator)) return true;
-  return new Promise((free) => {
-    void navigator.locks.request('bunki.journal.trial', { ifAvailable: true }, (lock) => {
-      free(lock !== null);
-      return lock === null ? undefined : new Promise<void>(() => undefined);
-    });
+/**
+ * Only one window writes, as in the app. False when another one does, and otherwise the way to let it
+ * go again. It fails where the browser can't make sure, or keeps nothing.
+ */
+const alone = (): Promise<(() => void) | false> =>
+  new Promise((free, fail) => {
+    desk.seen = countIn(shelf.get(KEY));
+    let late = false;
+    window.setTimeout(() => fail((late = true)), 5000);
+    const hold = (lock: Lock | null): Promise<void> | undefined => {
+      if (lock === null) free(false);
+      // one that comes too late is let go again: by then the pages stand there to be read only
+      return lock === null || late ? undefined : new Promise(free);
+    };
+    navigator.locks.request('bunki.journal.trial', { ifAvailable: true }, hold).catch(fail);
   });
-}
 
 async function start(): Promise<void> {
-  if (!(await alone())) {
-    sheet.replaceChildren(
-      el(
-        'p',
-        { className: 'none' },
-        both(
-          'ほかの窓で開いています。',
-          'The journal is open in another window. Go on there, or close it and reload this one.',
-        ),
-      ),
-    );
+  const mine = await alone().catch(() => null);
+  const opened = mine && fetchCopy().then((copy) => take(shelf, copy, Date.now(), desk.owed));
+  const book = opened && (await opened.catch(() => null));
+  if (!book) {
+    if (mine) mine();
+    const says =
+      mine === false
+        ? both(
+            'ほかの窓で開いています。',
+            'The journal is open in another window. Go on there, or close it and reload this one.',
+          )
+        : both(
+            'ここでは読むだけです。書くには、新しいブラウザーで、Bunkiの安全なアドレス（https）を開いてください。もう一度読み込むと、書けることもあります。',
+            'You can only read here. To write, open Bunki in an up-to-date browser, at its secure address (https). Loading this page again may help too.',
+          );
+    // where the browser doesn't let anybody read either, the sentence stands alone
+    const kept = async (): Promise<Page[]> => parse(shelf.get(KEY))?.pages ?? [];
+    const pages = mine === false ? [] : await kept().catch(() => []);
+    const plain = (p: Page): HTMLElement =>
+      el('p', { className: 'printed', lang: 'ja' }, `${dayInWords(p.day)}\n${p.text}`);
+    const read = pages.filter((p) => p.text !== '').reverse();
+    sheet.replaceChildren(el('p', { className: 'none' }, says), ...read.map(plain));
     return;
   }
-  desk.book = take(shelf, await fetchCopy(), Date.now());
-  const o = s.open(desk.book, clock(), newId());
+  desk.book = book;
   // a page finished on an earlier day makes room for a new one; today's finished page stays open to be read
   const before = s.last(desk.book);
   if (before && before.step === 'done' && before.day === now().day) desk.page = before;
   else {
+    const o = nextPage();
     desk.book = o.book;
     desk.page = o.page;
   }
   if (desk.page.step === 'looking')
     desk.chosen = (desk.page.looks.find((l) => !l.shown) ?? desk.page.looks[0])?.at ?? null;
   settleIn();
-  if (desk.page.step === 'done') void lookAhead();
-  window.addEventListener('pagehide', () => lay(shelf, desk.book));
+  window.addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', lookAgain);
   window.setInterval(() => {
     const m = desk.book.habit?.minutes;

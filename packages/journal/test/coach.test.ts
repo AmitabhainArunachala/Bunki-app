@@ -56,7 +56,7 @@ function looked(
   yes = true,
 ): [Book, Page] {
   const o = open(from, new Date(`${day}T09:00:00`), `p${from.pages.length}`);
-  const reply = pass(text, JSON.stringify({ slips }))!.reply;
+  const reply = pass(text, JSON.stringify({ slips, missing: [], care: false }))!.reply;
   const page = receive({ ...o.page, text }, text, reply)!;
   const b = found(put(o.book, finish(page)), page, page.looks, now(day));
   return [yes ? page.looks.reduce((x, l) => accepts(x, page, l, now(day)), b) : b, page];

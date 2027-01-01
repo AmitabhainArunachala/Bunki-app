@@ -1,4 +1,4 @@
-import type { Book, Habit, Look, Page, Reply, Slip, Verdict } from './types';
+import type { Book, From, Habit, Look, Page, Reply, Slip, Told, Verdict } from './types';
 import { changed } from './wall';
 
 /** How many things are looked at together. The rest is there for whoever wants it. */
@@ -47,6 +47,7 @@ export function open(book: Book, now: Date, id: string): { book: Book; page: Pag
     ahead: null,
     shows: null,
     tomorrow: null,
+    ownLines: [],
   };
   return { book: { ...book, pages: [...book.pages, page] }, page };
 }
@@ -57,11 +58,62 @@ export function put(book: Book, page: Page): Book {
 
 export const settle = (book: Book, habit: Habit): Book => ({ ...book, habit });
 
-/** The line that the last finished page left for today. */
-export function fromLastTime(book: Book, page: Page): string | null {
-  const before = book.pages.filter((p) => p.id !== page.id && p.tomorrow !== null);
-  return before[before.length - 1]?.tomorrow ?? null;
+/** A number out of the words themselves: other words, another number. */
+export function numberOf(words: string): number {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < words.length; i += 1) {
+    a = Math.imul(a ^ words.charCodeAt(i), 2654435761);
+    b = Math.imul(b ^ words.charCodeAt(i), 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 2 ** 32 * (b & 0x1fffff) + (a >>> 0);
 }
+
+/** Somebody has read the page as it stands here, and found no danger in it. */
+export const signed = (p: Page): Page => ({ ...p, seal: numberOf(p.text) });
+
+/**
+ * The one gate: may this page be quoted now, anywhere but on the page itself? Only if it was read
+ * with exactly these words and nothing was found.
+ */
+export const cleared = (p: Page): boolean =>
+  !p.care && p.seal !== undefined && p.seal === numberOf(p.text);
+
+export const readAs = (p: Page): From => ({ page: p.id, seal: p.seal });
+
+/** The same gate for words that were taken a while ago: may all the pages they come from be quoted? */
+export const holds = (book: Book, from: readonly From[]): boolean =>
+  from.every((f) => book.pages.some((p) => p.id === f.page && p.seal === f.seal && cleared(p)));
+
+/**
+ * The questions on a page that may be shown and told, each with the other pages it comes from. One
+ * that doesn't say on which page it was made isn't believed, and a marked page has none.
+ */
+export const askedOn = (book: Book, page: Page): Told[] =>
+  (page.care ? [] : (page.asks ?? [])).flatMap(({ ja, from }) => {
+    const others = from.filter((f) => f.page !== page.id);
+    return others.length < from.length && holds(book, others) ? [{ ja, from: others }] : [];
+  });
+
+/**
+ * These pages are marked, and nothing of them goes on. A question that one of them left, here or in
+ * another copy of it, is asked nowhere any more; what was answered stays.
+ */
+export function mark(book: Book, ids: ReadonlySet<string>, copies = book.pages): Book {
+  const left = new Set(copies.flatMap((p) => (ids.has(p.id) && p.ahead ? [p.ahead.ja] : [])));
+  const pages = book.pages.map((p) => ({
+    ...p,
+    ...(ids.has(p.id) && { care: true, ahead: null, tomorrow: null }),
+    asked: p.asked.filter((q) => !left.has(q)),
+  }));
+  return { ...book, pages };
+}
+
+/** The line that the last finished page left for today. A page that isn't cleared leaves none. */
+export const fromLastTime = (book: Book, page: Page): string | null =>
+  book.pages.filter((p) => p.id !== page.id && p.tomorrow !== null && cleared(p)).at(-1)
+    ?.tomorrow ?? null;
 
 const look = (page: Page, s: Slip): Look => ({
   ...s,
@@ -76,15 +128,25 @@ const look = (page: Page, s: Slip): Look => ({
 /** The answer has come. It belongs to the page as it was sent: if the page has changed since, it's void. */
 export function receive(page: Page, sent: string, reply: Reply): Page | null {
   if (page.step !== 'writing' || page.text !== sent) return null;
-  const looks = reply.slips.map((s) => look(page, s));
+  // a mark stays, whatever a later reading says
+  const care = page.care || reply.care === true;
+  const looks = care ? [] : reply.slips.map((s) => look(page, s));
   return {
-    ...page,
+    ...(reply.care === false ? signed(page) : page),
     step: 'looking',
     looks: looks.slice(0, TOGETHER),
     more: looks.slice(TOGETHER),
-    missing: reply.missing.map((m) => ({ ...m, kept: true })),
-    care: reply.care,
+    missing: care ? [] : reply.missing.map((m) => ({ ...m, kept: true })),
+    care,
   };
+}
+
+/** The same for a page that is closed already. It stays closed, with all that was found on it before. */
+export function receiveLate(page: Page, sent: string, reply: Reply): Page | null {
+  const next = receive({ ...page, step: 'writing' }, sent, reply);
+  const { looks, more, missing } = page;
+  const before = looks.length + more.length + missing.length > 0;
+  return next && finish(before ? { ...next, looks, more, missing } : next);
 }
 
 /** Same words, whatever the spaces, the width and the full stop at the end. */
@@ -151,8 +213,9 @@ function standing(text: string, word: string): { at: number; end: number }[] {
   return out;
 }
 
-/** The page put right, piece by piece. The page as written stays beside it. */
+/** The page put right, piece by piece. The page as written stays beside it. A marked page stands as written. */
 export function pieces(page: Page): Piece[] {
+  if (page.care) return [{ text: page.text, by: 'writer' }];
   const cuts = page.looks
     .filter((l) => !l.stands)
     .map((l) => ({

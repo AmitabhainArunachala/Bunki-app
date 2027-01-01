@@ -1,22 +1,27 @@
+import { accept, build, type Ask, type Draft } from '../ask';
 import type { When } from '../record';
 import * as s from '../session';
-import { lay, type Shelf } from '../store';
-import type { Book, Page } from '../types';
+import { alike, counted, KEY, lay, layAside, parse, take, type Shelf } from '../store';
+import type { Book, From, Page } from '../types';
 import type { Lead } from '../wall';
 import type { Going } from './drill';
 import { el } from './dom';
-import { helper, send } from './line';
+import { follow, helper, say, send } from './line';
 
 /** What lies on the desk right now. Only the book is kept; the rest is gone when the page closes. */
 interface Desk {
   book: Book;
+  /** the count of the book in this browser when this window last read or wrote it */
+  seen: number;
+  /** pages from another copy of the book that should be laid aside and found no room */
+  owed: Page[];
   page: Page;
   /** an older page being read again, or null for the one that lies open */
   reading: Page | null;
   chosen: number | null;
   busy: 'lead' | 'look' | null;
   silent: boolean;
-  lead: Lead | null;
+  lead: (Lead & { from: From[] }) | null;
   drill: Going | null;
   /** the point offered today has been done or put off */
   offered: boolean;
@@ -25,6 +30,8 @@ interface Desk {
 }
 
 export const desk = {
+  seen: 0,
+  owed: [],
   reading: null,
   chosen: null,
   busy: null,
@@ -35,8 +42,34 @@ export const desk = {
   coming: false,
 } as unknown as Desk;
 
-/** Led only where somebody answers. The wish itself stays in the book for a place where that works. */
-export const isLed = (): boolean => desk.book.led && helper.here;
+/**
+ * Led only where somebody answers, and never on a marked page, since each step would send it. The
+ * wish itself stays in the book for a place where that works.
+ */
+export const isLed = (): boolean => desk.book.led && helper.here && !desk.page.care;
+
+/** The gate for what was taken from other pages a while ago and is shown now. */
+export const mayQuote = (from: readonly From[]): boolean => s.holds(desk.book, from);
+
+export const pageOf = (id: string): Page | undefined => desk.book.pages.find((p) => p.id === id);
+
+/**
+ * The one way to the tutor. What goes out is put together here and at this moment (`build`), and
+ * `from` says which other pages are in it. Null when nothing is left to ask, or nobody is there. An
+ * answer that is heard while it comes in ends with '' when it was whole.
+ */
+export function tell<K extends Ask['kind']>(
+  draft: Draft<K>,
+  live?: { signal: AbortSignal; hear: (soFar: string) => void },
+): { ask: Extract<Ask, { kind: K }>; from: From[]; raw: Promise<string | null> } | null {
+  const { ask, from } = build(desk.book, draft);
+  const body = accept(ask);
+  if (body === null || !helper.here) return null;
+  const raw = live
+    ? follow(body, live.signal, live.hear).then((whole) => (whole ? '' : null))
+    : say(body);
+  return { ask, from, raw };
+}
 
 export const shelf: Shelf = {
   get: (k) => localStorage.getItem(k),
@@ -56,18 +89,62 @@ export const now = (): When => ({ at: clock().getTime(), day: s.dayOf(clock()) }
 
 let sending = 0;
 
-/** Kept at once in this browser, and a moment later as a file on this computer. */
-export function keep(book: Book): void {
-  desk.book = book;
+/** The count in a saved book. No other stands in it, and in somebody's words the quotes look different. */
+export const countIn = (raw: string | null): number =>
+  Number(/"count":(\d+)/u.exec(raw ?? '')?.[1] ?? 0);
+
+/** The book that another window has saved, or a backup put back, since. Every save and send asks. */
+export function newer(): Book | null {
   try {
+    const raw = shelf.get(KEY);
+    return countIn(raw) !== desk.seen ? parse(raw) : null;
+  } catch {
+    return null; // a browser that can't be asked doesn't stop anybody from saving
+  }
+}
+
+/**
+ * Kept at once in this browser, and a moment later as a file on this computer. If another window has
+ * saved a newer book, this one is joined into it as at opening, or stays here if there's no room.
+ */
+export function keep(next: Book): void {
+  const there = newer();
+  const on = next.pages.find((p) => p.id === desk.page.id);
+  let owed: Page[] = [];
+  desk.book = counted(desk.book, next, there?.count);
+  try {
+    const both = there && take(shelf, desk.book, Date.now(), owed);
+    if (owed.length > 0) throw new Error('no room for the page that gives way');
+    const book = both ? counted(there, both) : desk.book;
     lay(shelf, book);
+    desk.book = book;
+    desk.seen = book.count ?? 0;
     saved.textContent = '残しました · kept on this device';
+    // the other window's words may lie on the desk now, and the rest of this very press go over them
+    const came = book.pages.filter((p) => p.id === on?.id && p.text !== on.text);
+    owed = desk.owed = layAside(shelf, [...desk.owed, ...came]);
   } catch {
     saved.textContent =
       '残せませんでした · the browser is full; copy your page before you close it';
   }
+  // what lies on the desk is always the page as it stands in the book
+  const fresh = (x: Page): Page => pageOf(x.id) ?? x;
+  desk.page = fresh(desk.page);
+  desk.reading = desk.reading && fresh(desk.reading);
+  if (on && !alike(on, desk.page)) draw();
   window.clearTimeout(sending);
-  sending = window.setTimeout(() => void send(desk.book), 1200);
+  // what found no room in this browser still stands in the file
+  if (owed.length === 0) sending = window.setTimeout(() => newer() ?? void send(desk.book), 1200);
+}
+
+/** Whether all that lies on the desk lies in this browser too. */
+export const isKept = (): boolean => (desk.book.count ?? 0) === desk.seen;
+
+/** The page is left. What another window has saved since isn't written over. */
+export function leave(): void {
+  if (newer()) return isKept() ? undefined : keep(desk.book);
+  lay(shelf, desk.book);
+  desk.seen = desk.book.count ?? 0;
 }
 
 export function keepPage(page: Page): void {
