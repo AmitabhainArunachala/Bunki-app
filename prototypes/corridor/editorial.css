@@ -6085,3 +6085,48 @@ html body .ww .ww-node .ww-cap.word-kanji-sound {
   color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
   font-family: var(--font-reading, var(--serif));
 }
+
+/* ONE RADICAL, ONE PAGE: drawn sign, lit relatives, look-alikes and level fold */
+.radical-glyph { --kp-ink: var(--world-ink); --kp-shu: var(--world-signal); --kp-paper: transparent; --kp-line-strong: var(--ed-rule); }
+.radical-glyph[data-radical-hero='1'] { cursor: pointer; padding: var(--space-2, 8px); }
+.radical-glyph[data-radical-hero='1']:focus-visible { outline: 2px solid var(--world-signal); outline-offset: 2px; }
+.radical-glyph .sp-stage { background: transparent; }
+.radical-glyph .kp-stroke-guide { display: none; }
+.radical-glyph .sp-svg .kp-stroke-ghosts path { stroke: var(--world-ink); opacity: 0.12; }
+.radical-glyph .sp-svg .kp-stroke-inks path { stroke: var(--world-ink); }
+.radical-glyph .sp-svg .kp-stroke-inks path.is-active-stroke { stroke: var(--world-signal); }
+.cat-grid.radical-grid .cat-glyph { position: relative; height: 44px; display: grid; place-items: center; }
+.radical-tile-svg { display: block; width: 1.15em; height: 1.15em; overflow: visible; }
+.cat-glyph[data-drawn='1'] .radical-tile-letter {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.radical-tile-stroke { fill: none; stroke: var(--world-ink); stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+.radical-tile-stroke.is-radical { stroke: var(--world-signal); }
+.radical-alikes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-3, 12px); margin: 0 0 var(--space-4, 16px); }
+.radical-alikes[hidden] { display: none; }
+.radical-alikes-head { grid-column: 1 / -1; margin: 0; }
+.radical-alike {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center;
+  gap: var(--space-2, 8px) var(--space-3, 12px); width: 100%; min-height: 48px;
+  padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--ed-rule);
+  border-radius: var(--radius-card); background: transparent; color: var(--world-ink);
+  text-align: left; cursor: pointer;
+}
+.radical-alike-self, .radical-alike-other { font: 600 var(--type-hero)/1.1 var(--serif); }
+.radical-alike-self { color: var(--world-signal); }
+.radical-alike-other { color: var(--world-ink); }
+.radical-alike-hint { font: 400 var(--type-control)/1.45 var(--sans); color: var(--ed-muted); overflow-wrap: anywhere; }
+.radical-level-fold { grid-column: 1 / -1; border-top: 1px solid var(--ed-rule-light); }
+.radical-level-fold-summary {
+  display: flex; align-items: center; min-height: 48px; cursor: pointer;
+  font: 600 var(--type-control)/1.4 var(--sans); color: var(--ed-ink); list-style: none;
+}
+.radical-level-fold-summary::-webkit-details-marker { display: none; }
+.radical-level-fold-summary::before {
+  content: ''; width: 8px; height: 8px; margin-inline-end: var(--space-2, 8px);
+  border-block-end: 2px solid currentColor; border-inline-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.radical-level-fold[open] > .radical-level-fold-summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.radical-level-fold-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); margin: 0 0 var(--space-3, 12px); }
