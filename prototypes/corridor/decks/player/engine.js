@@ -446,6 +446,12 @@ export function skipFor(mode) {
   return mode === 'read' ? (card) => card.type === 'kanji' : null;
 }
 
+// Unseen 字 cards belonging to a removed passage are set aside with it, including in the home counts.
+function culledNewCard(card, suspended, culled) {
+  if (suspended && card.type === 'word') culled.add(card.passage);
+  return suspended || (card.type === 'kanji' && culled.has(card.passage));
+}
+
 /** the next sentence of a word that may be introduced, or null. A card suspended before it was
  * ever shown (削除 on its first showing) is skipped, and so are the 字 cards of a passage whose
  * word card went that way: the next passage becomes the word's first, so a cull never holds the
@@ -461,11 +467,7 @@ function nextNewCard(word, state, unlockDays = UNLOCK_STABILITY_DAYS, skip = nul
       prev = stored;
       continue;
     }
-    if (isSuspended(state, card.id)) {
-      if (card.type === 'word') culled.add(card.passage);
-      continue;
-    }
-    if (card.type === 'kanji' && culled.has(card.passage)) continue;
+    if (culledNewCard(card, isSuspended(state, card.id), culled)) continue;
     if (!prev) return card;
     if (prev.state === REVIEW && prev.stability >= unlockDays) return card;
     return (prev.lapses || 0) >= UNLOCK_AFTER_LAPSES ? card : null;
@@ -499,15 +501,23 @@ export function buildQueue(deck, state, now, newPerDay, { skip = null, buried = 
   const endOfDay = srsCore.endOfDay(now);
   const resting = new Set();
   let buriedCount = 0;
+  // Count the whole active deck before the daily cap and the one-per-word rule.
+  let active = 0;
+  let unseen = 0;
   for (const word of deck.words) {
     if (off.has(word.group)) continue;
     const rests = !!buried?.(word);
     if (rests) resting.add(word.id);
+    const culled = new Set();
     for (const card of word.cards) {
-      if (isSuspended(state, card.id) || skip?.(card)) continue;
+      const suspended = isSuspended(state, card.id);
       const stored = state.cards[card.id];
+      const removed = !stored && culledNewCard(card, suspended, culled);
+      if (suspended || skip?.(card)) continue;
+      if (!removed || swapped.has(card.id)) active++;
       if (!stored) {
         if (swapped.has(card.id)) due.push({ card, word, dueAt: swapped.get(card.id) });
+        else if (!removed) unseen++;
         continue;
       }
       if (stored.introducedAt && srsCore.dayOf(new Date(stored.introducedAt)) === srsCore.dayOf(now)) busyWords.add(word.id);
@@ -543,7 +553,7 @@ export function buildQueue(deck, state, now, newPerDay, { skip = null, buried = 
       room--;
     }
   }
-  return { due: dueOut, fresh, queue: [...dueOut, ...fresh], buried: buriedCount };
+  return { due: dueOut, fresh, queue: [...dueOut, ...fresh], buried: buriedCount, active, unseen };
 }
 
 /** learning steps due inside the sitting (minutes away), soonest first; skip as in buildQueue */
