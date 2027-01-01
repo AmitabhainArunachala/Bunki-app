@@ -1625,6 +1625,7 @@ function senseChoice(token, door) {
   if (!whole && (door.kanjiOnly || door.noFit)) return null;
   // the sidecar is asked for with its article; a word tapped before it came waits for it (ensureSense)
   if (near?.passage && D.senseSidecar === undefined) return { need: { forms: [], shards: [] } };
+  if (near?.passage && D.senseSidecar === null && door.unfit) return null;
   const side = sidecarSense(near);
   if (!whole && side?.reading) return asReading(`sidecar:${side.source}`);
   const expression = whole || senseExpression(token, near) || door.inSense;
@@ -1784,7 +1785,14 @@ function senseChoice(token, door) {
 
 function senseDoor(token, door) {
   const choice = senseChoice(token, door);
-  if (!choice || choice.need) return door;
+  if (!choice || choice.need) {
+    // A spelling match alone cannot decide an article verb (注意がいる). Keep the
+    // occurrence for the menu, slip and page until this sentence can answer.
+    if (door.unfit && !door.te && !door.noFit && (choice?.need || D.senseSidecar === null) && senseNeighbours(token)?.passage) {
+      return { ...door, seq: undefined, readerPending: { s: token.s, b: token.b, r: token.r || '' } };
+    }
+    return door;
+  }
   if (choice.door) return choice.door;
   if (door.several && choice.entries > 1) return door;
   // a door keeps its identity (the quick dictionary's word, or its named entry) unless a rule or the sidecar moved its
@@ -1832,7 +1840,8 @@ function senseMoreLine(glosses) {
 }
 
 async function ensureSense(token, door) {
-  await ensureSenseSidecar();
+  // Repaints can join a touch's request, but never start another after a miss.
+  await ensureSenseSidecar(false);
   for (let round = 0; round < 4; round += 1) {
     const need = senseChoice(token, door)?.need;
     if (!need) return;
@@ -1859,7 +1868,7 @@ function senseRefine(token, door, slip, redraw, anchor = null) {
     slip.removeEventListener('keydown', touch, { capture: true });
     window.removeEventListener('pointerup', lift, true);
     window.removeEventListener('pointercancel', lift, true);
-    // a sense that cannot be had (the dictionary cannot answer) is not waited for again: the word's own meaning stands
+    // Keep this slip quiet after four misses. A new visit can ask again.
     if (senseChoice(token, door)?.need) SENSE_GAVE_UP.add(token);
     if (!slip.isConnected) return;
     const waiting = !!slip.querySelector('[data-sense-wait]');
@@ -2231,6 +2240,7 @@ function dictionaryAnsweredForm(form = '') {
 }
 
 function readerDoorGloss(door, token = door) {
+  if (door.readerPending) return '';
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const record = readerQuickRecordAsRead(door);
@@ -2238,6 +2248,7 @@ function readerDoorGloss(door, token = door) {
 }
 
 function readerDoorLead(door, token = door) {
+  if (door.readerPending) return '';
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const note = readerStudyNote(token, door);

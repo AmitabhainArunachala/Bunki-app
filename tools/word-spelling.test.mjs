@@ -25,7 +25,7 @@ const app = new Script(
       'corridor.js',
       `
     plainRecord nonEmptyString nonBlankMeanings wordSelection NODE_KIND srsKey nodeTitle
-    savedAnswerFor wordAnswerIdentity wordCardIdentity wordStudied wordCapturePlan captureStorePatch
+    savedAnswerFor wordAnswerIdentity wordCardIdentity wordNodeIdentity wordStudied wordCapturePlan captureStorePatch
     searchIndex JLPT_RANK jlptRank GLOSS_MESSY GLOSS_LEAD KATA_TO_HIRA_OFFSET kataToHira
     buildSearchIndex searchResults renderSearchResults renderLevels
     go enterWord recede back startReview wireWordWebHold
@@ -37,6 +37,7 @@ const app = new Script(
     ),
     declarations('modules/library.mjs', 'openReferenceEntry'),
     declarations('modules/drift.mjs', 'trayLine'),
+    declarations('modules/learner.mjs', 'meRevoked meCameHome'),
     declarations(
       'modules/word-entry.mjs',
       'keptWordProjection listReading listGloss listToMarkdown wordPresentationKey roomContextSpread',
@@ -108,6 +109,39 @@ function session(taken, storage = new Map()) {
   app.runInNewContext(context);
   return context;
 }
+
+test('lists, Me and sky keep the waiting word without a guessed reading', () => {
+  const [id, caption] = examples[0];
+  const member = { t: 'word', id, label: id };
+  const card = { ...member, readerPending: { s: id, b: id, r: words[id].r } };
+  const a = session([card]);
+  Object.assign(a, {
+    readerSaveEntry: () => null,
+    finiteNumber: Number.isFinite,
+    dayKey: () => '2026-12-21',
+    notYetMarks: () => [],
+    keptStarWhy: () => '',
+  });
+  assert.equal(a.D.wordCaption(card), null);
+  assert.equal(a.D.wordCaption(member), null);
+  assert.ok(a.listToMarkdown('N5', [member]).endsWith(`- ${id}\n`));
+  const [star] = a.keptWordProjection(a.S);
+  assert.equal(star.label, id);
+  assert.equal(star.reading, '');
+  assert.equal(star.status, 'unavailable');
+  const key = 'word:' + id;
+  a.S.srs[key] = { state: 2 };
+  a.S.revlog = [
+    [Date.UTC(2025, 5, 1), key, 1, 2],
+    [Date.UTC(2025, 5, 3), key, 3, 2],
+  ];
+  const [home] = a.meCameHome([], [], a.D.wordCaption);
+  assert.equal(home.surface, id);
+  assert.equal(home.reading, '');
+  assert.equal(home.caption, null);
+  a.S.taken = [];
+  assert.equal(a.D.wordCaption(member).word, caption);
+});
 
 test('Search, saved words and sky show familiar spellings and keep dictionary keys', () => {
   const a = session([]);
