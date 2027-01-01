@@ -134,6 +134,8 @@ export const roomWordWantsCard = (node, tap) => node?.roomWord === true &&
   (tap?.kind === 'unknown' || (tap?.kind === 'unsure' && !tap.targetTaskKey));
 /** The sentence the word stood in, as the page's own leading example ({ tokens, targetOffset, own, source, passage, start }). */
 export function roomWordExample(node) {
+  // A saved row can supply the sentence, but only the card opener can identify this visit.
+  if (node?.roomWord !== true || node.from?.passage) return null;
   const nodeSeq = node?.seq || node?.entrySeq || null;
   const saved = node?.id && typeof S !== 'undefined' ? S.taken?.find((row) => {
     if (row?.t !== 'word' || row.id !== node.id || !row.contextSentence) return false;

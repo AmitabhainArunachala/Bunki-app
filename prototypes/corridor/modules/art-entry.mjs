@@ -152,9 +152,14 @@ export function createArtEntries({
   /** That sentence as the app itself prints one, in the place the entry's head keeps for it. A redraw prints it again when the
    * dictionary has brought more, never under a word he is on. */
   const met = (host, node, examples, print) => {
-    const ex = print && metSentence(examples);
+    const ex = node.roomWord === true && print && metSentence(examples);
     const old = host.querySelector(':scope > .art-met');
-    if (!ex || old?.contains(document.activeElement)) return;
+    if (!ex) {
+      // A redraw reuses the mounted entry, including the caption and speaker in its shadow root.
+      if (old) { old.remove(); host.shadowRoot?.querySelector('.met')?.remove(); }
+      return;
+    }
+    if (old?.contains(document.activeElement)) return;
     const line = document.createElement('span');
     line.className = 'art-met';
     line.slot = 'met';

@@ -1323,6 +1323,7 @@ for (const engine of engines) {
           description: 'Undo took the card Unknown made back out',
         });
         await expect.poll(today, { timeout: 5000 }).not.toContain(`word:${unknown}`);
+        await page.evaluate(() => document.activeElement.blur()); // Escape reaches the body after focus is lost.
         await backToRoomCard(page, room, passage);
       } finally {
         await context.close();

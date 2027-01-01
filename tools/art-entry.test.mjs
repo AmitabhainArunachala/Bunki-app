@@ -383,11 +383,20 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         // Back takes that step back first, then leaves the page
         await page.locator('#sheet-back').click();
         await expect.poll(() => line.locator('rt').count()).toBe(0);
+        // A redraw can retain the art entry. Without the card mark it must lose both line and caption.
+        await page.evaluate(`import('/corridor.js').then(({ S, refreshWordSheet }) => {
+          const node = S.stack.at(-1);
+          delete node.roomWord;
+          refreshWordSheet(node);
+        })`);
+        await stands(page);
+        await expect.poll(() => line.count()).toBe(0);
+        expect(await page.locator('#sheet > .art-entry .met').count()).toBe(0);
         await leave();
-        // Not sure made a card of it, and the card keeps its sentence: the word brings it along from anywhere
+        // Not sure saved the card, but opening the word elsewhere is a new visit.
         await show({ t: 'word', id: '犬', reading: 'いぬ' });
         await stands(page);
-        expect(await printed()).toEqual(['庭に犬がいる。', '犬']);
+        expect(await line.count()).toBe(0);
       });
     },
     90_000,

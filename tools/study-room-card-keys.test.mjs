@@ -1063,7 +1063,8 @@ describe('the corridor wiring for a room word page', () => {
       expect(row.contextOffset).toBe(offset);
       env.S.taken = [row];
       const later = { t: 'word', id: row.id, seq: row.entrySeq, reading: row.cueReading };
-      expect(start(env.roomWordExample(later))).toBe(offset);
+      expect(env.roomWordExample(later)).toBeNull();
+      expect(start(env.roomWordExample({ ...later, roomWord: true }))).toBe(offset);
       expect(start(takenContext(row))).toBe(offset);
     }
   });
@@ -1134,6 +1135,7 @@ describe('the corridor wiring for a room word page', () => {
     });
     const ex = fn({
       id: '博士号',
+      roomWord: true,
       contextSentence: '彼は博士号を取った。',
       contextSurface: '博士号',
     });
@@ -1141,7 +1143,7 @@ describe('the corridor wiring for a room word page', () => {
     expect(ex.own).toBe(true);
     expect(ex.tokens.map((t) => t.s).join('')).toBe('彼は博士号を取った。');
     expect(ex.tokens[ex.targetOffset].b).toBe('博士号');
-    expect(fn({ id: '博士号' })).toBe(null);
+    expect(fn({ id: '博士号', roomWord: true })).toBe(null);
   });
 
   it('Unknown on the page opened from the room asks for a card, as it did in the small box; no other page does', () => {
@@ -2103,7 +2105,7 @@ describe('round three · focus return and living deck behind the page', () => {
   });
 });
 
-describe('round three · saved sentence found by every door and added on a second Save', () => {
+describe('the saved sentence belongs to the card', () => {
   function saveSandbox(S, existingRow, { plan = { dedupe: true } } = {}) {
     const code = [
       READING_KEY,
@@ -2135,7 +2137,62 @@ describe('round three · saved sentence found by every door and added on a secon
     });
   }
 
-  it('roomWordExample asks the saved row itself when a search, list or Sky node brings no sentence', () => {
+  it('an article keeps its own example when the word also has a saved study card', () => {
+    const word = { t: 'word', id: '期待', seq: '1220570', reading: 'きたい' };
+    const from = { passage: 'wikinews:1403', index: 4 };
+    const article = { own: true, passage: from.passage, tokens: [{ s: '期待する。' }] };
+    const row = {
+      ...word,
+      entrySeq: word.seq,
+      cueReading: word.reading,
+      contextSentence: '学校で期待が膨らむ。',
+    };
+    const { roomWordExample } = saveSandbox({ taken: [row] }, row);
+    // Reloading a link to the word in the article uses the same node as a tap.
+    const readerEntryNode = vm.runInNewContext(
+      `${corridorDeclarations('modules/library.mjs', ['readerEntryNode'])}\nreaderEntryNode`,
+      { readingToken: (token) => token, tokenReading: (token) => token.r },
+    );
+    const node = readerEntryNode({ b: word.id, seq: word.seq, r: word.reading }, from.index, {
+      id: from.passage,
+    });
+    expect(node).toMatchObject({ ...word, from });
+    const order = vm.runInNewContext(
+      `${corridorDeclarations('modules/dictionary.mjs', ['exampleOrder'])}\nexampleOrder`,
+      { ownSentenceExample: () => article, roomWordExample },
+    );
+    const bank = [{ en: 'One' }, { en: 'Two' }, { en: 'Three' }];
+    expect(order(node, bank)).toEqual({
+      first: [article, bank[0], bank[1]],
+      more: [bank[2]],
+      sensitive: [],
+    });
+    expect(roomWordExample({ ...row, roomWord: true, from })).toBeNull();
+  });
+
+  it('opening a word in the card sentence and going Back keeps the sentence on its original page', () => {
+    const card = {
+      t: 'word',
+      id: '犬',
+      reading: 'いぬ',
+      roomWord: true,
+      contextSentence: '庭に犬がいる。',
+    };
+    const other = { t: 'word', id: '庭', reading: 'にわ' };
+    const S = { stack: [card], taken: [{ ...other, contextSentence: '庭が広い。' }] };
+    const { roomWordExample } = saveSandbox(S, null);
+    const current = () => roomWordExample(S.stack.at(-1));
+    const first = current();
+    expect(first.tokens.map((t) => t.s).join('')).toBe(card.contextSentence);
+    S.stack.push(other);
+    expect(current()).toBeNull();
+    S.stack.pop();
+    expect(current()).toEqual(first);
+    delete card.roomWord;
+    expect(current()).toBeNull();
+  });
+
+  it('search, Sky, lists and restored pages cannot borrow the saved sentence', () => {
     const row = {
       t: 'word',
       id: '博士号',
@@ -2147,7 +2204,17 @@ describe('round three · saved sentence found by every door and added on a secon
     };
     const S = { taken: [row], lang: 'bi' };
     const { roomWordExample } = saveSandbox(S, row, { plan: { dedupe: false } });
-    const ex = roomWordExample({ t: 'word', id: '博士号', seq: '1474650', reading: 'はくしごう' });
+    const node = { t: 'word', id: '博士号', seq: '1474650', reading: 'はくしごう' };
+    expect(roomWordExample(node)).toBeNull();
+    const learningItemNode = vm.runInNewContext(
+      `${corridorDeclarations('modules/study-host.mjs', ['learningItemNode'])}\nlearningItemNode`,
+      { S: JSON.parse(JSON.stringify(S)), learningContextRef: () => null, roomContextSpread },
+    );
+    const restored = learningItemNode(node);
+    expect(restored.contextSentence).toBe(row.contextSentence);
+    expect(roomWordExample(restored)).toBeNull();
+    expect(roomWordExample({ ...restored, roomWord: 'true' })).toBeNull();
+    const ex = roomWordExample({ ...node, roomWord: true });
     expect(ex).not.toBe(null);
     expect(ex.tokens.map((t) => t.s).join('')).toBe('彼は博士号を取った。');
     expect(ex.tokens[ex.targetOffset].s).toBe('博士号');
@@ -2167,7 +2234,7 @@ describe('round three · saved sentence found by every door and added on a secon
     const { roomWordExample } = saveSandbox(S, null);
     const page = (row, node) => {
       S.taken = [row];
-      const ex = roomWordExample({ t: 'word', id: '上手', ...node });
+      const ex = roomWordExample({ t: 'word', id: '上手', roomWord: true, ...node });
       return ex && [ex.tokens.map((t) => t.s).join(''), ex.tokens[ex.targetOffset].r];
     };
     const stage = saved('かみて', '舞台の上手から出る。', 3);
@@ -2195,7 +2262,7 @@ describe('round three · saved sentence found by every door and added on a secon
     const { roomWordExample } = saveSandbox(S, null);
     const page = (row, node) => {
       S.taken = [{ t: 'word', ...row }];
-      const ex = roomWordExample({ t: 'word', id: row.id, ...node });
+      const ex = roomWordExample({ t: 'word', id: row.id, roomWord: true, ...node });
       return ex?.tokens.map((t) => t.s).join('') ?? null;
     };
     const coffee = {
@@ -2504,14 +2571,10 @@ describe('round four · touched word opens only the reading the card means', () 
       lookup: (id) => (realDict[id] ? { r: realDict[id].r } : null),
       tx: (ja, en) => en,
     });
-    expect(roomWordExample({ t: 'word', id: '上手', seq: '1580400', reading: 'うわて' })).toBe(
-      null,
-    );
+    const page = { t: 'word', id: '上手', roomWord: true, seq: '1580400', reading: 'うわて' };
+    expect(roomWordExample(page)).toBeNull();
     const ex = roomWordExample({
-      t: 'word',
-      id: '上手',
-      seq: '1580400',
-      reading: 'うわて',
+      ...page,
       contextSentence: '上手の相手でも上手に勝つ。',
       contextSurface: '上手',
     });
