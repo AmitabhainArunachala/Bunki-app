@@ -8,6 +8,7 @@
 // measure; Notes stands in the head wherever its two neighbours do.
 // A page opened by link is drawn before its data has come. Nothing holds its bar back: no timed hiding on nodes a
 // render() replaces, no rule dropping Learn, Today or the crumb.
+import { info } from 'node:console';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -253,6 +254,57 @@ function hasStandIn() {
   return Math.abs(withIt - without) > 1;
 }
 
+// Probe a local face separately from the fixed line boxes. Accepting a descriptor
+// and actually changing the font's metrics are different questions.
+async function localMetrics(src) {
+  const results = {};
+  for (const [name, descriptors] of Object.entries({
+    plain: {},
+    adjusted: { sizeAdjust: '95.3%' },
+    ascent: { ascentOverride: '200%' },
+    descent: { descentOverride: '200%' },
+  })) {
+    const font = new window.FontFace('Probe', src, descriptors);
+    if (!(await font.load().catch(() => false))) return 'local serif unavailable';
+    document.fonts.add(font);
+    const sample = document.createElement('span');
+    sample.style.cssText =
+      'position:fixed;visibility:hidden;white-space:nowrap;font:100px/normal Probe';
+    sample.textContent = 'SRS Study Room';
+    document.body.append(sample);
+    results[name] = [sample.offsetWidth, sample.offsetHeight];
+    sample.remove();
+    document.fonts.delete(font);
+  }
+  return results;
+}
+
+async function stationRow() {
+  // Allow layout and resize delivery without waiting for the withheld font.
+  await new Promise((done) =>
+    window.requestAnimationFrame(() => window.requestAnimationFrame(done)),
+  );
+  return [...document.querySelectorAll('#primary-tabs > .primary-tab > .primary-tab-label')].map(
+    (label) => {
+      const cell = label.parentElement.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect();
+      // Japanese and Latin can occupy separate runs of the same line.
+      const middles = [...range.getClientRects()].map((r) => r.top + r.height / 2);
+      return {
+        name: label.textContent,
+        box: [cell.x, cell.y, cell.width, cell.height],
+        natural: label.offsetWidth,
+        width: text.width,
+        margin: Math.min(text.left - cell.left, cell.right - text.right),
+        spread: Math.max(...middles) - Math.min(...middles),
+        line: parseFloat(getComputedStyle(label).lineHeight),
+      };
+    },
+  );
+}
+
 /** The ink of a word in a picture, in CSS pixels: the pixels of its line that are not the ground beside it. */
 function inkOf(png, scale, { letters }) {
   const at = (x, y) => (png.width * y + x) * 4;
@@ -331,6 +383,102 @@ describe.skipIf(!BROWSERS).each([
     }
     return PNG.sync.read(bytes);
   };
+
+  it.each(['bi', 'ja'])(
+    'six stations fit with a 12 percent wider stand-in and keep their places in %s',
+    async (lang) => {
+      const { context, page, errors } = await visitor(PHONE);
+      let release;
+      face.held = new Promise((arrive) => {
+        release = arrive;
+      });
+      const rows = async () => {
+        const result = [];
+        for (const width of [320, 360, 390]) {
+          await page.setViewportSize({ width, height: PHONE.viewport.height });
+          const row = await page.evaluate(stationRow);
+          expect(row).toHaveLength(6);
+          expect(row[1].name).toBe(lang === 'bi' ? 'SRS Study Room' : 'SRS学習室');
+          for (const item of row) {
+            const message = `${width}px ${JSON.stringify(item)}`;
+            const [x, y, w] = item.box;
+            expect(y, message).toBe(row[0].box[1]);
+            expect(x, message).toBeGreaterThanOrEqual(0);
+            expect(x + w, message).toBeLessThanOrEqual(width);
+            expect(w, message).toBeGreaterThanOrEqual(44);
+            expect(item.width, message).toBeGreaterThan(0);
+            expect(item.margin, message).toBeGreaterThanOrEqual(-0.5);
+            expect(item.spread, message).toBeLessThan(item.line / 2);
+          }
+          result.push(row);
+        }
+        return result;
+      };
+      try {
+        await open(page, `?room=shelf&ui=${lang}`);
+        await page.locator('#tab-words').waitFor();
+        const css = read('bars.css');
+        if (lang === 'bi') {
+          const source = /font-weight: 550 649;[^}]*src: ([^;]+);/u.exec(css)[1];
+          const metrics = await page.evaluate(localMetrics, source);
+          info(name, 'local serif [width, height]', metrics);
+          if (typeof metrics === 'string') {
+            const system = 'local("DejaVu Serif"), local("Arial"), local("Helvetica")';
+            info(
+              name,
+              'other local face [width, height]',
+              await page.evaluate(localMetrics, system),
+            );
+          }
+        }
+        const local = await rows();
+        // No Times or Liberation Serif. Shippori's "Words" alone takes nearly 47px.
+        await page.addStyleTag({ content: '#primary-tabs { --bars-font: GM, var(--bars-ja); }' });
+        await page.evaluate(() =>
+          document.fonts.load('800 14px "Shippori Mincho B1"', 'SRS Words'),
+        );
+        const shippori = await rows();
+        // Same font bytes, separate face. Only Latin grows, including SRS in SRS学習室.
+        const file = /url\("([^"]+\.woff2)"\)/u.exec(css)[1];
+        const bytes = readFileSync(join(CORRIDOR, file), 'base64');
+        await page.addStyleTag({
+          content: `@font-face {
+          font-family: Wide; src: url(data:font/woff2;base64,${bytes});
+          font-weight: 400 800; unicode-range: U+0020-024F; size-adjust: 112%;
+        }
+        #primary-tabs { --bars-font: GM, Wide, var(--bars-ja); }`,
+        });
+        await page.evaluate(() => document.fonts.load('600 14px Wide', 'SRS'));
+        const wide = await rows();
+        expect(await page.evaluate(faceArrived)).toBe(false);
+        release();
+        await page.waitForFunction(faceArrived);
+        await page.evaluate(() => document.fonts.ready);
+        const final = await rows();
+        const boxes = (set) => set.map((row) => row.map((item) => item.box));
+        expect(boxes(local)).toEqual(boxes(final));
+        expect(boxes(shippori)).toEqual(boxes(final));
+        expect(boxes(wide)).toEqual(boxes(final));
+        const study = (set) => set[2][1].natural;
+        info(
+          name,
+          lang,
+          'Study Room widths, device / Shippori / wide / final',
+          [local, shippori, wide, final].map(study),
+        );
+        if (lang === 'bi') {
+          expect(shippori[2][4].natural).toBeGreaterThan(final[2][4].natural);
+          expect(study(wide) / study(final)).toBeCloseTo(1.12, 1);
+        } else expect(study(wide)).toBeGreaterThan(study(final));
+        expect(errors).toEqual([]);
+      } finally {
+        release();
+        face.held = null;
+        await context.close();
+      }
+    },
+    120_000,
+  );
 
   it.each([
     ['a phone', PHONE],

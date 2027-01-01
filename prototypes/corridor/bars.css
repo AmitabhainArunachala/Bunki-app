@@ -508,7 +508,8 @@ body:not(.zen) #primary-tabs {
   box-sizing: border-box !important; height: auto !important; min-height: 0 !important;
   padding: 8px max(2px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(2px, env(safe-area-inset-left, 0px)) !important;
   gap: 8px 0 !important; flex-wrap: wrap !important; align-items: flex-start !important; justify-content: flex-start !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  /* The first grid must respect the same 44px minimum as the buttons in the measured flex row. */
+  grid-template-columns: minmax(44px, 1fr) minmax(44px, 3fr) repeat(3, minmax(44px, 1fr)) minmax(44px, .85fr) !important;
   background: var(--bars-ground) !important; background-blend-mode: normal !important;
   border: 0 !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -589,7 +590,7 @@ body:not(.zen) #primary-tabs {
 
 /* 日本語: the station's name is already its sign, so it stands alone; the current one is underlined in the stamp's colour */
 body:not(.zen):not(.ui-bi) #primary-tabs {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  grid-template-columns: minmax(44px, 1fr) minmax(44px, 2fr) repeat(3, minmax(44px, 1fr)) minmax(44px, .85fr) !important;
   & > #tab-study-room { --bars-grow: 2; }
   & > .primary-tab:not([hidden]) { --bars-two: 18.4em; justify-content: center !important; font-weight: 800 !important; letter-spacing: 0 !important; }
   & > .primary-tab > .station-node { display: none !important; }
@@ -601,6 +602,17 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
 
 @media (max-width: 339.98px) {
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1em !important; }
+}
+
+/* Measure one unbroken name, even when the local serif is missing or SRS and 学習室 use
+   different faces. The button owns the space. Only the ink can narrow to fit it. */
+@media (width < 900px) {
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+    flex: none !important; box-sizing: content-box !important; width: max-content !important; max-width: none !important;
+    height: 1.2em !important; line-height: 1.2em !important;
+    white-space: nowrap !important; text-wrap: nowrap !important; overflow-wrap: normal !important;
+    transform: var(--station-fit, none) !important;
+  }
 }
 
 /* the narrowest phones: the longest name keeps its one line at the lighter weight */

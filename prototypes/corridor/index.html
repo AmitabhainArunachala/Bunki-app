@@ -139,6 +139,37 @@
         }
       })();
     </script>
+    <script id="station-names">
+      // At 320px even the final lettering can be wider than the space left for SRS Study Room.
+      // Measure before paint. A transform leaves both observed widths and the tap target alone.
+      (function () {
+        const phone = matchMedia('(width < 900px)');
+        let bar = null;
+        let labels = [];
+        const fit = new ResizeObserver(() => {
+          const transforms = labels.map((label) => {
+            const room = label.parentElement.clientWidth - 2;
+            const width = label.offsetWidth;
+            return room > 0 && width > room ? `scaleX(${room / width})` : '';
+          });
+          labels.forEach((label, i) => label.style.setProperty('--station-fit', transforms[i]));
+        });
+        // A room change replaces the whole bar. Watch only its buttons and their names.
+        function watchStations() {
+          const next = phone.matches ? document.getElementById('primary-tabs') : null;
+          if (next === bar) return;
+          fit.disconnect();
+          bar = next;
+          labels = bar ? Array.from(bar.querySelectorAll('.primary-tab-label')) : [];
+          for (const label of labels) {
+            fit.observe(label.parentElement);
+            fit.observe(label);
+          }
+        }
+        phone.addEventListener('change', watchStations);
+        new MutationObserver(watchStations).observe(document.getElementById('app'), { childList: true });
+      })();
+    </script>
     <script defer src="reference-core.js"></script>
     <script defer src="reference-ui.js"></script>
     <script defer src="kanji-structure.js"></script>
