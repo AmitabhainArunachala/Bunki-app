@@ -9,6 +9,8 @@ import {
   prepareReadingLight,
   verifyLightAnchor,
 } from '../prototypes/corridor/modules/reading-light.mjs';
+import { pageLightHost } from '../prototypes/corridor/modules/room-host.mjs';
+import { createPageLightRoom } from '../prototypes/corridor/modules/rooms/page-light/index.mjs';
 import { readingTitle } from '../prototypes/corridor/modules/reader-english.mjs';
 const read = (name) => JSON.parse(readFileSync(new URL('data/articles/' + name, CORRIDOR), 'utf8'));
 const source = () =>
@@ -155,7 +157,6 @@ const filmReader = [
     'updateReaderPlaceSave',
     'updateReadingPlaces',
     'renderReadingPlaces',
-    'renderPageLight',
   ]),
   corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),
   '({ ensureArticle, readerPlaceQuote, renderedReadingPlaces, renderReadingPlaces, renderPageLight, resolveReadingPlace, updateReadingPlaces, updateReaderPlaceSave })',
@@ -179,6 +180,10 @@ function readerFixture() {
     readingTitle,
     learningSourceVisit: null,
   };
+  context.renderPageLight = createPageLightRoom(
+    pageLightHost(() => context),
+    context,
+  ).renderPageLight;
   return {
     id,
     row,
