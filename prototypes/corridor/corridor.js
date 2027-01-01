@@ -46183,12 +46183,11 @@ function render() {
   if (placesLayout()) document.documentElement.dataset.layout = 'places';
   else delete document.documentElement.dataset.layout;
 
-  // 銀河 hero: at home on the drift the galaxy stands alone but for its symbol;
-  // the ordinary top bar is replaced by the tap-to-open nav, and the drift's
-  // own brand/depth/counters recede (CSS reads body.ginga). Inner pages — and
-  // the drift with a sheet open — keep the normal chrome.
-  const heroMode = S.ready && S.view === 'drift' && !S.stack.length;
-  document.body.classList.toggle('ginga', heroMode);
+  // Keep the room bar when the learner switched the sky off (including Open Bunki).
+  // The drift's own counters still recede behind it.
+  const atSky = S.ready && S.view === 'drift' && !S.stack.length;
+  const heroMode = atSky && window.__bunkiSkyApp?.reason !== 'asked';
+  document.body.classList.toggle('ginga', atSky);
   document.body.classList.toggle('ginga-open', heroMode && !!S.navOpen);
   if (!heroMode && S.navOpen) S.navOpen = false;
   if (heroMode) buildGingaChrome(root);
