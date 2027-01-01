@@ -73,6 +73,54 @@ describe('the bars’ face', () => {
   });
 });
 
+describe('phone station names', () => {
+  const script = /<script id="station-names">([\s\S]*?)<\/script>/u.exec(read('index.html'))[1];
+
+  it('waits for the app and never compresses a name below 85 percent', () => {
+    let start, resize, app, transform;
+    const label = {
+      parentElement: { clientWidth: 96 },
+      offsetWidth: 242,
+      style: {
+        setProperty: (_, value) => {
+          transform = value;
+        },
+      },
+    };
+    const bar = { querySelectorAll: () => [label] };
+    runInNewContext(script, {
+      document: {
+        getElementById: (id) => (id === 'app' ? app : app && bar),
+        addEventListener(event, fn) {
+          expect(event).toBe('DOMContentLoaded');
+          start = fn;
+        },
+      },
+      matchMedia: () => ({ matches: true, addEventListener() {} }),
+      MutationObserver: class {
+        observe(node) {
+          expect(node).toBeTruthy();
+          expect(node).toBe(app);
+        }
+      },
+      ResizeObserver: class {
+        constructor(fn) {
+          resize = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    });
+    app = {};
+    start();
+    resize();
+    expect(transform).toBe('scaleX(0.85)');
+    label.parentElement.clientWidth = 260;
+    resize();
+    expect(transform).toBe('');
+  });
+});
+
 describe('the head before the app is ready', () => {
   const css = read('bars.css');
 
@@ -292,6 +340,7 @@ async function stationRow() {
       const text = range.getBoundingClientRect();
       // Japanese and Latin can occupy separate runs of the same line.
       const middles = [...range.getClientRects()].map((r) => r.top + r.height / 2);
+      const style = getComputedStyle(label);
       return {
         name: label.textContent,
         box: [cell.x, cell.y, cell.width, cell.height],
@@ -299,7 +348,9 @@ async function stationRow() {
         width: text.width,
         margin: Math.min(text.left - cell.left, cell.right - text.right),
         spread: Math.max(...middles) - Math.min(...middles),
-        line: parseFloat(getComputedStyle(label).lineHeight),
+        line: parseFloat(style.lineHeight),
+        size: parseFloat(style.fontSize),
+        scale: style.transform === 'none' ? 1 : new window.DOMMatrixReadOnly(style.transform).a,
       };
     },
   );
@@ -384,6 +435,36 @@ describe.skipIf(!BROWSERS).each([
     return PNG.sync.read(bytes);
   };
 
+  it.skipIf(name !== 'chromium')(
+    'mobile text adjustment enlarges the names without enlarging an em',
+    async () => {
+      const { context, page, errors } = await visitor({
+        ...PHONE,
+        isMobile: true,
+        viewport: { width: 320, height: PHONE.viewport.height },
+      });
+      try {
+        await open(page, '?room=shelf&ui=bi');
+        await page.locator('#tab-words').waitFor();
+        await page.addStyleTag({
+          content: '#primary-tabs, #primary-tabs * { text-size-adjust: 200% !important; }',
+        });
+        const row = await page.evaluate(stationRow);
+        expect(row).toHaveLength(6);
+        expect(row[3].box[1]).toBeGreaterThanOrEqual(row[0].box[1] + row[0].box[3]);
+        for (const item of row) {
+          expect(item.size).toBeGreaterThanOrEqual(20);
+          expect(item.scale).toBeGreaterThanOrEqual(0.85);
+          expect(item.margin).toBeGreaterThanOrEqual(-0.5);
+        }
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+    60_000,
+  );
+
   it.each(['bi', 'ja'])(
     'six stations fit with a 12 percent wider stand-in and keep their places in %s',
     async (lang) => {
@@ -394,23 +475,35 @@ describe.skipIf(!BROWSERS).each([
       });
       const rows = async () => {
         const result = [];
-        for (const width of [320, 360, 390]) {
-          await page.setViewportSize({ width, height: PHONE.viewport.height });
-          const row = await page.evaluate(stationRow);
-          expect(row).toHaveLength(6);
-          expect(row[1].name).toBe(lang === 'bi' ? 'SRS Study Room' : 'SRS学習室');
-          for (const item of row) {
-            const message = `${width}px ${JSON.stringify(item)}`;
-            const [x, y, w] = item.box;
-            expect(y, message).toBe(row[0].box[1]);
-            expect(x, message).toBeGreaterThanOrEqual(0);
-            expect(x + w, message).toBeLessThanOrEqual(width);
-            expect(w, message).toBeGreaterThanOrEqual(44);
-            expect(item.width, message).toBeGreaterThan(0);
-            expect(item.margin, message).toBeGreaterThanOrEqual(-0.5);
-            expect(item.spread, message).toBeLessThan(item.line / 2);
+        for (const percent of [100, 150, 200]) {
+          await page.evaluate((value) => {
+            document.documentElement.style.fontSize =
+              value === 100 ? '' : `${(16 * value) / 100}px`;
+          }, percent);
+          for (const width of [320, 360, 390, 430]) {
+            await page.setViewportSize({ width, height: PHONE.viewport.height });
+            const row = await page.evaluate(stationRow);
+            expect(row).toHaveLength(6);
+            expect(row[1].name).toBe(lang === 'bi' ? 'SRS Study Room' : 'SRS学習室');
+            if (percent > 100)
+              expect(row[3].box[1]).toBeGreaterThanOrEqual(row[0].box[1] + row[0].box[3]);
+            for (const [i, item] of row.entries()) {
+              const message = `${width}px at ${percent}% ${JSON.stringify(item)}`;
+              const [x, y, w, h] = item.box;
+              expect(y, message).toBe(row[percent === 100 || i < 3 ? 0 : 3].box[1]);
+              expect(x, message).toBeGreaterThanOrEqual(0);
+              expect(x + w, message).toBeLessThanOrEqual(width);
+              expect(w, message).toBeGreaterThanOrEqual(44);
+              expect(h, message).toBeGreaterThanOrEqual(44);
+              expect(item.scale, message).toBeGreaterThanOrEqual(0.85);
+              expect(item.size, message).toBeGreaterThanOrEqual(percent === 100 ? 11 : 20);
+              expect(item.size, message).toBe(row[0].size);
+              expect(item.width, message).toBeGreaterThan(0);
+              expect(item.margin, message).toBeGreaterThanOrEqual(-0.5);
+              expect(item.spread, message).toBeLessThan(item.line / 2);
+            }
+            result.push(row);
           }
-          result.push(row);
         }
         return result;
       };

@@ -604,14 +604,39 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1em !important; }
 }
 
-/* Measure one unbroken name, even when the local serif is missing or SRS and 学習室 use
-   different faces. The button owns the space. Only the ink can narrow to fit it. */
+/* Size the row from the available space and the learner's type setting, before
+   either face loads. One line per name, even when SRS and 学習室 use different faces. */
 @media (width < 900px) {
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs {
+    container: stations / inline-size;
+    /* At this step one line is one station em. Unlike em, it grows with mobile text adjustment too. */
+    font-size: .875rem !important; line-height: 1 !important;
+  }
+  html:not([data-layout='places']) body:not(.zen) #primary-tabs > .primary-tab > .station-node {
+    width: 1.3334lh !important; height: 1.3334lh !important;
+  }
   html:not([data-layout='places']) body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
     flex: none !important; box-sizing: content-box !important; width: max-content !important; max-width: none !important;
-    height: 1.2em !important; line-height: 1.2em !important;
+    height: 1lh !important; line-height: 1.2 !important;
     white-space: nowrap !important; text-wrap: nowrap !important; overflow-wrap: normal !important;
     transform: var(--station-fit, none) !important;
+  }
+  /* Five 44px neighbours and two pixels of clearance leave the long name
+     at least 7.7em at this step. Even Shippori needs only 8.66em before fitting. */
+  html:not([data-layout='places']) body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+    font-size: clamp(11px, calc((100cqi - 222px) / 7.7), 1em) !important;
+  }
+  /* Below 22 station em, make two aligned rows of three.
+     The wide middle column holds Study Room and Words. Keep one step for all six. */
+  @container stations (width < 22lh) {
+    body:not(.zen) #primary-tabs > .primary-tab:not([hidden]) { flex: 1 1 23% !important; }
+    body:not(.zen) #primary-tabs > :is(#tab-study-room, #tab-words) { flex-basis: 54% !important; }
+    html:not([data-layout='places']) body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label {
+      font-size: clamp(11px, 6.6cqi, 1em) !important;
+      /* The button's line is 1.2 times its adjusted type. Apply that adjustment
+         once to the type, without doubling the column's cap as well. */
+      font-size: clamp(11px, calc(6.6cqi * (1.2em / 1lh)), 1em) !important;
+    }
   }
 }
 

@@ -150,7 +150,7 @@
           const transforms = labels.map((label) => {
             const room = label.parentElement.clientWidth - 2;
             const width = label.offsetWidth;
-            return room > 0 && width > room ? `scaleX(${room / width})` : '';
+            return room > 0 && width > room ? `scaleX(${Math.max(0.85, room / width)})` : '';
           });
           labels.forEach((label, i) => label.style.setProperty('--station-fit', transforms[i]));
         });
@@ -166,8 +166,15 @@
             fit.observe(label);
           }
         }
-        phone.addEventListener('change', watchStations);
-        new MutationObserver(watchStations).observe(document.getElementById('app'), { childList: true });
+        function start() {
+          const app = document.getElementById('app');
+          if (!app) return;
+          phone.addEventListener('change', watchStations);
+          new MutationObserver(watchStations).observe(app, { childList: true });
+          watchStations();
+        }
+        if (document.getElementById('app')) start();
+        else document.addEventListener('DOMContentLoaded', start, { once: true });
       })();
     </script>
     <script defer src="reference-core.js"></script>
