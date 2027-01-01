@@ -383,6 +383,51 @@ describe('two copies of one book that grew apart', () => {
       counted(b, first(b, { text })),
     );
 
+  it('only trusts whole counts up to a million beyond this browser', () => {
+    const here = says(base, '雨。');
+    const limit = here.count! + 1_000_000;
+    const id = base.pages[0]!.id;
+    for (const count of [1e21, -1, 2.5, limit + 1, '9', null, limit]) {
+      const s = shelf({ [KEY]: JSON.stringify(here) });
+      const copy = { ...base, count, changed: { [id]: count } } as Book;
+      const t = take(s, copy, 1);
+      const valid = count === limit;
+      expect([t.count, t.changed?.[id], t.pages[0]!.text, asideIn(s.all)]).toEqual(
+        valid
+          ? [limit, limit, '雨でした。', ['雨。']]
+          : [here.count, here.changed![id], '雨。', ['雨でした。']],
+      );
+    }
+  });
+
+  it('keeps local words on reopening when counts tie even if one page lacks a count', () => {
+    const copy = says(base, '雪。');
+    const here = { ...base, count: copy.count!, changed: {} };
+    const s = shelf({ [KEY]: JSON.stringify(here) });
+    const t = take(s, copy, 1);
+    expect([t.pages[0]!.text, asideIn(s.all)]).toEqual(['雨でした。', ['雪。']]);
+  });
+
+  it('keeps the whole try with its correction and its place, even among drafts', () => {
+    const looked = receive(written(TEXT).page, TEXT, pass(TEXT, ANSWER)!.reply)!;
+    const [one, two] = looked.looks;
+    const tried = { ...one!, tries: ['猫でした'] };
+    const here = counted(emptyBook(), { ...base, pages: [{ ...looked, looks: [tried] }] });
+    for (const other of [
+      { ...two!, tries: ['猫でしたら'] },
+      { ...tried, at: tried.at + 1 },
+      { ...tried, better: '猫です' },
+      { ...tried, tries: ['猫でしたら'] },
+      { ...tried, tries: [], again: { line: '猫でした', also: null } },
+    ]) {
+      const s = shelf({ [KEY]: JSON.stringify(here) });
+      const page = { ...looked, looks: [], more: [other] };
+      layAside(s, [page]);
+      take(s, counted(here, put(here, page)), 1);
+      expect(parse(s.get(`${KEY}.unread.2`))?.pages[0]?.looks).toEqual([tried]);
+    }
+  });
+
   it.each([
     ['the count is higher in the copy', base, says(base, '雪。'), '雪。', '雨でした。'],
     ['only this browser’s book has a count', says(base, '雪。'), base, '雪。', '雨でした。'],
@@ -758,6 +803,103 @@ describe('the page itself, as it asks and as it speaks', () => {
     Object.keys(all).flatMap((k) => (k === KEY ? [] : lastIn(all[k])));
   const LONG = '今日は友だちと海へ行きました。';
   const SHORT = '海は青かった。';
+
+  it(
+    'ignores an impossible count on opening and never reloads twice in one visit',
+    async () => {
+      const from = { ...book, count: 1e21, changed: { now: 1e21 } };
+      const one = await start(() => reply(false), { from });
+      const back = (): void => {
+        for (let i = 0; i < 3; i += 1) one.fire('visibilitychange');
+      };
+      back();
+      expect(one.reloads()).toBe(0);
+      one.type(SHORT);
+      expect(parse(one.s.get(KEY))).toMatchObject({ count: 1, changed: { now: 1 } });
+      lay(one.s, { ...book, count: 2, changed: { now: 2 } });
+      back();
+      expect(one.reloads()).toBe(1);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a page written by an older app between typing and leaving',
+    async () => {
+      for (const countedBefore of [true, false]) {
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { file });
+        one.type('朝');
+        const before = countedBefore ? parse(one.s.get(KEY))! : book;
+        lay(one.s, put(before, { ...o.page, text: LONG }));
+        await one.pause();
+        expect(file.raw).toBeNull();
+        one.type(SHORT);
+        one.fire('pagehide');
+        expect([lastIn(one.s.all[KEY]), asideIn(one.s.all)]).toEqual([SHORT, [LONG]]);
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    'leaves an uncounted backup in place on exit and on a save without typing',
+    async () => {
+      const one = await start(() => reply(false));
+      const fresh = put(book, { ...o.page, text: LONG });
+      lay(one.s, fresh);
+      one.fire('pagehide');
+      expect(lastIn(one.s.all[KEY])).toBe(LONG);
+      expect(asideIn(one.s.all)).toContain('晴れました。');
+      await one.mark('no page');
+      expect([one.field().value, lastIn(one.s.all[KEY])]).toEqual([LONG, LONG]);
+      expect(asideIn(one.s.all)).toContain('晴れました。');
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps both versions if an older app saves last and the page just closes',
+    async () => {
+      const one = await start(() => reply(false));
+      one.type(SHORT);
+      lay(one.s, put(parse(one.s.get(KEY))!, { ...o.page, text: LONG }));
+      one.fire('pagehide');
+      one.fire('pagehide');
+      expect([lastIn(one.s.all[KEY]), asideIn(one.s.all)]).toEqual([LONG, [SHORT]]);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps a newer page from the file when an older app changes a different day',
+    async () => {
+      const copy = counted(book, put(book, { ...o.page, text: LONG }));
+      const file: File = { raw: JSON.stringify(copy), helper: 'there' };
+      const one = await start(() => reply(false), { file });
+      expect(one.field().value).toBe(LONG);
+      const other = { ...book.pages[0]!, text: SHORT };
+      lay(one.s, put(book, other));
+      await one.mark('no page');
+      await one.pause();
+      for (const raw of [one.s.get(KEY), file.raw])
+        expect(parse(raw)?.pages.map((p) => p.text)).toEqual([SHORT, TEXTS[1], LONG]);
+    },
+    SLOW,
+  );
+
+  it(
+    'finishing an older page never replaces another window’s later words',
+    async () => {
+      const one = await start(() => reply(false));
+      one.type(SHORT);
+      lay(one.s, put(parse(one.s.get(KEY))!, { ...o.page, text: LONG }));
+      await one.press('That’s it for today');
+      expect(lastIn(one.s.all[KEY])).toBe(LONG);
+      expect(asideIn(one.s.all)).toContain(SHORT);
+    },
+    SLOW,
+  );
 
   it.each([
     ['the page is closed at once', 'there', false],

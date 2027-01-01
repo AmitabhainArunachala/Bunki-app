@@ -11,8 +11,8 @@ import { follow, helper, say, send } from './line';
 /** What lies on the desk right now. Only the book is kept; the rest is gone when the page closes. */
 interface Desk {
   book: Book;
-  /** the count of the book in this browser when this window last read or wrote it */
-  seen: number;
+  /** Exact last read or write. An older app may change words without changing the count. */
+  seen: string | null;
   /** pages from another copy of the book that should be laid aside and found no room */
   owed: Page[];
   page: Page;
@@ -30,7 +30,7 @@ interface Desk {
 }
 
 export const desk = {
-  seen: 0,
+  seen: null,
   owed: [],
   reading: null,
   chosen: null,
@@ -89,15 +89,14 @@ export const now = (): When => ({ at: clock().getTime(), day: s.dayOf(clock()) }
 
 let sending = 0;
 
-/** The count in a saved book. No other stands in it, and in somebody's words the quotes look different. */
-export const countIn = (raw: string | null): number =>
-  Number(/"count":(\d+)/u.exec(raw ?? '')?.[1] ?? 0);
+/** Keep the starting point of unsaved edits across retries when the browser is full. */
+let unsaved: Book | null = null;
 
 /** The book that another window has saved, or a backup put back, since. Every save and send asks. */
 export function newer(): Book | null {
   try {
     const raw = shelf.get(KEY);
-    return countIn(raw) !== desk.seen ? parse(raw) : null;
+    return raw !== desk.seen ? parse(raw, desk.book.count ?? 0) : null;
   } catch {
     return null; // a browser that can't be asked doesn't stop anybody from saving
   }
@@ -111,14 +110,16 @@ export function keep(next: Book): void {
   const there = newer();
   const on = next.pages.find((p) => p.id === desk.page.id);
   let owed: Page[] = [];
+  unsaved ??= desk.book;
   desk.book = counted(desk.book, next, there?.count);
   try {
-    const both = there && take(shelf, desk.book, Date.now(), owed);
+    const both =
+      there && take(shelf, desk.book, Date.now(), owed, { screen: unsaved, stored: desk.seen });
     if (owed.length > 0) throw new Error('no room for the page that gives way');
     const book = both ? counted(there, both) : desk.book;
-    lay(shelf, book);
+    desk.seen = lay(shelf, book);
     desk.book = book;
-    desk.seen = book.count ?? 0;
+    unsaved = null;
     saved.textContent = '残しました · kept on this device';
     // the other window's words may lie on the desk now, and the rest of this very press go over them
     const came = book.pages.filter((p) => p.id === on?.id && p.text !== on.text);
@@ -138,13 +139,19 @@ export function keep(next: Book): void {
 }
 
 /** Whether all that lies on the desk lies in this browser too. */
-export const isKept = (): boolean => (desk.book.count ?? 0) === desk.seen;
+export const isKept = (): boolean => unsaved === null;
 
 /** The page is left. What another window has saved since isn't written over. */
 export function leave(): void {
-  if (newer()) return isKept() ? undefined : keep(desk.book);
-  lay(shelf, desk.book);
-  desk.seen = desk.book.count ?? 0;
+  if (!isKept()) return keep(desk.book);
+  const there = newer();
+  if (there) {
+    // A legacy writer or an imported backup didn't set aside our version for us.
+    if ((there.count ?? 0) <= (desk.book.count ?? 0))
+      desk.owed.push(...layAside(shelf, desk.book.pages, there));
+    return;
+  }
+  desk.seen = lay(shelf, desk.book);
 }
 
 export function keepPage(page: Page): void {

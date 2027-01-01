@@ -9,7 +9,6 @@ import type { Encounter, Look, Page, Reply, Told } from '../types';
 import { pass, passClose, passVerdict } from '../wall';
 import {
   clock,
-  countIn,
   desk,
   draw,
   isKept,
@@ -1171,16 +1170,25 @@ function wayBack(): HTMLElement | null {
   );
 }
 
+/** The history entry survives a reload. The flag also covers a reload that stalls. */
+let reloading = false;
+function reloadOnce(): void {
+  if (reloading || window.history?.state?.journalReloaded) return;
+  reloading = true;
+  window.history?.replaceState({ ...window.history.state, journalReloaded: true }, '');
+  location.reload();
+}
+
 /**
  * Somebody comes back to the page. By now another window may have saved a newer book, or the helper
  * may be there. Every letter is kept already.
  */
 function lookAgain(): void {
   if (document.visibilityState !== 'visible') return;
-  if (newer()) return isKept() ? location.reload() : keep(desk.book);
+  if (newer()) return isKept() ? reloadOnce() : keep(desk.book);
   if (helper.here) return;
   void fetchCopy().then(() => {
-    if (helper.here) location.reload();
+    if (helper.here && isKept()) reloadOnce();
   });
 }
 
@@ -1190,7 +1198,7 @@ function lookAgain(): void {
  */
 const alone = (): Promise<(() => void) | false> =>
   new Promise((free, fail) => {
-    desk.seen = countIn(shelf.get(KEY));
+    desk.seen = shelf.get(KEY);
     let late = false;
     window.setTimeout(() => fail((late = true)), 5000);
     const hold = (lock: Lock | null): Promise<void> | undefined => {

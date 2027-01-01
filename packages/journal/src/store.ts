@@ -38,11 +38,26 @@ function filled(b: Book): Book {
 
 const FRESH = { hintEn: '', point: 'other', again: null, stands: false } as const;
 
-export function parse(raw: string | null): Book | null {
+/** A bad count must not give either a book or one of its pages priority. */
+function checked(book: Book, known: number): Book {
+  const valid = (n: number, limit: number): boolean =>
+    Number.isSafeInteger(n) && n >= 0 && n <= limit;
+  const { count, changed, ...rest } = book;
+  // An early build used a number called changed for something unrelated.
+  if (count === undefined && typeof changed !== 'object') return book;
+  if (count === undefined || !valid(count, known + 1_000_000)) return rest;
+  if (!changed) return book;
+  const entries = Object.entries(changed).filter(([, n]) => valid(n, count));
+  return { ...book, changed: Object.fromEntries(entries) };
+}
+
+export function parse(raw: string | null, known?: number): Book | null {
   if (raw === null) return null;
   try {
     const v: unknown = JSON.parse(raw);
-    return isBook(v) ? filled(v) : null;
+    if (!isBook(v)) return null;
+    // A file fetched before opening is checked against the browser's count in take.
+    return filled(known === undefined ? v : checked(v, known));
   } catch {
     return null;
   }
@@ -50,12 +65,14 @@ export function parse(raw: string | null): Book | null {
 
 const marked = (b: Book): string[] => b.pages.flatMap((p) => (p.care ? p.id : []));
 
-/** What somebody typed on a page: the text, the tries on its corrections, the lines of its own. */
-const typed = (p: Page): string[][] => [
-  [p.text],
-  [...p.looks, ...p.more].flatMap((l) => (l.again ? [...l.tries, l.again.line] : l.tries)),
-  (p.ownLines ?? []).map((l) => l.ja),
-];
+/** A try belongs to one correction, even when it moves from more to looks. */
+const attempts = (p: Page) =>
+  [...p.looks, ...p.more].flatMap(({ at, quote, better, tries = [], again }) => [
+    ...tries.map((line, i) => ({ at, quote, better, line, i })),
+    ...(again ? [{ at, quote, better, line: again.line, i: -1 }] : []),
+  ]);
+const typed = (p?: Page): unknown[] =>
+  p ? [p.text, attempts(p), (p.ownLines ?? []).map((l) => l.ja)] : ['', [], []];
 export const alike = (a: unknown, b: unknown): boolean =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 /** The same page but for the question over it, which changes each time the page is only opened. */
@@ -76,7 +93,7 @@ export function counted(was: Book, now: Book, there = 0): Book {
   for (const p of now.pages) {
     const o = old.get(p.id);
     if (noted.has(p.id) || !o || !still(o, p))
-      changed[p.id] = (alike(o ? typed(o) : [[''], [], []], typed(p)) ? own : top) + 1;
+      changed[p.id] = (alike(typed(o), typed(p)) ? own : top) + 1;
   }
   return { ...now, count: top + 1, changed };
 }
@@ -89,16 +106,39 @@ function withLines(p: Page, other: Page): Page {
   return { ...p, ownLines: [...own, ...(other.ownLines ?? []).filter((l) => !has(l))] };
 }
 
+/** Before an edit, the book on screen may already include newer pages from the helper. */
+interface Before {
+  screen: Book;
+  stored: string | null;
+}
+
 /**
  * Two copies of a book become one, page by page. Of a page that both have, the one saved later goes
  * on; where the counts are equal, as on every page from before they were kept, this browser's own.
  */
-function join(here: Book, copy: Book): Book {
+function join(here: Book, copy: Book, before?: Before): Book {
   const at = (b: Book, id: string): number => b.changed?.[id] ?? 0;
   const mine = new Map(here.pages.map((p) => [p.id, p]));
   const theirs = new Map(copy.pages.map((p) => [p.id, p]));
-  const wins = (id: string): boolean =>
-    theirs.has(id) && (!mine.has(id) || at(copy, id) > at(here, id));
+  const was = new Map(before?.screen.pages.map((p) => [p.id, p]));
+  const seen = new Map(parse(before?.stored ?? null)?.pages.map((p) => [p.id, p]));
+  const wins = (id: string): boolean => {
+    const local = mine.get(id);
+    const incoming = theirs.get(id);
+    if (!incoming || !local) return !!incoming;
+    // Compare each page with its own starting point. Only fresh typing here may
+    // replace words another window changed, never just finishing the older page.
+    if (local.text !== incoming.text) {
+      if (before)
+        return incoming.text !== (was.get(id)?.text ?? '') || local.text === seen.get(id)?.text;
+      if (here.count === copy.count) return false;
+    }
+    if (before && !alike(typed(local), typed(incoming)))
+      return (
+        !alike(typed(was.get(id)), typed(incoming)) || alike(typed(seen.get(id)), typed(local))
+      );
+    return at(copy, id) > at(here, id);
+  };
   const all = [...here.pages, ...copy.pages.filter((p) => !mine.has(p.id))].map((p) => {
     const other = theirs.get(p.id) ?? p;
     return wins(p.id) ? withLines(other, p) : withLines(p, other);
@@ -126,16 +166,28 @@ function join(here: Book, copy: Book): Book {
   };
 }
 
-/** Whether all that was typed on the other page stands on this one, as it is or as a beginning. */
-const covers = (p: Page, other: Page): boolean =>
-  typed(other).every((all, i) => all.every((w) => typed(p)[i]?.some((x) => x.startsWith(w))));
+/** The page can grow, but a finished try or lesson line has to be there in full. */
+function covers(p: Page, other: Page): boolean {
+  if (p === other) return true;
+  const kept = attempts(p);
+  return (
+    p.text.startsWith(other.text) &&
+    attempts(other).every((t) => kept.some((k) => alike(k, t))) &&
+    (other.ownLines ?? []).every((l) =>
+      p.ownLines?.some((k) => k.target === l.target && k.ja === l.ja),
+    )
+  );
+}
 
 /**
  * Lays pages aside, each state of them once and as a small book of its own. Gives back those for
  * which there's no room, with some to spare: the book that goes on must not be the one that lacks it.
  */
-export const layAside = (shelf: Shelf, pages: Page[]): Page[] =>
-  pages.filter((page) => {
+export function layAside(shelf: Shelf, pages: Page[], kept?: Book): Page[] {
+  const on = new Map(kept?.pages.map((p) => [p.id, p]));
+  return pages.filter((page) => {
+    const winner = on.get(page.id);
+    if (winner && covers(winner, page)) return false;
     const held = laidAside(shelf).flatMap((raw) => parse(raw)?.pages ?? []);
     if (held.some((p) => p.id === page.id && covers(p, page))) return false;
     let n = 1;
@@ -148,6 +200,7 @@ export const layAside = (shelf: Shelf, pages: Page[]): Page[] =>
       return true;
     }
   });
+}
 
 /**
  * Opens the book. What can't be read is laid aside under a key of its own and never written over.
@@ -155,11 +208,18 @@ export const layAside = (shelf: Shelf, pages: Page[]): Page[] =>
  * lines of a page's own from either, and a page that loses words by it is laid aside. Those that
  * found no room are added to `owed`.
  */
-export function take(shelf: Shelf, copy: Book | null, now: number, owed: Page[] = []): Book {
+export function take(
+  shelf: Shelf,
+  copy: Book | null,
+  now: number,
+  owed: Page[] = [],
+  before?: Before,
+): Book {
   const raw = shelf.get(KEY);
-  const here = parse(raw);
+  const here = parse(raw, before?.screen.count ?? 0);
+  if (copy && !before) copy = checked(copy, here?.count ?? 0);
   if (raw !== null && here === null) shelf.set(`${KEY}.unread.${now}`, raw);
-  const book = here && copy ? join(here, copy) : (here ?? copy ?? emptyBook());
+  const book = here && copy ? join(here, copy, before) : (here ?? copy ?? emptyBook());
   const both = [here, copy].filter((b) => b !== null);
   const pages = both.flatMap((b) => b.pages);
   const held = marksIn(shelf.get(MARKS));
@@ -170,9 +230,7 @@ export function take(shelf: Shelf, copy: Book | null, now: number, owed: Page[] 
   } catch {
     // the browser is full: the marks still hold as long as the book is open
   }
-  const on = new Map(book.pages.map((p) => [p.id, p]));
-  const lost = pages.filter((p) => !covers(on.get(p.id) ?? p, p));
-  owed.push(...layAside(shelf, lost));
+  owed.push(...layAside(shelf, pages, book));
   const late = new Set(pages.flatMap((p) => (ids.has(p.id) && (!p.care || p.ahead) ? p.id : [])));
   return late.size > 0 ? mark(book, late, pages) : book;
 }
@@ -203,9 +261,11 @@ function laidAside(shelf: Shelf): string[] {
   }
 }
 
-export function lay(shelf: Shelf, book: Book): void {
-  shelf.set(KEY, JSON.stringify(book));
+export function lay(shelf: Shelf, book: Book): string {
+  const raw = JSON.stringify(book);
+  shelf.set(KEY, raw);
   const held = marksIn(shelf.get(MARKS));
   const fresh = marked(book).filter((id) => !held.includes(id));
   if (fresh.length > 0) shelf.set(MARKS, JSON.stringify([...held, ...fresh]));
+  return raw;
 }
