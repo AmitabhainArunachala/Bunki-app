@@ -11726,12 +11726,8 @@ function sayPlaced(node, label, result, { saved = null, keep = null } = {}) {
     : tx(`「${shown}」を${where}に保存しました`, `Saved ${shown} in ${en}`), [tx('元に戻す', 'Undo'), undo]);
 }
 
-/* SAVE · THE ONE CHOOSER (pass 2, P2-2: "one chooser, one look"). One component, built here, wherever a Save asks where
- * a word goes: in its box, in the article bar's drawer, in a page's or a row's menu, beside the box on a wide window, and
- * in the long press's strip. Its head names the act ("Save 自動車 to") with the word's own quiet acts (Copy) apart from
- * the places, at its right; then the places as one list: Review first with its seal 復, its one line of explanation and
- * its count, then his lists the one he used last first (five, then "More lists · N"), each with its count, then New
- * list…, which asks the name and saves there in the same act. The ids of each place follow where it stands. */
+/* SAVE · The menu and long-press strip share one chooser. Review comes first, then recent lists and
+ * New list. Choosing a place saves the word there. Keep the word still while the write is pending. */
 const CHOOSER_IDS = {
   menu: { title: 'vocabulary-list-title', review: 'mini-review', more: 'save-chooser-more', fresh: 'vocabulary-list-new',
     field: 'vocabulary-list-name', create: 'vocabulary-list-create', listClass: '' },
@@ -11769,8 +11765,11 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   const places = el('div', 'save-chooser-places');
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
-  const what = el('p', 'save-chooser-what', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
-    'Every saved word becomes a card. A list is one more place for it.'));
+  const what = el('p', 'save-chooser-what');
+  const progress = el('span', 'save-chooser-progress');
+  progress.setAttribute('role', 'status');
+  what.append(progress, el('span', '', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
+    'Every saved word becomes a card. A list is one more place for it.')));
   what.id = `${ids.title}-what`;
   places.setAttribute('aria-describedby', what.id);
   head.append(what);
@@ -11869,7 +11868,6 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
-  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
@@ -11877,9 +11875,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     paint(busy, status = 'ok') {
       for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
-      clearTimeout(timer);
+      progress.textContent = busy ? tx('保存しています…', 'Saving…') : '';
       notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
-      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -13898,7 +13895,7 @@ async function restoreKept(node, label, took) {
     : tx('元に戻しました', 'Undone'));
   return true;
 }
-/** One list transaction for the strip and Save ▾'s menu. A new bundled reader word is captured with its list membership. */
+/** One list transaction for the strip and Save ▾'s menu. A first save includes the card and its list. */
 async function writeListMembership(node, label, listName, on) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return 'held';
@@ -13907,14 +13904,14 @@ async function writeListMembership(node, label, listName, on) {
   const same = sameItem(node);
   const neutral = on && bundledReaderListWord(node);
   const firstSave = on && !S.taken.some(same);
-  if (firstSave && !neutral) {
-    const kept = await keepWord(node, label);
-    if (!allowed()) return 'held';
-    if (kept.status === 'held') return 'held';
-    if (kept.status === 'failed') return 'capture-failed';
-  }
+  const key = srsKey(node.t, node.id);
+  if (firstSave && capturePending.has(key)) return 'capture-failed';
+  if (firstSave) capturePending.add(key);
+  const epoch = recordEpoch;
   let saved;
   try {
+    const context = firstSave && node.sourceContext ? await captureSourceContext(node) : null;
+    if (!recordWritable(epoch) || !allowed()) return 'not-writable';
     saved = await commitStorePatch((latest) => {
       if (!allowed()) throw new Error('personal-capture-not-allowed');
       const lists = { ...latest.lists };
@@ -13926,30 +13923,27 @@ async function writeListMembership(node, label, listName, on) {
       }
       let item = latest.taken.find(same);
       let patch = {};
-      if (neutral && !item) {
-        if (!bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
-        if (wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
+      if (firstSave && !item) {
+        if (neutral && !bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
+        if (node.t === 'word' && wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
         // M6 · on a list it is a card at once as well: the list is one more place for it, not a waiting room
-        patch = captureStorePatch(latest, node, label, Date.now(), null, { start: true });
+        patch = captureStorePatch(latest, node, label, Date.now(), context, { start: !personalHost, doorReading: !neutral });
         item = patch.taken.at(-1);
       } else {
         if (!item) throw new Error('captured-item-no-longer-available');
         if (node.t === 'word' && wordCaptureState(node, latest) !== 'taken') throw new Error('word-identity-conflict');
       }
-      setOwnRecordValue(lists, listName, members.some(same) ? members : [...members,
-        { t: node.t, id: node.id, label, kind: NODE_KIND[node.t]?.[0], kindEn: NODE_KIND[node.t]?.[1], ts: item.ts,
-          ...(item.sourceContextRef ? { sourceContextRef: item.sourceContextRef } : {}) }]);
-      // SAVE · the record remembers when he last put a word on this list: the chooser offers his recent lists first
+      if (!members.some(same)) setOwnRecordValue(lists, listName, [...members, listRowFor(node, label, item)]);
+      // Use the same write to remember the order of recent lists.
       const memory = saveMemoryWritable() ? withListUsed(latest.saveMemory, listName, Date.now()) : null;
       return { ...patch, lists, ...(memory ? { saveMemory: memory } : {}) };
     });
   } catch { saved = false; }
+  finally { if (firstSave) capturePending.delete(key); }
   if (!allowed()) return 'held';
-  // A separate keep can succeed even if its list write failed. Bundled saves commit both together.
-  if (neutral ? saved : firstSave) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
-  // When the page closes, redraw the room for either durable change.
-  if (S.stack.length && (saved || (firstSave && !neutral))) S.roomStale = true;
-  if (!saved) return neutral ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (!saved) return firstSave ? 'capture-failed' : on ? 'list-failed' : 'remove-failed';
+  if (firstSave || neutral) refreshWordSaveControls(node, label, { refreshSheet: firstSave });
+  if (S.stack.length) S.roomStale = true;
   return 'ok';
 }
 
@@ -29161,17 +29155,17 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   if (deepWords) patch.deepWords = deepWords;
   return patch;
 }
+async function captureSourceContext(node) {
+  const context = await contextFromTeacherNode(node);
+  const resolved = await resolveTeacherSource(context);
+  const article = (resolved.capture || resolved.publisher)?.candidate.article;
+  return article ? teacherContextModule.sourceSentenceContext(context, article.body.text) : context;
+}
 async function commitCapture(node, label, now = Date.now(), options = {}) {
   const epoch = recordEpoch;
   if (!recordWritable(epoch)) return false;
   try {
-    let context = null;
-    if (node.sourceContext) {
-      context = await contextFromTeacherNode(node);
-      const resolved = await resolveTeacherSource(context);
-      const article = (resolved.capture || resolved.publisher)?.candidate.article;
-      if (article) context = await teacherContextModule.sourceSentenceContext(context, article.body.text);
-    }
+    const context = node.sourceContext ? await captureSourceContext(node) : null;
     if (!recordWritable(epoch)) return false;
     return await commitStorePatch((latest) => {
       const patch = captureStorePatch(latest, node, label, now, context, options);
@@ -31735,21 +31729,25 @@ async function commitReviewAction(rv, item, produce, advance, report = null) {
     };
     let saved;
     if (report) {
-      // the publication outcome, for the shared answer admission: a lost acknowledgment is not a refusal (review hooks)
+      // Keep a lost acknowledgment distinct from a refusal.
       const result = await commitStorePatchOutcome(producer);
       Object.assign(report, { outcome: result.outcome, reason: result.reason });
       saved = result.outcome === 'published' && result.acknowledged;
     } else saved = await commitStorePatch(producer);
+    if (!saved && failure?.code === 'producer-declined' && ['undo-grade', 'undo-rest'].includes(failure.reason)) {
+      if (recordReady(epoch) && S.review === rv && S.view === 'review') showReaderToast(failure.reason === 'undo-grade'
+        ? tx('このカードには新しい答えがあるので、前の答えは取り消せません。', 'This card has a newer answer, so you can’t undo the earlier one.')
+        : tx('カードを休ませる設定が変わったので、元に戻せません。', 'You can’t undo this rest because the card has changed.'));
+      return false;
+    }
     if (!saved && failure && item?.t === 'question' && S.review === rv) rv.questionError = assessmentQuestionError();
     if (!saved && failure && S.review === rv && rv.ix === ix && rv.queue[ix] === item &&
-        item.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
+        item?.t === 'sentence' && sentencePracticeModule.selectSentencePractice(S.sentencePractice, item.id)?.plan.kind === 'kanji-reading')
       rv.sentenceSourceError = sentencePracticeError(failure);
     if (!saved || !recordReady(epoch) || S.review !== rv || rv.ix !== ix || rv.queue[ix] !== item) return false;
     advance?.();
     if (S.review === rv && !S.focus) {
-      // A real advance moves the sitting on and mints its next attempt. Same-card feedback
-      // (a question or sentence response checked before any grade) keeps this attempt, its
-      // locked prompt and its verified response; only the ephemeral record is refreshed.
+      // Same-card feedback keeps the attempt, locked prompt and verified response.
       if (rv.ix !== ix || rv.queue[rv.ix] !== item) {
         rv.sentenceSourceError = '';
         rv.sentenceSourceChecking = false;
@@ -33938,35 +33936,29 @@ function renderReviewUndo(main, rv) {
     const prevItem = last?.item || rv.queue[previousIndex];
     if (!last || !prevItem) return;
     const key = srsKey(prevItem.t, prevItem.id);
-    // the take-back is built off-side and committed as ONE envelope; only a
-    // durable undo moves the session back — a failed persist keeps the
-    // grade, the history entry, and the glass exactly as they were (P0-4)
+    // Only a durable undo moves the session back (P0-4).
     const now = Date.now();
     return commitReviewAction(rv, rv.queue[rv.ix], (latest) => {
       if (rv.history[rv.history.length - 1] !== last) throw new Error('Review history changed');
       const patch = {};
       if (last.key === 'suspend') {
-      // a rest is taken back whole: wake the card, no schedule was touched
-      if (latest.suspended[key] !== last.afterSuspended) throw new Error('Card rest changed after this action');
+      // Wake the card without rescheduling it.
+      if (latest.suspended[key] !== last.afterSuspended) throw declineWrite('undo-rest');
       const suspended = { ...latest.suspended };
       if (last.prevSuspended === undefined) delete suspended[key];
       else suspended[key] = last.prevSuspended;
       patch.suspended = suspended;
     } else if (last.drill) {
-      // a dojo drill is taken back from the observation ledger, never from
-      // FSRS state — detail 0 files the revocation beside the judgment
+      // Detail 0 revokes the drill observation without changing FSRS.
       patch.obslog = [...(latest.obslog || []), [now, 'dojo', key, 0]];
     } else {
-      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw new Error('Card changed after this grade');
+      if (canonicalRecordJson(latest.srs[key]) !== canonicalRecordJson(last.after)) throw declineWrite('undo-grade');
       const srs = { ...latest.srs };
       if (last.prev === undefined) delete srs[key];
       else srs[key] = last.prev;
       patch.srs = srs;
-      // the log is append-only: an undo never erases the row it takes back —
-      // it files a revocation pointing at it, so history stays whole
-      if (last.logIx != null) {
-        patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
-      }
+      // The log is append-only. Revoke the exact row by index.
+      if (last.logIx != null) patch.revlog = [...(latest.revlog || []), [now, key, 0, last.logIx]];
       const st = last.day && latest.stats?.[last.day];
       if (st) {
         const day = { ...st, n: Math.max(0, (st.n || 0) - 1) };
@@ -37420,7 +37412,7 @@ function settleWordSheetGesture(event) {
       keptPages.delete(hold.node);
       return;
     }
-    refreshWordSheet(hold.node, hold.pending);
+    refreshWordSheet(hold.node, { ...hold.pending, now: true });
   });
 }
 for (const type of ['pointerup', 'pointercancel', 'keyup']) {
@@ -37501,6 +37493,11 @@ function indexWordPlaces(root) {
   return { byKey, byElement };
 }
 function rememberWordPlace(sheet, next, same = new Map()) {
+  const scroll = sheet.scrollTop, active = document.activeElement, keepFocus = sheet.contains(active);
+  // On first arrival Back is still in the same bar. No line or open fold needs indexing.
+  if (!scroll && sheet !== next && (!keepFocus || (active.id === 'sheet-back' &&
+      sheet.dataset.uiContentValue === next.dataset.uiContentValue)) &&
+      !sheet.querySelector('details[open]') && !next.querySelector('details[open]')) return () => 0;
   const before = indexWordPlaces(sheet), after = sheet === next ? before : indexWordPlaces(next);
   const twin = el => {
     const key = before.byElement.get(el);
@@ -37513,11 +37510,9 @@ function rememberWordPlace(sheet, next, same = new Map()) {
     const fresh = twin(fold);
     if (fresh && fresh !== fold) fresh.open = fold.open;
   }
-  const active = document.activeElement;
-  const keepFocus = sheet.contains(active);
   const focus = keepFocus && twin(active);
-  const scroll = sheet.scrollTop;
-  const edge = sheet.getBoundingClientRect().top + sheet.clientTop, bottom = edge + sheet.clientHeight;
+  const bounds = sheet.getBoundingClientRect();
+  const edge = bounds.top + sheet.clientTop, bottom = edge + sheet.clientHeight;
   const isBody = el => el && el !== sheet && !el.closest('.ws-footer-frame,.scale-thread,.sheet-bar');
   const anchor = el => {
     const fresh = twin(el);
@@ -37530,9 +37525,8 @@ function rememberWordPlace(sheet, next, same = new Map()) {
   // Below it, prefer the actual line in view to an arbitrary pixel count.
   let point = keepFocus ? anchor(active) : null;
   if (!point && scroll > 1 && bottom > edge) {
-    const r = sheet.getBoundingClientRect();
     for (const part of [.5, .36, .65, .15, .86]) {
-      let el = document.elementFromPoint(r.left + r.width / 2, edge + (bottom - edge) * part);
+      let el = document.elementFromPoint(bounds.left + bounds.width / 2, edge + (bottom - edge) * part);
       if (!el || !sheet.contains(el)) continue;
       while (el && el !== sheet && !point) { point = anchor(el); el = el.parentElement; }
       if (point) break;
@@ -37547,33 +37541,40 @@ function rememberWordPlace(sheet, next, same = new Map()) {
       if (target?.matches('.sentence-tok, .japanese-lookup-word')) focusProseWord(target, { preventScroll: true });
       else target?.focus({ preventScroll: true });
     }
-    // Resolve after the new frame dimensions and restored disclosures.
-    // No delayed scroll task can pull the learner back after a wheel or Back.
+    // At the top without an anchor there is no offset to restore.
+    if (!point && !scroll && sheet !== next) return 0;
     let top = scroll;
     if (point?.fresh.isConnected && point.fresh.getClientRects().length) {
       const origin = sheet.getBoundingClientRect().top + sheet.clientTop;
       top = sheet.scrollTop + point.fresh.getBoundingClientRect().top - origin - point.top;
     }
     if (Math.abs(top - sheet.scrollTop) > .5) sheet.scrollTop = top;
+    return sheet.scrollTop;
   };
 }
 
-/** The slip a refresh composes again is the mounted one when they differ only in the mounted one's inline style: a fresh
- * slip carries none, and the notes layer measures the mounted slip in place (--pl-edge, --pl-bead). Kept, it does not
- * drop in from the top margin again with every late row of the word's data (the desk moves once, depth.css). */
+// Ignore inline measurements the notes layer added to the mounted slip.
 function sameSlip(was, next) {
   if (was.dataset.slug) return was.dataset.slug === next.dataset.slug;
   if (!was.hasAttribute('style') || next.hasAttribute('style')) return was.isEqualNode(next);
   const bare = was.cloneNode(true);
-  bare.removeAttribute('style');
+  for (const name of ['style', 'data-pl-edge', 'data-thread-pad', 'data-thread-width']) bare.removeAttribute(name);
   return bare.isEqualNode(next);
 }
 
-// Data arrived on the currently mounted word. Compose off-screen with the
-// same builder, retaining the actual dialog, scroll owner and live ratings.
-// Never transfer owners across stack objects, even for identical spellings.
-function refreshMountedWord(sheet, node) {
+// Coalesce by visit. Re-enter the guards at paint: a finger, Back or a modal may have arrived too.
+function refreshMountedWord(sheet, node, now) {
   const mount = wordGlyphMounts.get(sheet);
+  if (!now) {
+    mount.queued ??= requestAnimationFrame(() => {
+      mount.queued = null;
+      if (S.stack.at(-1) !== node) keptPages.delete(node);
+      else if (wordGlyphMounts.get(sheet) === mount && sheet.isConnected) refreshWordSheet(node, { now: true });
+    });
+    return;
+  }
+  if (mount.queued != null) cancelAnimationFrame(mount.queued);
+  mount.queued = null;
   const current = () => sheet.isConnected && document.getElementById('sheet') === sheet &&
     wordGlyphMounts.get(sheet) === mount && S.stack.at(-1) === node;
   const active = document.activeElement;
@@ -37592,17 +37593,13 @@ function refreshMountedWord(sheet, node) {
   const fresh = composePage(node, S.stack, sheet);
   if (!current()) return;
   const same = new Map();
-  // A pressed comparison still owns its deferred room transition. Keep the
-  // exact button only for an unchanged binding. Otherwise retire its proof
-  // and attach the new offer after its own button has reached the live sheet.
+  // A pressed comparison keeps its exact button only for an unchanged binding.
   const oldOffer = sheet.offerComparison, nextOffer = fresh.offerComparison;
   const retainOffer = oldOffer?.accepts(nextOffer);
+  if (sheet.wordMarkup === fresh.wordMarkup && ((!oldOffer && !nextOffer) ||
+      (retainOffer && !(oldOffer.door.hidden && sheet.sheetFrame?.interrupted)))) return;
   if (retainOffer) same.set(nextOffer.door, oldOffer.door);
   const restore = rememberWordPlace(sheet, fresh, same);
-  if (!retainOffer) {
-    oldOffer?.retire();
-    sheet.offerComparison = nextOffer;
-  }
   for (const cls of ['.sheet-bar', '.scale-thread', '.art-entry']) {
     const was = sheet.querySelector(':scope > ' + cls), next = fresh.querySelector(':scope > ' + cls);
     if (was && next && sheet.dataset.uiContentValue === fresh.dataset.uiContentValue &&
@@ -37615,6 +37612,10 @@ function refreshMountedWord(sheet, node) {
   const nextDock = fresh.querySelector(':scope > .ws-footer-frame');
   const foot = dock?.querySelector('[data-word-sheet-footer]');
   const dockScroll = foot?.scrollTop || 0;
+  if (!retainOffer) {
+    oldOffer?.retire();
+    sheet.offerComparison = nextOffer;
+  }
   if (refreshWordFooter(foot, nextDock?.querySelector('[data-word-sheet-footer]'))) same.set(nextDock, dock);
   const retained = new Set(same.values());
   const order = [...fresh.childNodes].map(item => same.get(item) || item);
@@ -37625,6 +37626,7 @@ function refreshMountedWord(sheet, node) {
   if (!current()) return;
   sheet.dataset.uiContentValue = fresh.dataset.uiContentValue;
   sheet.setAttribute('aria-label', fresh.getAttribute('aria-label'));
+  sheet.wordMarkup = fresh.wordMarkup;
   sheet.refreshCaptureNote = fresh.refreshCaptureNote;
   if (sheet.dataset.builtWith != null) sheet.dataset.builtWith = builtWith(node);
   const bar = sheet.querySelector(':scope > .sheet-bar'), thread = sheet.querySelector(':scope > .scale-thread');
@@ -37635,13 +37637,13 @@ function refreshMountedWord(sheet, node) {
   activatePendingLookupReadings(sheet);
   adoptSaveMenuOwner();
   reconcileSheetActionLines(sheet);
-  if (foot?.isConnected && foot.scrollTop !== dockScroll) foot.scrollTop = dockScroll;
-  if (current()) restore();
-  if (current()) node.sheetScroll = sheet.scrollTop;
+  if (dockScroll && foot?.isConnected && foot.scrollTop !== dockScroll) foot.scrollTop = dockScroll;
+  if (!current()) return;
+  const top = restore();
+  if (current()) node.sheetScroll = top;
 }
 
-function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
-  // G1 · a page built ahead and not yet shown is built again with what arrived, at idle
+function refreshWordSheet(node, { actionFocusOverride = null, now = false } = {}) {
   if (pagePrebuilt?.node === node) {
     const anchor = miniAnchor;
     discardPagePrebuilt();
@@ -37664,38 +37666,24 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     pageTransition.done.then(() => refreshWordSheet(node, { actionFocusOverride }));
     return;
   }
-  // Never tear down an active Practice once modal during async WordSheet refreshes;
-  // defer until `bunki-practice-once-closed` fires.
-  if (typeof document !== 'undefined' && document.querySelector('[data-practice-once-modal="true"]')) {
-    deferredWordSheetRefreshNode = node;
-    return;
-  }
-  // An open kanji-world encounter keeps the sheet it was entered from: drawing the sheet again takes its door
-  // away, and the encounter then ends at the learner's next press. The sheet takes what arrived on the return.
-  if (kanjiWorldVisit) {
+  // Practice and the kanji world both need the exact door they opened from.
+  if (kanjiWorldVisit || (typeof document !== 'undefined' && document.querySelector('[data-practice-once-modal="true"]'))) {
     deferredWordSheetRefreshNode = node;
     return;
   }
   const live = document.getElementById('sheet');
-  // A sheet refresh replaces the example token that anchors its popup.
-  // Keep both in place while the learner reads or chooses where to save,
-  // and on the way back to that token, just before its popup stands again.
+  // Keep the popup anchor through Save and through its return.
   if ((standingSlip() && live?.contains(miniAnchor)) || live?.contains(ladderReturning?.anchor ?? null)) {
     deferredWordSheetRefreshNode = node;
     return;
   }
   const activeEl = document.activeElement;
-  const hasOverride = Boolean(
-    actionFocusOverride &&
-      (actionFocusOverride.wordAction ||
-        actionFocusOverride.practiceOnce ||
-        actionFocusOverride.familiarityTap ||
-        actionFocusOverride.draftId),
-  );
+  const hasOverride = actionFocusOverride && (actionFocusOverride.wordAction || actionFocusOverride.practiceOnce ||
+    actionFocusOverride.familiarityTap || actionFocusOverride.draftId);
   if (node.t === 'word' && !S.strokes && !personalHost) {
     // A late row is never permission to reopen a dismissed dialog.
     if (!live?.isConnected || wordGlyphMounts.get(live)?.node !== node) return;
-    if (!hasOverride || live.contains(activeEl)) return refreshMountedWord(live, node);
+    if (!hasOverride || live.contains(activeEl)) return refreshMountedWord(live, node, now || hasOverride);
   }
   S.sheetScrollRestore = live?.scrollTop || 0;
   S.sheetFocus = hasOverride ? null : (activeEl?.id || null);
@@ -42175,10 +42163,9 @@ function composePage(node, path, wordOwner = null) {
       first.focus();
     }
   });
-  // the page's one Sources disclosure stands at its foot, under everything the page drew after its body
+  // Sources stands just before the sticky footer.
   const sources = sheet.querySelector(':scope > .entry-sources');
   if (sources) sheet.append(sources);
-  // keep the sticky WordSheet familiarity/action footer pinned after Sources
   const wordFooter = sheet.querySelector(':scope > [data-word-sheet-footer]');
   if (wordFooter) {
     const dock = el('div', 'ws-footer-frame');
@@ -42186,6 +42173,9 @@ function composePage(node, path, wordOwner = null) {
     sheet.append(dock);
   }
   if (!node.familyExample) enhanceJapaneseProse(sheet);
+  // Compare builder output before live focus, voice marks and measured styles decorate it.
+  if (node.t === 'word') sheet.wordMarkup = JSON.stringify([recordEpoch, node.seq, sheet.innerHTML,
+    ...Array.from(sheet.querySelectorAll('.example'), line => line.wordOrigin)]);
   return sheet;
 }
 
@@ -42206,16 +42196,19 @@ function renderSheet(root, { prebuilt = null } = {}) {
 /** The sheet is still the dialog and its own scroller. Its borders take the pinned
  * bars out of the scrollport. One visit owns the observers, including on a kept page. */
 function mountSheetFrame(sheet, node, bar, thread) {
-  sheet.sheetFrame?.release();
+  sheet.sheetFrame?.release(false);
+  const pins = node.t === 'word' && document.getElementById?.('bunki-prototype-root')?.sheetPins;
+  if (pins && !bar.hasAttribute('data-pl-bar') && bar.querySelector(':scope > .bar-gate')) bar.setAttribute('data-pl-bar', '');
   const footer = sheet.querySelector(':scope > .ws-footer-frame > [data-word-sheet-footer]');
   const controller = new AbortController(), { signal } = controller;
   let resize, pending = 0, follow = null;
   const frame = {
     interrupted: false,
-    release() {
+    release(leaving = true) {
       if (signal.aborted) return;
       sheet.releaseWordPress?.();
-      if (sheet.isConnected && S.stack.includes(node)) node.sheetScroll = sheet.scrollTop;
+      if (leaving && wordGlyphMounts.get(sheet)?.queued != null) keptPages.delete(node);
+      if (leaving && sheet.isConnected && S.stack.includes(node)) node.sheetScroll = sheet.scrollTop;
       controller.abort();
       resize?.disconnect();
       cancelAnimationFrame(pending);
@@ -42242,28 +42235,28 @@ function mountSheetFrame(sheet, node, bar, thread) {
   };
   const measure = () => {
     if (!live()) return;
-    const side = !!thread && getComputedStyle(thread).flexDirection === 'column';
+    const pathStyle = thread && getComputedStyle(thread), side = pathStyle?.flexDirection === 'column';
+    const barBox = bar.getBoundingClientRect(), pathBox = thread?.getBoundingClientRect();
+    const foot = footer?.getBoundingClientRect().height || 0;
+    const vv = window.visualViewport, viewport = document.documentElement;
+    const keys = vv?.scale === 1 ? Math.max(0, viewport.clientHeight - vv.height - vv.offsetTop) : 0;
+    if (thread && node.t === 'word') frame.fits = thread.scrollWidth <= thread.clientWidth;
+    if (pins) pins({ bar, barBox, thread, pathBox, pathStyle, width: viewport.clientWidth });
     sheet.toggleAttribute('data-sheet-side', side);
-    const barHeight = bar.getBoundingClientRect().height;
-    const row = !side && thread ? thread.getBoundingClientRect().height : 0;
-    const vv = window.visualViewport;
-    // Keep pinch zoom native. When the keyboard occludes the layout viewport,
-    // reserve the part below the visible glass for the keys as well.
-    const keys = vv?.scale === 1 ? Math.max(0, document.documentElement.clientHeight - vv.height - vv.offsetTop) : 0;
     set('--sheet-keys', keys);
-    set('--sheet-bar-size', barHeight);
-    set('--sheet-path-size', row);
-    set('--sheet-foot-size', footer?.getBoundingClientRect().height || 0);
+    set('--sheet-bar-size', barBox.height);
+    set('--sheet-path-size', side ? 0 : pathBox?.height || 0);
+    set('--sheet-foot-size', foot);
   };
   const schedule = () => {
     if (pending || !live()) return;
     pending = requestAnimationFrame(() => {
       pending = 0;
       measure();
-      reveal(follow);
+      if (follow) requestAnimationFrame(() => reveal(follow));
     });
   };
-  sheet.setAttribute('data-sheet-frame', '');
+  if (!sheet.hasAttribute?.('data-sheet-frame')) sheet.setAttribute('data-sheet-frame', '');
   measure();
   if (typeof ResizeObserver === 'function') {
     resize = new ResizeObserver(schedule);
@@ -42286,11 +42279,9 @@ function mountSheetFrame(sheet, node, bar, thread) {
   return frame;
 }
 
-/** A mounted page takes its place and the keyboard: where it was scrolled (its own node's place, or the place a
- * re-render or the writing room carried), then the focus a re-render named, the door a deeper page was opened from, or
- * its Close. */
+/** Restore the visit, then hand the keyboard to its door or Close. */
 function mountPageEffects(sheet, node) {
-  // A detached/prebuilt page predates the visit captured by go(). Paint its thread against the actual mounted ancestry.
+  // A prebuilt thread predates the mounted ancestry.
   const oldThread = sheet.querySelector(':scope > .scale-thread'), thread = scaleThread();
   if (oldThread && thread) oldThread.replaceWith(thread);
   else if (thread) sheet.querySelector(':scope > .sheet-bar')?.after(thread);
@@ -42306,23 +42297,18 @@ function mountPageEffects(sheet, node) {
     remountKanjiSheetResources(sheet);
   }
   adoptSaveMenuOwner();
-  // FULL-R1 · and its doors' lines, against the visit standing now (reconcileSheetActionLines)
   reconcileSheetActionLines(sheet);
-  // reading position survives the doors: Back hands a ~2,700px entry its place, never its top (P1, review)
   const savedSheetScroll = node.sheetScroll || 0;
   if (savedSheetScroll && S.sheetScrollRestore == null && !S.strokes) {
     holdRestoredPlace(sheet);
     sheet.scrollTop = savedSheetScroll;
-    // Retry a clamped first layout only. Never rewind a newer scroll or
-    // a different visit, even if Back reused this very DOM element.
+    // Retry a clamped layout only on this untouched visit.
     const actual = sheet.scrollTop;
     if (actual + 1 < savedSheetScroll) requestAnimationFrame(() => {
       if (sheet.isConnected && S.stack.at(-1) === node && sheet.sheetFrame === frame &&
           !frame?.interrupted && sheet.scrollTop === actual) sheet.scrollTop = savedSheetScroll;
     });
   }
-  // The sheet keeps its place across a full re-render: 筆順 carries the
-  // scrollTop it left with and hands it straight back.
   const restore = S.strokes ? S.strokes.sheetScroll : S.sheetScrollRestore;
   if (restore != null) sheet.scrollTop = restore;
   S.sheetScrollRestore = null;
@@ -42363,22 +42349,10 @@ function mountPageEffects(sheet, node) {
         .filter(row => row.dataset.wordGlyphAnchor === actionFocus.wordGlyphAnchor);
       return matches.length === 1 ? matches[0] : null;
     }
-    if (actionFocus.wordAction) {
-      const hit = [...sheet.querySelectorAll('[data-word-action]')].find(
-        (el) => el.dataset?.wordAction === actionFocus.wordAction,
-      );
-      if (hit) return hit;
-    }
-    if (actionFocus.practiceOnce) {
-      const hit = [...sheet.querySelectorAll('[data-practice-once]')].find(
-        (el) => el.dataset?.practiceOnce === actionFocus.practiceOnce,
-      );
-      if (hit) return hit;
-    }
-    if (actionFocus.familiarityTap) {
-      const hit = [...sheet.querySelectorAll('[data-familiarity-tap]')].find(
-        (el) => el.dataset?.familiarityTap === actionFocus.familiarityTap,
-      );
+    for (const [key, selector] of [['wordAction', '[data-word-action]'], ['practiceOnce', '[data-practice-once]'],
+      ['familiarityTap', '[data-familiarity-tap]']]) {
+      if (!actionFocus[key]) continue;
+      const hit = [...sheet.querySelectorAll(selector)].find(el => el.dataset?.[key] === actionFocus[key]);
       if (hit) return hit;
     }
     return null;
@@ -42391,8 +42365,7 @@ function mountPageEffects(sheet, node) {
       mount.pending = null;
       if (wasPending && document.activeElement !== priorFocus && document.activeElement !== document.body) return;
     }
-    // S · the keyboard on a bar's open drawer (a list's name half typed, a box whose change drew the page again and holds
-    // its disabled beat) stays there: the page under it was drawn again, the drawer was not
+    // An open Save drawer keeps the keyboard through a redraw.
     const drawer = document.getElementById('vocabulary-list-popover');
     if (drawer?.classList.contains('is-drawer') && (drawer.contains(document.activeElement) || drawer.querySelector('input:disabled'))) return;
     let target =
@@ -42561,17 +42534,16 @@ function flyWord(leaves, target) {
   });
   document.body.append(word);
   // the copy's glyphs onto the word's (a line box carries its leading above the glyphs), and its scale about them
-  const own = glyphBox(word);
-  if (own) {
-    word.style.left = `${2 * lands.left - own.left}px`;
-    word.style.top = `${2 * lands.top - own.top}px`;
-  }
-  const box = word.getBoundingClientRect();
-  word.style.transformOrigin = `${lands.left - box.left}px ${lands.top - box.top}px`;
+  const own = glyphBox(word), box = word.getBoundingClientRect();
+  const duration = motionMs('--motion-sheet', 320), easing = motionEase('--ease-enter');
+  const dx = own ? lands.left - own.left : 0, dy = own ? lands.top - own.top : 0;
+  word.style.left = `${lands.left + dx}px`;
+  word.style.top = `${lands.top + dy}px`;
+  word.style.transformOrigin = `${lands.left - box.left - dx}px ${lands.top - box.top - dy}px`;
   const flight = word.animate([
     { transform: `translate(${leaves.left - lands.left}px, ${leaves.top - lands.top}px) scale(${leaves.height / lands.height})` },
     { transform: 'none' },
-  ], { duration: motionMs('--motion-sheet', 320), easing: motionEase('--ease-enter'), id: 'kairo-cut' });
+  ], { duration, easing, id: 'kairo-cut' });
   target.style.opacity = '0';
   const land = () => {
     if (pageTransition?.flight === flight) pageTransition = null;

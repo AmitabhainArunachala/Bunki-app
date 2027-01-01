@@ -25,6 +25,18 @@
    "index": 539,
    "choice": "2088240:0",
    "reason": "In 現在の生に関わる真実 the text speaks of life in the present. The reviewed reading is せい (docs/content/reading-overrides.json), excluding the なま entry chosen before the reading was corrected."
+  },
+  {
+   "passage": "bunki-essay-n1-nakaima-time-theory",
+   "index": 286,
+   "choice": "1423310:2",
+   "reason": "The quoted 中 is the first part of 中今, read なか in all five places the essay names it; the sentence glosses it by ただ中 (ただなか) against 中央, and the shipped English says 'naka, meaning middle'. The earlier review had the idea, middle, under ちゅう, the word for a size or a grade"
+  },
+  {
+   "passage": "aozora:051034",
+   "index": 766,
+   "choice": "1516930:0",
+   "reason": "その方 points back to 南の方 in the sentence before, and せがれや、孫が住んでいました makes it the place where they live; the shipped English says 'down there'. Both models had taken it for a person (かた), and no person is named to point to"
   }
  ]
 }

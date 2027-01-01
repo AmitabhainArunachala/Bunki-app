@@ -142,7 +142,7 @@ function keepReachable() {
     rail.hidden = true;
     return;
   }
-  rail.hidden = false;
+  if (rail.hidden) rail.hidden = false;
   const dialogs = hostDialogs();
   const focused = document.activeElement?.closest?.('dialog[open]');
   const destination = (dialogs.includes(focused) ? focused : dialogs.at(-1)) || document.querySelector('#stroke-page:not([inert])') || document.body;
@@ -150,7 +150,7 @@ function keepReachable() {
   if (rail.hasAttribute('popover') && !rail.matches(':popover-open')) {
     try { rail.showPopover(); } catch { rail.removeAttribute('popover'); }
   }
-  document.documentElement.dataset.plLang = lang();
+  if (document.documentElement.dataset.plLang !== lang()) document.documentElement.dataset.plLang = lang();
   // Hiding the line shrinks the rail without a mutation the page observer watches.
   if (placeFramePins()) return;
   const raisedForIntro = place();
@@ -216,7 +216,7 @@ function clearFramePins() {
 
 /** Only the foreground room/page supplies space. Native dialogs and exclusive
  * surfaces keep their own host, as do both study players and the sky. */
-function placeFramePins() {
+function placeFramePins(measured) {
   const page = document.querySelector('#sheet');
   const html = document.documentElement, body = document.body;
   if (root.parentElement !== body || body.classList.contains('zen') ||
@@ -228,10 +228,11 @@ function placeFramePins() {
   const bar = host?.querySelector(page ? ':scope > .sheet-bar[data-bar="sheet"]' : ':scope > .chrome[data-bar="room"]');
   if (!bar || bar.closest('[inert], [hidden]') || !bar.querySelector(':scope > .bar-gate')) return clearFramePins();
   if (!bar.hasAttribute('data-pl-bar')) bar.setAttribute('data-pl-bar', '');
-  const frame = bar.getBoundingClientRect(), css = getComputedStyle(bar);
-  if (!fixedChrome(bar, frame) || frame.height < CELL || css.visibility !== 'visible') return clearFramePins();
+  const shared = measured?.bar === bar ? measured : null;
+  const frame = shared?.barBox ?? bar.getBoundingClientRect(), css = getComputedStyle(bar);
+  if (!fixedChrome(bar, frame, css) || frame.height < CELL || css.visibility !== 'visible') return clearFramePins();
 
-  const viewport = html.clientWidth || innerWidth;
+  const viewport = shared?.width || html.clientWidth || innerWidth;
   const safe = getComputedStyle(rail);
   const left = Math.max(frame.left, parseFloat(safe.getPropertyValue('--pl-safe-start')) || 0);
   const right = Math.min(frame.right, viewport - (parseFloat(safe.getPropertyValue('--pl-safe-end')) || 0));
@@ -248,9 +249,10 @@ function placeFramePins() {
   const thread = host.querySelector(':scope > .scale-thread');
   let path = null;
   if (thread && !thread.inert && html.dataset.plIto !== 'on') {
-    const box = thread.getBoundingClientRect(), style = getComputedStyle(thread);
+    const same = shared?.thread === thread ? shared : null;
+    const box = same?.pathBox ?? thread.getBoundingClientRect(), style = same?.pathStyle ?? getComputedStyle(thread);
     if (box.height >= CELL && style.flexDirection === 'row' && style.visibility === 'visible' &&
-        fixedChrome(thread, box)) {
+        fixedChrome(thread, box, style)) {
       // paddingInlineEnd may include scroll-snap slack added by threadRest.
       const gutter = (parseFloat(style.paddingInlineStart) || 0) * 2;
       path = { left: box.left, right: box.right, top: box.top - (bar.hasAttribute('data-pl-extra') ? CELL : 0),
@@ -301,8 +303,7 @@ function scheduleFramePins() {
 }
 
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
-function fixedChrome(node, frame) {
-  const style = getComputedStyle(node);
+function fixedChrome(node, frame, style = getComputedStyle(node)) {
   return style.position === 'fixed' || (style.position === 'sticky' && frame.top === parseFloat(style.top));
 }
 /** Probe the corners, edges and middle. Only the frontmost app element can take the tap. */
@@ -1329,11 +1330,16 @@ export function installPrototypeLayer(options) {
   document.head.append(link);
   document.documentElement.dataset.prototype = 'everything-on';
   build();
+  // The sheet already has these border boxes. Consume them synchronously,
+  // before its CSS variables change. Later mutations get fresh measurements.
+  root.sheetPins = measured => {
+    if (!sheet.open && !pointing && !rail.hidden && !practiceOnceOpen()) placeFramePins(measured);
+  };
   let spoken = lang();
   new MutationObserver((records) => {
     if (lang() !== spoken) { spoken = lang(); paintWords(); if (sheet.open) render(); }
     // a path drawn again is marked in the moment it is drawn: its places take their widths from data-pl-edge
-    if (practiceOnceOpen() || rail.hidden || records.some(r => [...r.addedNodes].some(n => n.classList?.contains('scale-thread')))) keepReachable();
+    if (practiceOnceOpen() || rail.hidden || records.some(r => [...r.addedNodes].some(n => n.classList?.contains('scale-thread') && n !== framePins?.thread))) keepReachable();
     else if (records.some(r => r.target === document.body || r.target.id === 'app' ||
         r.attributeName === 'open' || r.target.hasAttribute?.('data-bar'))) scheduleFramePins();
     else schedule();

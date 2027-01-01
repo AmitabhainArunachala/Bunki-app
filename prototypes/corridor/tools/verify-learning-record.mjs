@@ -94,7 +94,7 @@ const names = new Set([
   'PAUSE_EVERY_MIN', 'PAUSE_EVERY_MAX', 'SRS_PRESETS', 'SRS_PRESET_IDS', 'SRS_PRESET_LINES', 'SRS_PRESET_DETAIL', 'SRS_PREF_LADDERS',
   'validNewPerDay', 'validReviewsPerDay', 'validRetention', 'validPreset', 'validPauseEvery',
   'srsPresetState', 'srsPrefValue', 'srsPrefStep', 'chooseSrsPreset', 'srsSchedulePolicy', 'srsPauseEvery', 'renderReviewBreak',
-  'canonicalRecordJson',
+  'canonicalRecordJson', 'PRODUCER_DECLINED', 'declineWrite',
   // D23: the saved word answer, the shown-answer binding both grade producers check, and the capture plan
   'reviewAnswerAvailable', 'reviewCardBack', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings', 'owns',
   'lessonFront', 'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
@@ -187,7 +187,7 @@ function fixture(overrides = {}, options = {}) {
     appendReviewNotes: () => {}, appendSavedNotes: () => {},
     sentencePracticeModule: null, // as the app declares it, until a saved sentence asks for the module
     recManifest: null, // Explicit audio-unavailable fixture; this suite does not exercise audio.
-    retireCardSpeech: () => {},
+    retireCardSpeech: () => {}, showReaderToast: () => {},
     // a DOM focus helper startReview calls after rendering; no scheduling effect
     focusKanjiReadingReview: () => {},
     endLessonRun: () => {}, srsCustom: null, srsNewPerDay: () => S.srsPrefs.newPerDay, srsReviewLimit: () => S.srsPrefs.reviewLimit,
@@ -333,6 +333,41 @@ await check('undo-does-not-overwrite-a-later-card-change', async () => {
   promise = byClass(f.render('renderReviewUndo', f.S.review), 'review-undo').fire();
   f.external({ srs: { 'word:学校': { ...f.S.srs['word:学校'], reps: 90 } } }); const before = f.durable();
   f.ack(); await promise; assert.deepEqual(f.durable(), before); assert.equal(f.S.review.ix, 1);
+
+  // Exercise the store's decline path as well as the delayed acknowledgement above.
+  for (const rest of [false, true]) for (const english of [false, true]) {
+    const f = fixture(), rv = f.S.review, key = 'word:学校';
+    const pending = grade(f); f.ack(); assert.equal(await pending, true);
+    if (rest) rv.history.push({ key: 'suspend', item, queueIndex: rv.ix, afterSuspended: 100 });
+    const history = clone(rv.history), notices = [], errors = [];
+    const latest = f.durable();
+    if (rest) latest.suspended[key] = 200;
+    else latest.srs[key].reps += 1;
+    const before = clone(latest);
+    let writes = 0;
+    Object.assign(f.c, {
+      tx: (ja, en) => english ? en : ja,
+      showReaderToast: message => notices.push(message),
+      recordFailure: reason => errors.push(reason), safelySyncStoreAlert() {},
+      DEFAULT_LEARNER_RECORD: {}, publishedRecord: f.durable(),
+      recordApp: { async write(produce) {
+        const { patch } = produce(latest);
+        writes += 1; Object.assign(latest, patch);
+        return { status: 'active', replayUiEffects: true };
+      } },
+    });
+    vm.runInContext(liftCorridor(source, ['commitStorePatch', 'commitStorePatchOutcome']), f.c);
+    const undo = byClass(f.render('renderReviewUndo', rv), 'review-undo');
+    assert.equal(await undo.fire(), false);
+    assert.equal(writes, 0);
+    assert.deepEqual(latest, before);
+    assert.deepEqual(clone(rv.history), history);
+    assert.equal(rv.ix, 1);
+    assert.deepEqual(errors, []);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0], english ? (rest ? /changed/ : /newer answer/) : (rest ? /変わ/ : /新しい答え/));
+    assert.match(notices[0], /^[^。.!?]+[。.]$/u);
+  }
 });
 await check('acknowledged-grade-disposes-question-view-and-clears-transient-response-state', async () => {
   const f = fixture(); const rv = f.S.review;
