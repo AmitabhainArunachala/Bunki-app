@@ -619,8 +619,11 @@ function holdWordDoor(key) {
 // focus it. Keep its plate through the click that follows pointerup.
 const wordOpenPress = new WeakMap();
 export function guardWordOpen(down) {
-  const button = down.target;
-  if (down.button !== 0 || down.isPrimary === false || !button?.classList?.contains('ww-open')) return;
+  // The ordinary hold clears its flag on pointerup. Protect the layer through
+  // the following click too, even when new data will move or replace the word.
+  const button = down.target?.classList?.contains('ww-open') ? down.target :
+    down.target?.closest?.('.ww-node, .ww-c-glyph')?.parentElement;
+  if (!button || down.button !== 0 || down.isPrimary === false) return;
   wordOpenPress.get(button)?.abort();
   const press = new AbortController();
   wordOpenPress.set(button, press);
@@ -650,7 +653,36 @@ export function replaceWordWeb(section, next) {
       }
     }
   }
-  section.replaceWith(next);
+  // A late example can arrive between mouseup and click. Keep the controls
+  // that are already under a finger on this same web, including their listeners.
+  const sameWeb = () => {
+    const selector = '.ww-node:not(.ww-n-passage, .ww-n-grammar)';
+    const nodes = section.querySelectorAll(selector);
+    const fresh = next.querySelectorAll(selector);
+    return nodes.length === fresh.length && [...nodes].every((node, i) => node.isEqualNode(fresh[i]));
+  };
+  if (next.dataset?.wwCentre && next.dataset.wwCentre === section.dataset.wwCentre &&
+      next.querySelector('.ww-n-passage') && !section.querySelector('.ww-n-passage') && sameWeb()) {
+    section.classList.add('ww-quiet');
+    const layer = section.querySelector('.ww-nodes');
+    const grammar = layer.querySelector('.ww-n-grammar');
+    const fresh = next.querySelector('.ww-n-grammar');
+    if (grammar && fresh && grammar.dataset.wwKey === fresh.dataset.wwKey) {
+      // The same grammar may now be on the right, with a sheet still referring to it.
+      grammar.style.cssText = fresh.style.cssText;
+      grammar.before(...next.querySelectorAll('.ww-n-passage'));
+    } else {
+      grammar?.remove();
+      layer.append(...next.querySelectorAll('.ww-n-passage, .ww-n-grammar'));
+    }
+    for (const part of ['.ww-wires', '.ww-legend']) {
+      section.querySelector(part).replaceWith(next.querySelector(part));
+    }
+    const rows = next.querySelectorAll('.ww-detail > .ww-sub, .ww-detail > .ww-sub ~ :not(.ww-actions)');
+    section.querySelector('.ww-actions').before(...rows);
+  } else {
+    section.replaceWith(next);
+  }
   if (anchor) holdWordDoor(anchor);
 }
 

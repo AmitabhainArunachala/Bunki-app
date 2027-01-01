@@ -69,3 +69,26 @@ test('the existing occurrence-based reader key still carries index and target ty
   const u=sandbox(),node={matches:sel=>sel.includes('.tok['),dataset:{index:'117',targetKind:'word'}};
   assert.deepEqual(u.api.invokerKey(node),{kind:'reader-token',index:'117',targetKind:'word'});
 });
+
+test('Back keeps the exact focused example or grammar button without stealing the next action',()=>{
+  for(const kind of ['.ww-n-grammar','.ww-n-passage','.ww-pass']) {
+    for(const action of ['return','detached','hidden','other-focus','serialized']){
+      const u=sandbox();
+      const button=()=>({...u.sibling,id:'',matches:selector=>selector.split(', ').includes(kind)});
+      const first=button(),second=button();
+      u.document.activeElement=second;
+      const key=u.suspend(second);
+      if(action==='serialized')u.S.dialogInvoker=JSON.parse(JSON.stringify(key));
+      const frame=u.back();
+      if(action==='other-focus')u.document.activeElement=first;
+      if(action==='detached')second.isConnected=false;
+      if(action==='hidden')second.hidden=true;
+      const calls=frame();
+      assert.equal(calls.length,action==='return'?1:0,kind+' '+action);
+      if(action==='return'){
+        assert.equal(calls[0].el,second);
+        assert.equal(calls[0].opts.preventScroll,true);
+      }
+    }
+  }
+});
