@@ -89,7 +89,8 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 @layer bars {
 
 /* ══ THE HEAD · a room's bar and a word page's bar ════════════════════ */
-:is(body:not(.zen):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
+/* The sky has no room bar. Whenever render supplies one, even on the drift, it is the same head. */
+:is(body:not(.zen) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
   box-sizing: border-box !important;
   height: calc(45px + env(safe-area-inset-top, 0px)) !important; min-height: 0 !important;
   padding: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + var(--bars-w-notes) + var(--bars-w-look) + env(safe-area-inset-right, 0px)) 1px calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
@@ -249,7 +250,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
   }
 }
 @media (min-width: 900px) {
-  :is(body:not(.zen):not(.ui-bi):is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
+  :is(body:not(.zen):not(.ui-bi) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
 }
 /* Reserve the same space before Menu in rooms, articles and sheets, whatever opened them.
    On a wide screen Back includes the chevron and its gap. Allow three kana for ホーム. */
@@ -288,20 +289,29 @@ body[data-opening-bar] {
       & > #opening-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       & > #opening-home::before { content: '宙'; font: 800 1.0625rem/44px var(--bars-ja); }
     }
-
-    /* The two destinations have no tabs until ready. Keep their buttons on a second line. */
-    @media (max-width: 520px) {
-      & #app > .chrome[data-bar='room'] {
-        overflow: visible !important; margin-bottom: 44px !important;
-        box-shadow: 0 44px var(--bars-ground), 0 45px var(--bars-line) !important;
-        & > :is(#chrome-dojo, #tray) {
-          position: absolute !important; top: 100% !important; left: calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
-          background: var(--bars-ground) !important;
-        }
-        & > #tray { left: calc(var(--bars-pad) + 44px + env(safe-area-inset-left, 0px)) !important; }
-        & > #tray::before { content: '' !important; }
-      }
+  }
+}
+/* Already home: no Back or Home slots. Let the names grow with the reader's type. */
+body[data-view='drift']:not(.zen):is(:not([data-opening-bar]), [data-ready]):has(#app > .chrome[data-bar='room']):not(:has(#sheet)) {
+  & #app > .chrome > #back:disabled { display: none !important; }
+  & > #bunki-prototype-root > .pl-rail > .pl-intro { position: absolute; top: 100%; right: 0; }
+  /* At double size Menu and Notes each take about 2.43em. Leave 44px for each icon. */
+  @media (max-width: 429.98px) {
+    --bars-w-notes: max(50px, 2.65rem);
+    & #app > .chrome > .bar-gate { width: max(46px, 2.65rem) !important; }
+  }
+}
+/* Learn and Today have no tabs until ready. Keep their buttons on a second line. */
+@media (max-width: 520px) {
+  body[data-view='drift']:not([data-ready]):not(.zen) #app > .chrome[data-bar='room'] {
+    overflow: visible !important; margin-bottom: 44px !important;
+    box-shadow: 0 44px var(--bars-ground), 0 45px var(--bars-line) !important;
+    & > :is(#chrome-dojo, #tray) {
+      position: absolute !important; top: 100% !important; left: calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
+      background: var(--bars-ground) !important;
     }
+    & > #tray { left: calc(var(--bars-pad) + 44px + env(safe-area-inset-left, 0px)) !important; }
+    & > #tray::before { content: '' !important; }
   }
 }
 /* A word link waits twice. After ready, the reader can still be waiting for its tokens.
@@ -333,7 +343,7 @@ html[data-layout='places'] body.has-primary-tabs:not(.zen) #app > .chrome[data-b
 body:has(#app .kp-study, #app .kp-done) #app > .chrome[data-bar='room'] { padding-right: var(--bars-pad) !important; }
 
 /* the three that stand over the head: report, Notes, Look. Placed from the right edge, in the same line of type. */
-body:not(.zen):is(:is(:not([data-view='drift']), [data-opening-bar]:not([data-ready])):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
+body:not(.zen):is(:not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
   & > #bunki-reports-root > .br-rail {
     position: fixed !important; inset: var(--bars-report-top, env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
     width: var(--bars-w-bug) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
@@ -648,7 +658,7 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
 /* a page with stations and no head (the first screen; the page of one's own texts): the old sheets kept the report sign
    a slot at the end of the stations, and the stations now take the whole width. It stands just above them, clear of
    them, and Notes above it (the app places Notes from where the report sign stands). */
-body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+body:not(.zen).has-primary-tabs:not(:has(#app > .chrome[data-bar='room'])):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
   inset: auto calc(var(--bars-sign-in, 4px) + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + var(--bars-sign-up, 4px)) auto !important;
 }
 /* On one's own texts a card has a bar of its own that stands still above the stations, as wide as the window up to

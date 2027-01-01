@@ -131,7 +131,7 @@
         const query = home.searchParams;
         if (query.get('read')) document.body.dataset.openingBar = query.get('word') ? 'word' : 'reader';
         else if (query.get('kanji')) document.body.dataset.openingBar = 'kanji';
-        else if (query.get('room') || query.get('deck')) document.body.dataset.openingRoom = '1';
+        else if (query.get('room') || query.get('deck') || query.get('sky') === '0') document.body.dataset.openingRoom = '1';
         if (document.body.dataset.openingBar) {
           home.search = '';
           home.hash = '';

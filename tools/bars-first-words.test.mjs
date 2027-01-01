@@ -1,4 +1,4 @@
-/* global document, window, process, NodeFilter, URL, getComputedStyle */
+/* global document, window, process, NodeFilter, URL, URLSearchParams, getComputedStyle */
 // The two bars' words on a first visit, and Notes on a deck's front page. Both were found on the build of 2026-12-27:
 //   - on a first visit the bars stood with their signs alone, no Home, Menu, Today or Read, until their face had
 //     arrived: the face was `font-display: block`, and the page asked for it only when its last stylesheet was read;
@@ -15,9 +15,13 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { is } from 'css-select';
+import { Element } from 'domhandler';
 import { chromium, webkit } from 'playwright-core';
+import postcss from 'postcss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const { PNG } = createRequire(import.meta.url)('pngjs');
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -131,6 +135,8 @@ describe('the head before the app is ready', () => {
     ['?read=&word=孤', undefined],
     ['?room=shelf', undefined, '1'],
     ['?deck=n2', undefined, '1'],
+    ['?sky=0', undefined, '1'],
+    ['?sky=0&read=story', 'reader'],
     ['?sky=1', undefined],
     ['', undefined],
   ])(
@@ -156,6 +162,71 @@ describe('the head before the app is ready', () => {
       }
     },
   );
+
+  it('keeps the same room bar when Open Bunki leaves the sky switched off', () => {
+    const off = corridorDeclarations('sky/mount.mjs', ['offReason']);
+    const decision = read('corridor.js').match(/(?:const atSky = .*;\s*)?const heroMode = .*;/u)[0];
+    for (const [search, stored, sky] of [
+      ['?sky=0', null, false],
+      ['', '0', false],
+      ['?sky=1', '0', true],
+      ['', null, true],
+    ]) {
+      const reason = runInNewContext(`${off}\noffReason()`, {
+        location: { search },
+        localStorage: { getItem: () => stored },
+        navigator: {},
+        URLSearchParams,
+      });
+      for (const ready of [false, true]) {
+        const hero = runInNewContext(`${decision}\nheroMode`, {
+          S: { ready, view: 'drift', stack: [] },
+          window: { __bunkiSkyApp: { reason } },
+        });
+        expect(hero, search).toBe(ready && sky);
+      }
+    }
+  });
+
+  it('puts Menu and Search in flow and keeps the signs in the head even with stations', () => {
+    const body = new Element('body', { 'data-view': 'drift', 'data-opening-room': '1' });
+    const append = (parent, name, attrs) => {
+      const child = new Element(name, attrs);
+      child.parent = parent;
+      parent.children.push(child);
+      return child;
+    };
+    const app = append(body, 'div', { id: 'app' });
+    const bar = append(app, 'div', { class: 'chrome', 'data-bar': 'room' });
+    const menu = append(bar, 'button', { class: 'bar-gate', id: 'bar-gate' });
+    const search = append(bar, 'button', { id: 'chrome-search' });
+    const notes = append(append(body, 'div', { id: 'bunki-prototype-root' }), 'div', {
+      class: 'pl-rail',
+    });
+    const report = append(append(body, 'div', { id: 'bunki-reports-root' }), 'div', {
+      class: 'br-rail',
+    });
+    const sheet = postcss.parse(css);
+    // Match the actual controls against the layered rules that override the old absolute gate.
+    const values = (node, property) => {
+      const found = [];
+      sheet.walkDecls(property, (decl) => {
+        const rule = decl.parent;
+        if (!decl.important || rule.selector.includes('::')) return;
+        let selector = rule.selector;
+        for (let up = rule.parent; up && selector.includes('&'); up = up.parent)
+          if (up.selector) selector = selector.replaceAll('&', `:is(${up.selector})`);
+        if (is(node, selector)) found.push(decl.value);
+      });
+      return found;
+    };
+    for (const ready of [false, true]) {
+      if (ready) Object.assign(body.attribs, { class: 'has-primary-tabs', 'data-ready': '1' });
+      for (const button of [menu, search]) expect(values(button, 'position')).toEqual(['static']);
+      expect(values(notes, 'inset')).toEqual([expect.stringContaining('--bars-w-bug')]);
+      expect(values(report, 'inset')).toEqual([expect.stringContaining('--bars-report-top')]);
+    }
+  });
 
   it('keeps the report next to Notes while a word waits for its article file', () => {
     const waiting =
