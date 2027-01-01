@@ -153,8 +153,10 @@ function house({
   parts = {},
   slow = {},
   marks: set = null,
+  oneFile = false,
 } = {}) {
   const stage = makePage();
+  if (oneFile) stage.page.__CORRIDOR_STANDALONE__ = true;
   const { doc, el, root } = stage;
   const { rooms, create } = makeRooms(el);
   const helpers = [];
@@ -390,6 +392,18 @@ test('a link is found in any form, alone or in the middle of a text, and nothing
     null,
   ])
     assert.equal(found(text), null, String(text));
+});
+
+test('the app in one file fetches nothing of the films at its start, the other has them ready', async () => {
+  for (const oneFile of [true, false]) {
+    let fetched = 0;
+    const tools = async () => ((fetched += 1), { ...lineTools, ...playerTools });
+    const { door } = house({ oneFile, parts: { tools } });
+    await quiet();
+    assert.equal(fetched, oneFile ? 0 : 1);
+    await door.ready();
+    assert.equal(fetched, 1, 'and asked for, they come');
+  }
 });
 
 test('what lies over the film moves the shortest way off it, and under it where nothing else has room', () => {

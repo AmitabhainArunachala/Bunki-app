@@ -2,6 +2,13 @@
  * sentence. What it needs of the app is handed in by corridor.js; nothing is borrowed from there. */
 import { FILM_SCENE, filmKept, filmsWith } from './film-keep.mjs';
 
+/** createFilmKeeper with the word its card asks for: film-known.mjs reads film-keep.mjs, so the other way would be a circle. */
+export async function filmKeeper() {
+  const { createFilmKeeper } = await import('./film-keep.mjs');
+  const gapFor = async (...given) => (await import('./film-known.mjs')).gapFor(...given);
+  return (around) => createFilmKeeper({ gapFor, ...around });
+}
+
 /** The parts, fetched beside the app. One that isn't there answers null, and the door says so quietly.
  *   tools   filmOf · joinCaptions, readSubtitles, storedText · createHelper: without them a film's link stays a link
  *   room    createFilmRoom(host)
@@ -23,7 +30,7 @@ const FILM_PARTS = Object.freeze({
     return module.createFilmRoom;
   },
   strokes: async () => (await import('./film-room.mjs')).strokesOf,
-  keeper: async () => (await import('./film-keep.mjs')).createFilmKeeper,
+  keeper: filmKeeper,
   scene: async () => (await import('./film-keep.mjs')).sceneOf,
   known: async () => (await import('./film-known.mjs')).shareOf,
   // readingsOver(container, line, lines, { draw, source, late }) draws a sentence word by word; readingsSoon(lines, ms) before
@@ -1721,7 +1728,7 @@ export function createFilmDoor(app, parts = {}) {
     (doc.head ?? doc.body).append(look);
   }
 
-  void ready();
+  if (page?.__CORRIDOR_STANDALONE__ !== true) void ready(); // the app in one file has no parts beside it
 
   return Object.freeze({
     ready,

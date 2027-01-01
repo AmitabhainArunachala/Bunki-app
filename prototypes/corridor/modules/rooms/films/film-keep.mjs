@@ -240,8 +240,16 @@ function withoutCard(latest, row) {
  * @param helper what keeps sound and still (film-helper.mjs), if anybody does
  * @param shift  () → how far this film's words are moved against it, in ms
  * @param source (line) → the whole line as the context a card needs to lead back here
+ * @param gapFor (text, { touched }) → the word its card asks for (film-known.mjs)
  */
-export function createFilmKeeper({ app: host, film, helper = null, shift = () => 0, source }) {
+export function createFilmKeeper({
+  app: host,
+  film,
+  helper = null,
+  shift = () => 0,
+  source,
+  gapFor,
+}) {
   const { S, tx } = host;
   const refused = (why) => ({ ok: false, undo: null, why });
   const notHere = () =>
@@ -306,11 +314,7 @@ export function createFilmKeeper({ app: host, film, helper = null, shift = () =>
 
   async function keep(line, { word = null } = {}) {
     if (!host.recordWritable() || !filmApp?.practice || !filmApp.contexts) return notHere();
-    const [context, { gapFor }, { filmOf }] = await Promise.all([
-      source(line),
-      import('./film-known.mjs'),
-      import('./film-player.mjs'),
-    ]);
+    const [context, { filmOf }] = await Promise.all([source(line), import('./film-player.mjs')]);
     if (!context) return notHere();
     const { gap, all } = await gapFor(context.quote, { touched: word });
     let press = null;

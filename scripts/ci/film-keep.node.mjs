@@ -15,13 +15,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'acorn';
 import { buildCorridorModules } from '../build-reading-module.mjs';
 import {
-  createFilmKeeper,
   filmMoment,
   filmSource,
   handIn,
   sceneOf,
   sentenceCard,
 } from '../../prototypes/corridor/modules/rooms/films/film-keep.mjs';
+import { filmKeeper } from '../../prototypes/corridor/modules/rooms/films/index.mjs';
 import { fakeDocument } from '../../tools/support/fake-dom.mjs';
 
 const CORRIDOR = fileURLToPath(new URL('../../prototypes/corridor/', import.meta.url));
@@ -210,6 +210,7 @@ const host = () => ({
   newId: randomUUID,
   sources,
 });
+const createFilmKeeper = await filmKeeper(); // as the room has it
 const keeperOf = (one, more = {}) =>
   createFilmKeeper({ app: host(), film: one, source: sourceOf(one), ...more });
 const open = (id, lines, more) => {
