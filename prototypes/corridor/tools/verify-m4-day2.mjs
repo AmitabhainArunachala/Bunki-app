@@ -186,6 +186,16 @@ async function selfCheck(p, attemptId, check) {
   await p.settle();
   return JSON.parse(JSON.stringify(p.S.kanjiCourse.hookOutcomes[attemptId]));
 }
+/** a choice is practice that doesn't count (22 December 2026, PR #219): whatever self-check the page still draws after it reaches no
+ * hook, writes no grade and no date, and shows no outcome */
+async function practised(p, attemptId, right = true) {
+  const kept = () => JSON.stringify([p.calls().length, p.record().srs, p.record().revlog, p.record().stats]), before = kept();
+  for (const id of right ? ['kanji-course-self-knew', 'kanji-course-self-missed'] : ['kanji-course-self-missed']) {
+    if (p.find(id)) { p.click(id); await p.settle(); }
+  }
+  assert.equal(kept(), before, 'a choice moves nothing');
+  assert.equal(p.S.kanjiCourse.hookOutcomes?.[attemptId], undefined, 'and nothing says that it was recorded');
+}
 const next = async (p) => { p.click('kanji-course-next'); await p.settle(); };
 const start = (p) => { p.click(p.find('kanji-course-practise') ? 'kanji-course-practise' : 'kanji-course-preview'); };
 
@@ -286,39 +296,66 @@ export async function walk(env, modules) {
   assert.ok(p.has(p.copy('Q-12')), 'Q-12 once the completion is published');
   assert.equal(p.has('These results describe this practice session.'), false, 'only the completed quest is described');
   assert.equal(p.goals().length, 0, 'retired after Done');
-  // 11. help caps in Meaning: 職 → 識 → 織
+  // 11. Meaning after the quest: 職 → 識 → 織, each picked from four choices and never graded
   p.click('kanji-room-chooser'); p.click('kanji-room-meaning'); start(p);
   const meaning = p.S.kanjiCourse.run;
   assert.deepEqual([...meaning.promptIds], ['職', '識', '織'].map((k) => `shiki-shoku/${k}/meaning`), 'the Meaning set in the unit\'s target order');
   const order = [];
-  const a11a = await (async () => { order.push(p.prompt().kanji); return answer(p, true); })();
-  receipt.steps.push(step(p, env, a11a, await selfCheck(p, a11a, 'knew'), '11a 職 right + knew'));
+  order.push(p.prompt().kanji);
+  await practised(p, await answer(p, true));
   await next(p);
   order.push(p.prompt().kanji);
   p.click('kanji-course-entry-kanji'); await p.settle();
-  const a11b = await answer(p, true);
-  receipt.steps.push(step(p, env, a11b, await selfCheck(p, a11b, 'knew'), '11b 識 after its own entry'));
+  await practised(p, await answer(p, true));
   await next(p);
   order.push(p.prompt().kanji);
   await p.ctx.kanjiCourseReferenceHelp(p.S.kanjiCourse, { t: 'kanji', id: '戠' }); await p.settle();
-  const a11c = await answer(p, true);
-  receipt.steps.push(step(p, env, a11c, await selfCheck(p, a11c, 'knew'), '11c 織 after 戠'));
+  await practised(p, await answer(p, true));
   receipt.order = order;
+  receipt.steps.push(...await caps(env, modules));
   return receipt;
 }
-/** the isolating negative of condition A (window 4 1746): a fresh day 2, a Meaning run with 職 and 識 skipped (no exposure), and one
- * entry opened before 織's prompt */
-export async function isolate(env, modules, literal) {
+/** step 11's help caps (condition A), asked of typed readings. The walk has answered its three words by then, and a word is graded once a
+ * day, so this is a day 2 of its own with the two rooms exchanged: the Meaning run first, whose feedback is the earlier help, then
+ * the Reading run 職業 → 知識 → 組織 */
+export async function caps(env, modules) {
+  const s = store(), time = { now: DUE - DAY };
+  await page(env, modules, { ...s, time });
+  time.now = DUE;
+  const p = await page(env, modules, { ...s, time }), steps = [];
+  p.click('kanji-room-lessons'); p.click('kanji-room-meaning'); start(p);
+  for (const literal of ['職', '識', '織']) {
+    assert.equal(p.prompt().kanji, literal);
+    await practised(p, await answer(p, true));
+    await next(p);
+  }
+  p.click('kanji-room-chooser'); p.click('kanji-room-reading'); start(p);
+  assert.deepEqual([...p.S.kanjiCourse.run.promptIds], ['職', '識', '織'].map((k) => `shiki-shoku/${k}/reading`));
+  const a11a = await answer(p, true);
+  steps.push(step(p, env, a11a, await selfCheck(p, a11a, 'knew'), '11a 職業 right + knew'));
+  await next(p);
+  p.click('kanji-course-entry-word'); await p.settle();
+  const a11b = await answer(p, true);
+  steps.push(step(p, env, a11b, await selfCheck(p, a11b, 'knew'), '11b 知識 after its own entry'));
+  await next(p);
+  await p.ctx.kanjiCourseReferenceHelp(p.S.kanjiCourse, { t: 'kanji', id: '戠' }); await p.settle();
+  const a11c = await answer(p, true);
+  steps.push(step(p, env, a11c, await selfCheck(p, a11c, 'knew'), '11c 組織 after 戠'));
+  return steps;
+}
+/** the isolating negative of condition A (window 4 1746): a fresh day 2, a Reading run with 職業 and 知識 skipped (no exposure), and one
+ * entry opened before 組織's typed prompt */
+export async function isolate(env, modules, entry) {
   const s = store(), time = { now: DUE - DAY };
   await page(env, modules, { ...s, time });
   time.now = DUE;
   const p = await page(env, modules, { ...s, time });
-  p.click('kanji-room-lessons'); p.click('kanji-room-meaning'); start(p);
+  p.click('kanji-room-lessons'); p.click('kanji-room-reading'); start(p);
   for (let i = 0; i < 2; i += 1) { p.click('kanji-course-skip'); await p.settle(); await next(p); }
-  assert.equal(p.prompt().kanji, '織');
-  await p.ctx.kanjiCourseReferenceHelp(p.S.kanjiCourse, { t: 'kanji', id: literal }); await p.settle();
+  assert.equal(p.prompt().wordKey, '組織');
+  await p.ctx.kanjiCourseReferenceHelp(p.S.kanjiCourse, entry); await p.settle();
   const id = await answer(p, true);
-  return step(p, env, id, await selfCheck(p, id, 'knew'), `織 after ${literal}'s entry only`);
+  return step(p, env, id, await selfCheck(p, id, 'knew'), `組織 after ${entry.id}'s entry only`);
 }
 
 const graded = (s, rating) => { assert.equal(s.outcome.write, true, `${s.step}: ${JSON.stringify(s.outcome)}`); assert.equal(s.outcome.rating, rating, s.step);
@@ -341,27 +378,27 @@ test('D2', 'step 10 (condition B): leave for now keeps the visit; Review grades 
   const s10 = r.steps[2];
   assert.deepEqual([s10.outcome.write, s10.outcome.reason], [false, 'answered-today']);
 });
-test('D3', 'step 11: Meaning runs 職 → 識 → 織; 職 is Hard (職業 related); 識 after its own entry is Again; 織 after 戠 is Hard with both related rows named (condition A)', async (env, modules) => {
+test('D3', 'step 11: Meaning runs 職 → 識 → 織 and grades nothing; in the typed set 職業 is Hard (職 related); 知識 after its own entry is Again; 組織 after 戠 is Hard with both related rows named (condition A)', async (env, modules) => {
   const r = await walked(env, modules);
   assert.deepEqual(r.order, ['職', '識', '織']);
   const [s11a, s11b, s11c] = r.steps.slice(3);
-  graded(s11a, 2); assert.deepEqual(related(s11a), ['answer-feedback:職業']);
+  graded(s11a, 2); assert.deepEqual(related(s11a), ['answer-feedback:職']);
   graded(s11b, 1);
-  graded(s11c, 2); assert.deepEqual(related(s11c).sort(), ['answer-feedback:組織', 'dictionary-entry:戠'].sort());
+  graded(s11c, 2); assert.deepEqual(related(s11c).sort(), ['answer-feedback:織', 'dictionary-entry:戠'].sort());
   const unrelated = s11c.rows.filter((row) => row.mine === 'unrelated').map((row) => row.about?.term ?? row.about?.literal);
-  for (const literal of ['識', '職']) assert.ok(unrelated.includes(literal), `${literal} is bound and unrelated to 織`);
+  for (const literal of ['識', '職']) assert.ok(unrelated.includes(literal), `${literal} is bound and unrelated to 組織`);
 });
-test('D4', 'condition A\'s isolating negative: before 織 with only one entry, 職\'s entry is unrelated (Good), 戠\'s is related (Hard), 織\'s own shows the answer (Again)', async (env, modules) => {
-  graded(await isolate(env, modules, '職'), 3);
-  graded(await isolate(env, modules, '戠'), 2);
-  graded(await isolate(env, modules, '織'), 1);
+test('D4', 'condition A\'s isolating negative: before 組織 with only one entry, 職\'s entry is unrelated (Good), 戠\'s is related (Hard), 組織\'s own shows the answer (Again)', async (env, modules) => {
+  graded(await isolate(env, modules, { t: 'kanji', id: '職' }), 3);
+  graded(await isolate(env, modules, { t: 'kanji', id: '戠' }), 2);
+  graded(await isolate(env, modules, { t: 'word', id: '組織', reading: 'そしき' }), 1);
 });
 
-test('D5', 'condition A, why the walk cannot isolate: with the 戠–織 pair taken out of the catalog, the walk\'s 織 is still Hard, now through the 組織 row alone; the isolating negative lives in D4', async (env, modules) => {
+test('D5', 'condition A, why the walk cannot isolate: with the 戠–織 pair taken out of the catalog, the typed 組織 is still Hard, now through the 織 row alone; the isolating negative lives in D4', async (env, modules) => {
   const without = { ...env, catalog: env.catalog.replace(/"items": \[\s*"戠",\s*"織"\s*\]/, '"items": ["戠", "糸"]') };
   assert.notEqual(without.catalog, env.catalog);
   const s11c = (await walk(without, modules)).steps[5];
-  graded(s11c, 2); assert.deepEqual(related(s11c), ['answer-feedback:組織']);
+  graded(s11c, 2); assert.deepEqual(related(s11c), ['answer-feedback:織']);
 });
 
 /** each control mutates one text and names the case that must fail */
