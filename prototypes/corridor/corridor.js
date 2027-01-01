@@ -5318,15 +5318,14 @@ function prefetchArticles() {
 }
 
 /* ------------------------------------------------------- navigation state */
-// A page can open from a canvas or a control in an open shadow tree.
-// The document knows only its host. Keep the live invoker for this visit
-// off the history record, and never guess a corresponding node on remount.
+// Retain the focused shadow control or word-web button for this visit only.
+// Never guess a remount from an example key shared by two buttons.
 const innerInvokers = new WeakMap();
 function invokerKey(node) {
   if (!node) return null;
   let inner = node;
   while (inner.shadowRoot?.activeElement) inner = inner.shadowRoot.activeElement;
-  if (inner !== node && node === document.activeElement) {
+  if (node === document.activeElement && (inner !== node || node.matches?.('.ww-n-grammar, .ww-n-passage, .ww-pass'))) {
     const key = { kind: 'inner-control' };
     innerInvokers.set(key, { host: node, control: inner });
     return key;

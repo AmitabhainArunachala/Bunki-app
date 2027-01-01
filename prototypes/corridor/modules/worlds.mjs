@@ -1489,7 +1489,7 @@ function wwModel(centre, mine) {
     if (g) side.push({ type: 'grammar', key: g.id, label: g.p, cap: wwShort(g.mEn), capJa: g.lv || '' });
     else if (ex[1]) side.push({ type: 'passage', key: `${ex[1].passage || 'bank'}:${ex[1].start}`, ex: ex[1], target: w });
     side.forEach((s, i) => {
-      const [x, y] = wwP(i ? 0 : 180, 136, 0);
+      const [x, y] = wwP(s.type === 'grammar' || i ? 0 : 180, 136, 0);
       nodes.push({ ...s, x, y: y - 4, from: [[WW_CX, WW_CY]], card: true });
     });
     const strokes = ks.reduce((s, c) => s + (D.kanji[c]?.st || 0), 0);

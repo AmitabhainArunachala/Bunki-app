@@ -25,6 +25,35 @@ vm.runInContext(
 );
 const kanjiOf = (word) => [...vm.runInContext('wwKanjiOf', web)(word)];
 
+test('a late example keeps the grammar target on the right, even when it was alone', () => {
+  let grammar = { id: 'case', p: '写真', mEn: 'example' };
+  let examples = [];
+  const model = vm.runInNewContext([
+    corridorDeclarations('corridor.js', ['WW_W', 'WW_CX', 'WW_CY', 'wwP', 'WW_RING2_ORDER', 'WW_KANJI_ANGLES']),
+    corridorDeclarations('modules/worlds.mjs', ['wwModel']),
+    'wwModel',
+  ].join('\n'), {
+    S: { taken: [] }, D: { sem: {}, kanji: {}, kanjiWords: {} },
+    wwWord: () => ({ senses: [] }), wwTrail: () => [], wwKanjiOf: () => [],
+    wordKanjiContext: () => null, srsKey: () => 'word:写真', encounterTrail: () => null,
+    wwShort: (s) => s, bi: () => false, wwGrammarFor: () => grammar, wwPassages: () => examples,
+  });
+  const buttons = () => Array.from(model({ type: 'word', key: '写真' }, {}).nodes, ({ type, key, x, y }) => [type, key, x, y]);
+  const right = ['grammar', 'case', 316, 188];
+  const left = ['passage', 'article:12', 44, 188];
+  expect(buttons()).toEqual([right]);
+  examples = [{ passage: 'article', start: 12 }];
+  expect(buttons()).toEqual([left, right]);
+  examples.push({ passage: 'article', start: 36 });
+  expect(buttons()).toEqual([left, right]);
+  grammar = null;
+  expect(buttons()).toEqual([left, ['passage', 'article:36', 316, 188]]);
+  examples.pop();
+  expect(buttons()).toEqual([left]);
+  examples = [];
+  expect(buttons()).toEqual([]);
+});
+
 const openPlate = [
   corridorDeclarations(
     'modules/return.mjs',
@@ -1475,3 +1504,115 @@ test.each([1, 6])(
     expect(timers.length).toBe(0);
   },
 );
+
+for (const change of [false, true]) {
+  test(
+    change
+      ? 'late examples redraw changed neighbours'
+      : 'a late example leaves the same pressed neighbour in place',
+    async () => {
+      const dataset = { wwCentre: 'word:元気' };
+      const held = { key: '健康', isConnected: true, isEqualNode: (other) => other.key === '健康' };
+      const cards = [held];
+      const rows = [];
+      const passage = { key: 'bank:3', target: '元気' };
+      const sentence = { text: '元気です。', source: passage.key };
+      const translation = { text: 'I am well.' };
+      const layer = {
+        querySelector: () => null,
+        append: (...items) => cards.push(...items),
+      };
+      const replacements = [];
+      const section = {
+        dataset,
+        isConnected: true,
+        classList: { contains: () => false, add() {} },
+        contains: () => false,
+        querySelectorAll: () => [held],
+        querySelector(selector) {
+          if (selector === '.ww-nodes') return layer;
+          if (selector === '.ww-actions') return { before: (...items) => rows.push(...items) };
+          if (selector === '.ww-wires' || selector === '.ww-legend') {
+            return { replaceWith: (item) => replacements.push(item) };
+          }
+          return null;
+        },
+        replaceWith() {
+          section.isConnected = held.isConnected = false;
+        },
+      };
+      const next = {
+        dataset,
+        querySelector: (selector) => (selector === '.ww-n-passage' ? passage : selector),
+        querySelectorAll: (selector) =>
+          selector.startsWith('.ww-node:not')
+            ? [{ key: change ? '電話' : '健康' }]
+            : selector.includes('.ww-n-passage')
+              ? [passage]
+              : [sentence, translation],
+      };
+      let arrive;
+      const pending = new Promise((resolve) => {
+        arrive = resolve;
+      });
+      const host = vm.createContext({
+        window: { scrollY: 0 },
+        document: { activeElement: null, getElementById: () => null },
+        wwTrail: () => [{ type: 'word', key: '元気' }],
+        D: { exampleDesk: { ready: () => false } },
+        ensureBankExamples: () => pending,
+        sealStrip: null,
+        sealPending: null,
+        S: { stack: [] },
+        wwPassages: () => [passage],
+        renderWordWeb: () => next,
+      });
+      vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+      vm.runInContext(corridorDeclarations('corridor.js', ['wwWatchPassages']), host);
+      host.wwWatchPassages(section, 0);
+      // WebKit can settle the pending example after mouseup but before click.
+      arrive();
+      await pending;
+      if (change) {
+        expect(held.isConnected).toBe(false);
+        return;
+      }
+      expect(held.isConnected).toBe(true);
+      expect(cards[0]).toBe(held);
+      expect(cards).toEqual([held, passage]);
+      expect(rows).toEqual([sentence, translation]);
+      expect(replacements.sort()).toEqual(['.ww-legend', '.ww-wires']);
+    },
+  );
+}
+
+test('a changing word or grammar slot stays protected after pointerup and before click', () => {
+  for (const kind of ['.ww-node', '.ww-c-glyph']) {
+    const view = new EventTarget();
+    const frames = [];
+    const layer = { dataset: {} };
+    const button = { dataset: {}, parentElement: layer };
+    const glyph = { closest: (selector) => (selector.split(', ').includes(kind) ? button : null) };
+    const host = vm.createContext({
+      window: view,
+      AbortController: globalThis.AbortController,
+      requestAnimationFrame: (callback) => frames.push(callback),
+    });
+    vm.runInContext(
+      corridorDeclarations(
+        'modules/return.mjs',
+        ['wordOpenPress', 'guardWordOpen'],
+        ['wordOpenPress', 'guardWordOpen'],
+      ),
+      host,
+    );
+    host.guardWordOpen({ target: glyph, pointerId: 42, isPrimary: true, button: 0 });
+    expect(layer.dataset.wwHolding).toBe('1');
+    view.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 42 }));
+    // The ordinary hold release clears its own marker on the button.
+    delete button.dataset.wwHolding;
+    expect(layer.dataset.wwHolding).toBe('1');
+    frames.splice(0).forEach((frame) => frame());
+    expect(layer.dataset.wwHolding).toBe(undefined);
+  }
+});
