@@ -1,3 +1,4 @@
+import { additions, from, relatedCopies } from './belongings';
 import { emptyBook, mark, STATIONS } from './session';
 import type { Book, Look, Note, Page } from './types';
 
@@ -200,11 +201,33 @@ export function layAside(shelf: Shelf, pages: Page[], kept?: Book, source?: Book
   const on = new Map(kept?.pages.map((p) => [p.id, p]));
   return pages.filter((page) => {
     const winner = on.get(page.id);
-    if (winner && covers(winner, page)) return false;
-    const held = laidAside(shelf).flatMap((raw) => parse(raw)?.pages ?? []);
-    if (held.some((p) => p.id === page.id && covers(p, page))) return false;
+    if (winner === page) return false;
+    const notes = source?.notes.filter((n) => n.place.page === page.id) ?? [];
+    const includes = (book: Book, p: Page): boolean => {
+      if (p.id !== page.id || !covers(p, page)) return false;
+      // A longer text may cover the words but still lack the correction or note.
+      if (
+        !notes.length &&
+        !page.mends.length &&
+        !page.looks.length &&
+        !page.more.length &&
+        !page.missing.length
+      )
+        return true;
+      const saved = from(book, p);
+      // An older state may be hidden by a newer note with its id. Still keep its original bytes.
+      if (notes.some((n) => !saved.notes.some((kept) => alike(kept, n)))) return false;
+      return !additions(saved, { page, notes });
+    };
+    if (kept && winner && includes(kept, winner)) return false;
+    if (
+      laidAside(shelf).some((raw) => {
+        const b = parse(raw);
+        return b?.pages.some((p) => includes(b, p));
+      })
+    )
+      return false;
     try {
-      const notes = source?.notes.filter((n) => n.place.page === page.id) ?? [];
       appendDraft(shelf, page, notes, 20_000);
       return false;
     } catch {
@@ -243,7 +266,11 @@ export function take(
   const both = [here, copy, backup?.book ?? null].filter((b) => b !== null);
   const pages = both.flatMap((b) => b.pages);
   const held = marksIn(shelf.get(MARKS));
-  const ids = new Set([...laidAside(shelf).flatMap(marksIn), ...both.flatMap(marked)]);
+  const separate = laidAside(shelf);
+  const ids = relatedCopies(
+    [...pages, ...separate.flatMap((raw) => parse(raw)?.pages ?? [])],
+    new Set([...separate.flatMap(marksIn), ...both.flatMap(marked)]),
+  );
   try {
     // also of a page that only one copy has: that copy may be gone tomorrow
     if ([...ids].some((id) => !held.includes(id))) shelf.set(MARKS, JSON.stringify([...ids]));

@@ -5,6 +5,7 @@ import {
   attempt,
   counted,
   dayOf,
+  dayAfter,
   emptyBook,
   finish,
   fromLastTime,
@@ -831,6 +832,278 @@ describe('the page itself, as it asks and as it speaks', () => {
     sheet.all().filter((e) => e.tag === 'button' && e.textContent.includes(another));
 
   describe('another draft of this day', () => {
+    const extras = 'More notes and practice for this page';
+    const privacy =
+      'To protect your privacy, some drafts and pages quoting them stay on this device.';
+    const note = (id: string, at: number): Book['notes'][number] => ({
+      kind: 'judgment',
+      form: 1,
+      n: at,
+      at,
+      day: writtenNow.day,
+      place: { page: id, range: [0, 2] },
+      by: 'learner',
+      says: 'slip',
+      on: 'pattern:other',
+    });
+    const withNotes = (page: Page, ...notes: Book['notes']): string =>
+      JSON.stringify({ ...emptyBook(), pages: [page], notes });
+
+    it(
+      'keeps the correction made between visits to a draft',
+      async () => {
+        const s = shelf({ [KEY]: JSON.stringify(book), [slot(1)]: restoredRaw });
+        const one = await start(() => reply(false), { s });
+        const { desk, keep } = await import('../src/page/desk');
+        const change = async () => {
+          await one.press(another);
+          await one.press(use);
+        };
+        await change();
+        expect(one.field().value).toBe(restoredText);
+        const correction = note('now', 12345);
+        keep({ ...desk.book, notes: [correction] });
+        await change();
+        expect(desk.book.notes).toEqual([]);
+        expect(offered(one.sheet)).toHaveLength(1);
+        await change();
+        expect(desk.book.notes).toEqual([correction]);
+        expect(one.sheet.textContent).toContain('Marked for correction');
+        expect(s.get(slot(1))).toBe(restoredRaw);
+      },
+      SLOW,
+    );
+
+    it(
+      'continues to copy ordinary edits past a private draft and borrowed lines',
+      async () => {
+        const source = { ...book.pages[0]!, text: '内緒の言葉', care: true };
+        const borrower = {
+          ...book.pages[1]!,
+          ownLines: [
+            {
+              from: source.id,
+              ja: source.text + SHORT,
+              lent: source.text.length,
+              target: 'practice',
+            },
+          ],
+        };
+        const from = {
+          ...book,
+          pages: [source, borrower, writtenNow],
+          notes: [note(source.id, 1), note(borrower.id, 2), note('now', 3)],
+          count: 1,
+          changed: { p0: 1, p1: 1, now: 1 },
+        };
+        const s = shelf({
+          [KEY]: JSON.stringify(from),
+          [slot(1)]: aside({ ...source, text: '内緒の下書き' }),
+        });
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { s, file });
+        for (const value of [SHORT, LONG, TEXT]) {
+          one.type(value);
+          await one.pause();
+          const sent = parse(file.raw);
+          expect(sent?.pages.map((p) => p.text)).toEqual([value]);
+          expect(sent?.notes).toEqual([note('now', 3)]);
+          expect(Object.keys(sent!.changed!)).toEqual(['now']);
+          expect(one.sheet.textContent).toContain(privacy);
+          expect(one.sheet.textContent).toContain('この端末');
+        }
+        expect(one.bodies).toHaveLength(3);
+        expect(one.bodies.join('')).not.toContain('内緒');
+        expect(parse(s.get(KEY))!.pages).toHaveLength(3);
+      },
+      SLOW,
+    );
+
+    it(
+      'lists only distinct readable writings even across page ids and broken dates',
+      async () => {
+        const s = shelf({
+          [KEY]: JSON.stringify(book),
+          [slot(1)]: aside({ ...writtenNow, id: 'copy' }),
+          [slot(2)]: aside({ ...writtenNow, id: 'blank', text: '  ' }),
+          [slot(3)]: aside({ ...writtenNow, id: 'old', day: 'bad', text: SHORT }),
+          [slot(4)]: aside({ ...writtenNow, id: 'older', day: 'bad', text: SHORT }),
+          [slot(5)]: 'broken bytes',
+          [slot(6)]: '{',
+        });
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(1);
+        expect(one.sheet.textContent).toContain('This page has no readable date.');
+        expect(one.sheet.textContent.match(/Some writing could not be read/g)).toHaveLength(1);
+        expect(one.sheet.textContent).not.toContain('broken bytes');
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(SHORT);
+        await one.press(use);
+        expect(one.sheet.textContent).not.toContain('Invalid Date');
+        expect(s.get(slot(5))).toBe('broken bytes');
+        expect(dayAfter('bad', 1)).toBe('');
+        expect(dayAfter('2026-02-29', 1)).toBe('');
+      },
+      SLOW,
+    );
+
+    it(
+      'combines two sets of notes among three drafts with a private one and a sync in between',
+      async () => {
+        const other = { ...writtenNow, id: 'other', text: SHORT };
+        const copy = { ...other, id: 'second' };
+        const newer = { ...note(copy.id, 4), id: 'one' };
+        const older = { ...note(other.id, 1), id: 'one' };
+        const s = shelf({
+          [KEY]: JSON.stringify(book),
+          [slot(1)]: withNotes(other, older, note(other.id, 2)),
+          [slot(2)]: withNotes(copy, newer, note(copy.id, 3)),
+          [slot(3)]: aside({ ...other, id: 'mine', text: '内緒の言葉', care: true }),
+        });
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { s, file });
+        expect(offered(one.sheet)).toHaveLength(2);
+        one.type(LONG);
+        await one.pause();
+        expect(lastIn(file.raw)).toBe(LONG);
+        expect(file.raw).not.toContain('内緒');
+        expect(file.raw).not.toContain(SHORT);
+        await one.press(another);
+        expect(one.sheet.textContent).toContain(SHORT);
+        await one.press(use);
+        const after = parse(s.get(KEY))!;
+        const id = after.pages.find((p) => p.text === SHORT)!.id;
+        expect(after.notes).toEqual([note(id, 2), note(id, 3), { ...note(id, 4), id: 'one' }]);
+        expect(offered(one.sheet)).toHaveLength(1);
+        expect(one.sheet.textContent).not.toContain(extras);
+        expect(one.sheet.textContent).toContain(privacy);
+      },
+      SLOW,
+    );
+
+    it(
+      'offers missing belongings once on the matching live page, leaving its own notes intact',
+      async () => {
+        const copy = { ...writtenNow, id: 'copy', ownLines: [{ ja: SHORT, target: 'x' }] };
+        const s = shelf({
+          [KEY]: JSON.stringify({ ...book, notes: [note('now', 1)] }),
+          [slot(1)]: withNotes(copy, note(copy.id, 2)),
+          [slot(2)]: withNotes(copy, note(copy.id, 2)),
+        });
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(0);
+        await one.press(extras);
+        expect(one.sheet.textContent).toContain(SHORT);
+        await one.press(use);
+        const after = parse(s.get(KEY))!;
+        expect(after.pages).toHaveLength(3);
+        expect(after.pages.at(-1)?.ownLines).toEqual(copy.ownLines);
+        expect(after.notes).toEqual([note('now', 1), note('now', 2)]);
+        expect(one.sheet.textContent).not.toContain(extras);
+      },
+      SLOW,
+    );
+
+    it(
+      'keeps the missing note when an automatic join has the same words on both sides',
+      async () => {
+        const extra = note('now', 77);
+        const file: File = { helper: 'there', raw: JSON.stringify({ ...book, notes: [extra] }) };
+        const one = await start(() => reply(false), { file });
+        expect(offered(one.sheet)).toHaveLength(0);
+        expect(one.sheet.textContent).toContain(extras);
+        await one.press(extras);
+        expect(one.sheet.textContent).toContain('Marked for correction');
+        await one.press(use);
+        expect(parse(one.s.get(KEY))!.notes).toEqual([extra]);
+        expect(one.sheet.textContent).not.toContain(extras);
+      },
+      SLOW,
+    );
+
+    it(
+      'keeps marked writing under a different id and the next borrower out of the copy',
+      async () => {
+        const donor = { ...book.pages[0]!, text: '内緒の一行' };
+        const borrowing = {
+          ...book.pages[1]!,
+          ownLines: [
+            { from: donor.id, ja: donor.text + SHORT, lent: donor.text.length, target: 'x' },
+          ],
+        };
+        const again = {
+          ...borrowing,
+          id: 'further',
+          ownLines: [
+            { from: borrowing.id, ja: donor.text + LONG, lent: donor.text.length, target: 'x' },
+          ],
+        };
+        const from = { ...book, pages: [donor, borrowing, again, writtenNow] };
+        const s = shelf({
+          [KEY]: JSON.stringify(from),
+          [slot(1)]: aside({ ...donor, id: 'different', care: true }),
+        });
+        const file: File = { raw: null, helper: 'there' };
+        const one = await start(() => reply(false), { s, file });
+        one.type(TEXT);
+        await one.pause();
+        expect(parse(file.raw)?.pages.map((p) => p.id)).toEqual(['now']);
+        expect(one.bodies.join('')).not.toContain('内緒');
+        expect(parse(s.get(KEY))!.pages[0]?.care).toBe(true);
+      },
+      SLOW,
+    );
+
+    it(
+      'continues through a late mark between typing and the helper copy',
+      async () => {
+        const file: File = { raw: JSON.stringify(book), helper: 'there' };
+        const one = await start(() => reply(false), { file });
+        one.type(SHORT);
+        one.s.set(slot(1), aside({ ...book.pages[0]!, care: true }));
+        one.fire('storage', { key: slot(1) });
+        await one.pause();
+        expect(lastIn(file.raw)).toBe(SHORT);
+        expect(file.raw).not.toContain(TEXTS[0]);
+        expect(one.sheet.textContent).toContain(privacy);
+      },
+      SLOW,
+    );
+
+    it(
+      'joins attempts by the whole correction without doubling identical tries or notes',
+      async () => {
+        const p = receive({ ...writtenNow, text: TEXT }, TEXT, pass(TEXT, ANSWER)!.reply)!;
+        const first = p.looks[0]!;
+        const a = { ...p, looks: [{ ...first, tries: [SHORT, SHORT] }] };
+        const b = {
+          ...p,
+          id: 'other',
+          looks: [
+            { ...first, tries: [SHORT, LONG] },
+            { ...first, better: 'もう一つ', tries: ['別の試み'] },
+          ],
+        };
+        const s = shelf({
+          [KEY]: JSON.stringify(book),
+          [slot(1)]: withNotes(a, note(a.id, 1)),
+          [slot(2)]: withNotes(b, { ...note(b.id, 1), n: 42 }),
+        });
+        const one = await start(() => reply(false), { s });
+        expect(offered(one.sheet)).toHaveLength(1);
+        await one.press(another);
+        await one.press(use);
+        const result = parse(s.get(KEY))!;
+        expect(result.notes).toEqual([note('now', 1)]);
+        expect(result.pages.at(-1)?.looks.map((l) => l.tries)).toEqual([
+          [SHORT, SHORT, LONG],
+          ['別の試み'],
+        ]);
+        expect(one.sheet.textContent).not.toContain(extras);
+      },
+      SLOW,
+    );
+
     it(
       'retains the notes of each version without changing the other days',
       async () => {
@@ -899,12 +1172,12 @@ describe('the page itself, as it asks and as it speaks', () => {
           [slot(3)]: aside(p),
         });
         const one = await start(() => reply(false), { s });
-        expect(offered(one.sheet)).toHaveLength(1);
-        await one.press(another);
+        expect(offered(one.sheet)).toHaveLength(0);
+        await one.press(extras);
         expect(one.sheet.textContent).toContain(SHORT);
         expect(one.sheet.textContent).toContain(LONG);
         await one.press(use);
-        expect(offered(one.sheet)).toHaveLength(1);
+        expect(offered(one.sheet)).toHaveLength(0);
         expect(parse(s.get(KEY))!.pages.at(-1)!.looks).toEqual(tried.looks);
       },
       SLOW,
@@ -927,7 +1200,7 @@ describe('the page itself, as it asks and as it speaks', () => {
           [slot(1)]: aside({ ...old, ownLines: [{ ja: LONG, target: 'x' }] }),
         });
         const one = await start(() => reply(false), { s });
-        await one.press(another);
+        await one.press(extras);
         await one.press(use);
         expect(parse(s.get(KEY))!.pages.at(-1)).toMatchObject({ asked: [], asks: [] });
         await one.press('Back to today');
@@ -993,6 +1266,12 @@ describe('the page itself, as it asks and as it speaks', () => {
         expect(one.field().value).toBe(LONG);
         await one.pause();
         expect(file.raw).toEqual(prior);
+        expect(one.sheet.textContent).toContain('next edit');
+        one.type(SHORT);
+        await one.pause();
+        expect(lastIn(file.raw)).toBe(SHORT);
+        expect(parse(file.raw)?.pages.find((p) => p.id === 'far')?.text).toBe(TEXT);
+        expect(parse(one.s.get(KEY))?.pages.some((p) => p.id === 'far')).toBe(false);
       },
       SLOW,
     );
@@ -1237,7 +1516,7 @@ describe('the page itself, as it asks and as it speaks', () => {
         };
         const s = shelf({ [KEY]: JSON.stringify(put(book, p)), [slot(1)]: aside(tried) });
         const one = await start(() => reply(false), { s });
-        await one.press(another);
+        await one.press(extras);
         const preview = one.sheet.all().find((x) => x.className === 'draft-reading')!;
         expect(preview.textContent).toContain(SHORT);
         expect(preview.textContent).toContain('続き');
@@ -1298,7 +1577,7 @@ describe('the page itself, as it asks and as it speaks', () => {
           });
         });
         await one.press('Look together');
-        await one.press(another);
+        await one.press(extras);
         await one.press(use);
         answer(new Response(reply(true)));
         await new Promise((r) => setTimeout(r, 20));

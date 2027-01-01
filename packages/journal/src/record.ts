@@ -136,7 +136,15 @@ export interface Standing {
   next: Form;
 }
 
+export function readableDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return false;
+  const date = new Date(day + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
+
 export function dayAfter(day: string, days: number): string {
+  // Don't invent a calendar day for an undated page.
+  if (!readableDay(day)) return '';
   const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }

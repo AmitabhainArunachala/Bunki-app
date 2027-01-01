@@ -1,19 +1,9 @@
+import { protection, publicPages } from '../privacy';
 import { accept, build, type Ask, type Draft } from '../ask';
 import { exchange, type DraftPage } from '../drafts';
 import type { When } from '../record';
 import * as s from '../session';
-import {
-  alike,
-  counted,
-  KEY,
-  lay,
-  layAside,
-  laidAside,
-  marksIn,
-  parse,
-  take,
-  type Shelf,
-} from '../store';
+import { alike, counted, KEY, lay, layAside, parse, take, type Shelf } from '../store';
 import type { Book, From, Page } from '../types';
 import type { Lead } from '../wall';
 import type { Going } from './drill';
@@ -98,48 +88,86 @@ export const shelf: Shelf = {
       : undefined,
 };
 
+export const saved = el('p', { className: 'saved', attr: { role: 'status' } });
+let localOnly = false;
+let status = '';
+const waiting =
+  'この端末に残しました。次に書くときにもう一度コピーします。 · Saved here. We’ll try to copy it again on your next edit.';
+const privacy =
+  'プライバシーを守るため、一部の書きかけとそこから引用したページはこの端末だけに残します。 · To protect your privacy, some drafts and pages quoting them stay on this device.';
+
+function report(message = status): void {
+  status = message;
+  const text = localOnly
+    ? (message === noRoom || message === waiting ? message + ' · ' : '') + privacy
+    : message;
+  if (saved.textContent !== text) saved.textContent = text;
+}
+
 export function protectedBook(book: Book, backup = false): Book | null {
   try {
-    const held = laidAside(shelf);
-    const ids = new Set([
-      ...marksIn(shelf.get(KEY)),
-      ...held.flatMap(marksIn),
-      ...book.pages.filter((p) => p.care).map((p) => p.id),
-    ]);
-    // Ordinary whole-book sync is separate from asking the tutor. A marked
-    // draft stays here even after adoption, later edits and reopening. The
-    // numbered copy survives all three, so we need no flag in the live book.
-    if (backup && ids.size && held.some((raw) => parse(raw)?.pages.some((p) => ids.has(p.id))))
-      return null;
-    // The source of a borrowed beginning can be marked and absent from this book.
-    if (
-      backup &&
-      book.pages.some((p) => p.ownLines?.some((l) => l.from && l.lent && ids.has(l.from)))
-    )
-      return null;
-    return book.pages.some((p) => !p.care && ids.has(p.id)) ? s.mark(book, ids) : book;
+    const { marked, local } = protection(shelf, book);
+    localOnly = local.size > 0;
+    report();
+    return backup ? publicPages(marked, local) : marked;
   } catch {
     return null;
   }
 }
 
-/** A backup is all or nothing. In particular, never send the rest of the book
- * in place of a helper's complete copy when one page has to stay here. */
-function sendLater(pending: Book): void {
+/** A restore can be smaller than the helper's file. Keep that file intact on exchange.
+ * On the next edit carry its other days forward, then check the whole outgoing copy for
+ * private pages. None of these additional days goes into the editor. */
+function complete(book: Book, previous: Book | null): Book {
+  if (!previous) return book;
+  const present = new Set(book.pages.map((p) => p.id));
+  const extra = previous.pages.filter((p) => !present.has(p.id));
+  if (!extra.length) return book;
+  const missing = new Set(extra.map((p) => p.id));
+  const notes = previous.notes.filter((n) => missing.has(n.place.page));
+  const changed = Object.fromEntries(extra.map((p) => [p.id, previous.changed?.[p.id] ?? 0]));
+  return {
+    ...book,
+    pages: [...extra, ...book.pages],
+    notes: [...notes, ...book.notes].sort((a, b) => a.at - b.at),
+    changed: { ...book.changed, ...changed },
+  };
+}
+
+/** Compare with the start of this run of edits, so a private keystroke never
+ * cancels a pending public edit or causes unchanged pages to be sent again. */
+let beforeSend: Book | null = null;
+let helperBook: Book | null = null;
+function sendLater(pending: Book, before: Book, exchange = false): void {
+  beforeSend ??= before;
   window.clearTimeout(sending);
   sending = window.setTimeout(() => {
     if (pending !== desk.book || newer() !== null || desk.owed.length) return;
-    const present = new Set(pending.pages.map((p) => p.id));
-    if (helperPages.some((id) => !present.has(id))) return;
-    const safe = protectedBook(pending, true);
-    if (safe === pending) {
-      helperPages = [...present];
-      void send(pending);
+    const prior = beforeSend;
+    beforeSend = null;
+    const full = complete(pending, helperBook);
+    if (exchange && pending !== full) return report(waiting);
+    const safe = protectedBook(full, true);
+    if (!safe) return report(waiting);
+    if (!safe.pages.length) return;
+    if (localOnly && prior) {
+      const sent = new Set(safe.pages.map((p) => p.id));
+      const visible = (book: Book) => ({
+        pages: book.pages.filter((p) => sent.has(p.id)),
+        notes: book.notes.filter((n) => sent.has(n.place.page)),
+        led: book.led,
+        level: book.level,
+        habit: book.habit,
+      });
+      if (alike(visible(pending), visible(prior))) return;
     }
+    void send(safe).then((ok) => {
+      if (pending !== desk.book) return;
+      if (ok) helperBook = safe;
+      else if (helper.here && isKept()) report(waiting);
+    });
   }, 1200);
 }
-
-export const saved = el('p', { className: 'saved', attr: { role: 'status' } });
 
 /** Only on the trial page: how many days it has been moved on, to see how things come back. */
 export const trial = document.documentElement.dataset['trial'] !== undefined;
@@ -151,7 +179,6 @@ export const clock = (): Date => new Date(Date.now() + ahead() * 86_400_000);
 export const now = (): When => ({ at: clock().getTime(), day: s.dayOf(clock()) });
 
 let sending = 0;
-let helperPages: string[] = [];
 
 /** Keep the starting point of unsaved edits across retries when the browser is full. */
 let unsaved: Book | null = null;
@@ -212,7 +239,7 @@ function imported(sign: string): { raw: string; book: Book } | undefined {
 
 /** Opening can straddle an import while the helper is fetching its copy. */
 export function opening(copy: Book | null): Book {
-  helperPages = copy?.pages.map((p) => p.id) ?? [];
+  helperBook = copy;
   const raw = shelf.get(KEY);
   const sign = notice();
   const backup = imported(sign);
@@ -241,6 +268,7 @@ export function receiveBook(draft: Page | null, pending = desk.book): void {
   if (!there) return;
   const backup = imported(sign);
   window.clearTimeout(sending);
+  beforeSend = null;
   const copy = draft ? s.put(pending, draft) : pending;
   const owed: Page[] = [];
   const prior = restored && desk.seen !== null ? { raw: desk.seen, book: restored } : undefined;
@@ -255,14 +283,14 @@ export function receiveBook(draft: Page | null, pending = desk.book): void {
   } catch {
     unsaved ??= desk.book;
     desk.book = pending;
-    saved.textContent = noRoom;
+    report(noRoom);
     return;
   }
   if (sign) consumed = sign;
   desk.book = book;
   restored = backup || prior ? book : null;
   blockedBy = unsaved = null;
-  saved.textContent = '';
+  report('');
   showRestored();
 }
 
@@ -292,6 +320,7 @@ export function keep(next: Book): void {
   const editOnly = !there && !desk.owed.length;
   let owed: Page[] = [];
   unsaved ??= desk.book;
+  const before = unsaved;
   desk.book = counted(desk.book, next, there?.count);
   try {
     if (there === undefined) throw new Error('cannot read the current book');
@@ -303,13 +332,13 @@ export function keep(next: Book): void {
     desk.book = book;
     restored = null;
     blockedBy = unsaved = null;
-    saved.textContent = '残しました · kept on this device';
+    report('残しました · kept on this device');
     // the other window's words may lie on the desk now, and the rest of this very press go over them
     const came = book.pages.filter((p) => p.id === on?.id && p.text !== on.text);
     owed = desk.owed = layAside(shelf, [...desk.owed, ...came]);
   } catch {
     blockedBy = there ?? null;
-    saved.textContent = noRoom;
+    report(noRoom);
   }
   // what lies on the desk is always the page as it stands in the book
   const fresh = (x: Page): Page => pageOf(x.id) ?? x;
@@ -318,7 +347,7 @@ export function keep(next: Book): void {
   if (on && !alike(on, desk.page)) draw();
   window.clearTimeout(sending);
   // what found no room in this browser still stands in the file
-  if (owed.length === 0) sendLater(desk.book);
+  if (owed.length === 0) sendLater(desk.book, before);
   refreshDrafts(editOnly);
 }
 
@@ -367,9 +396,9 @@ export function chooseDraft(choice: DraftPage, opened: Book, field: Page | null)
   desk.seen = raw;
   desk.book = parse(raw)!;
   restored = blockedBy = unsaved = null;
-  saved.textContent = '残しました · kept on this device';
+  report('残しました · kept on this device');
   showRestored(choice.page.id);
-  sendLater(desk.book);
+  sendLater(desk.book, opened, true);
   return true;
 }
 
@@ -379,6 +408,7 @@ export function changedDrafts(field: Page | null): void {
   if (!safe || safe === desk.book) return refreshDrafts();
   if (field) desk.owed.push(...layAside(shelf, [field], safe));
   desk.book = safe;
+  if (beforeSend) sendLater(safe, beforeSend);
   showRestored();
 }
 

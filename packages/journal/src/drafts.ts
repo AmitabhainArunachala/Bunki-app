@@ -1,58 +1,87 @@
+import {
+  additions,
+  combine,
+  from,
+  relatedCopies,
+  withNotes,
+  writing,
+  type DraftPage,
+} from './belongings';
 import { mark } from './session';
 import { alike, appendDraft, counted, KEY, laidAside, marksIn, parse, type Shelf } from './store';
-import type { Book, Note, Page } from './types';
+import type { Book, Page } from './types';
 
-export interface DraftPage {
-  page: Page;
-  notes: Note[];
+export type { DraftPage } from './belongings';
+
+function readable(p: Page): boolean {
+  return (
+    Array.isArray(p.asked) &&
+    Array.isArray(p.missing) &&
+    [...p.looks, ...p.more].every(
+      (l) =>
+        Array.isArray(l.tries) &&
+        l.tries.every((t) => typeof t === 'string') &&
+        (!l.again || typeof l.again.line === 'string'),
+    ) &&
+    (p.ownLines ?? []).every((l) => typeof l?.ja === 'string')
+  );
 }
 
-const from = (book: Book, page: Page): DraftPage => ({
-  page,
-  notes: book.notes.filter((n) => n?.place?.page === page.id),
-});
-
-/** The questions are withdrawn on exchange. They and a safety mark alone
- * don't make two copies of the same writing into different drafts. */
-function same(a: Page, b: Page): boolean {
-  const writing = (p: Page) => ({
-    ...p,
-    asked: [],
-    asks: [],
-    ahead: null,
-    tomorrow: null,
-    care: false,
-  });
-  return alike(writing(a), writing(b));
+function hasWords(p: Page): boolean {
+  return (
+    !!p.text.trim() ||
+    !!p.ownLines?.some((l) => l.ja.slice(l.lent ?? 0).trim()) ||
+    [...p.looks, ...p.more].some((l) => l.tries.some((t) => t.trim()) || l.again?.line.trim())
+  );
 }
 
-export function drafts(shelf: Shelf): DraftPage[] {
-  const shown: DraftPage[] = [];
+function markList(raw: string): boolean {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) && value.every((id) => typeof id === 'string');
+  } catch {
+    return false;
+  }
+}
+
+export function drafts(shelf: Shelf, unread?: () => void): DraftPage[] {
+  const shown = new Map<string, DraftPage>();
   for (const raw of laidAside(shelf)) {
     const copy = parse(raw);
-    if (!copy) continue;
+    if (!copy || !Array.isArray(copy.notes)) {
+      if (!markList(raw)) unread?.();
+      continue;
+    }
+    if (copy.notes.some((n) => typeof n?.place?.page !== 'string')) unread?.();
     for (const p of copy.pages) {
-      // A damaged copy stays on the shelf, without breaking access to other days.
-      if (
-        typeof p.day !== 'string' ||
-        !p.day ||
-        !Array.isArray(p.asked) ||
-        [...p.looks, ...p.more].some((l) => !Array.isArray(l.tries))
-      )
+      if (!readable(p)) {
+        unread?.();
         continue;
-      if (shown.some((d) => d.page.id === p.id && same(d.page, p))) continue;
-      shown.push(from(copy, p));
+      }
+      const item = from(copy, typeof p.day === 'string' ? p : { ...p, day: '' });
+      const key = writing(item.page);
+      const previous = shown.get(key);
+      shown.set(
+        key,
+        previous
+          ? combine(previous, item)
+          : { page: item.page, notes: withNotes(p.id, item.notes) },
+      );
     }
   }
-  return shown.sort(({ page: a }, { page: b }) => b.day.localeCompare(a.day) || b.begun - a.begun);
+  return [...shown.values()]
+    .filter((d) => hasWords(d.page))
+    .sort(({ page: a }, { page: b }) => b.day.localeCompare(a.day) || b.begun - a.begun);
 }
 
 export function alternatives(all: DraftPage[], book: Book): DraftPage[] {
   if (!all.length) return [];
-  const current = new Map(book.pages.map((p) => [p.id, p]));
-  return all.filter(({ page }) => {
-    const on = current.get(page.id);
-    return !on || !same(on, page);
+  const current = new Map(book.pages.map((p) => [writing(p), p]));
+  return all.flatMap((draft) => {
+    const on = current.get(writing(draft.page));
+    if (!on) return [draft];
+    const extra = additions(from(book, on), draft);
+    return extra ? [extra] : [];
   });
 }
 
@@ -101,10 +130,10 @@ export function exchange(
 
   const held = laidAside(shelf);
   const copies = [...book.pages, ...held.flatMap((raw) => parse(raw)?.pages ?? [])];
-  const ids = new Set([
-    ...held.flatMap(marksIn),
-    ...book.pages.filter((p) => p.care).map((p) => p.id),
-  ]);
+  const ids = relatedCopies(
+    copies,
+    new Set([...held.flatMap(marksIn), ...book.pages.filter((p) => p.care).map((p) => p.id)]),
+  );
   const questions = new Set(copies.flatMap((p) => (p.id === id && p.ahead ? [p.ahead.ja] : [])));
   for (const p of book.pages)
     for (const q of p.asks ?? []) if (q.from.some((f) => f.page === id)) questions.add(q.ja);
@@ -124,9 +153,14 @@ export function exchange(
     ids,
     copies,
   );
-  const changed = counted(book, next);
+  // An exchange inserts notes in date order. Normal edits append them.
+  // Only the page taking those notes has changed, even if other notes now stand last.
+  const changed = counted(book, { ...next, notes: book.notes });
+  changed.notes = next.notes;
+  if (!alike(prior?.notes, notes)) changed.changed![id] = changed.count!;
   const raw = JSON.stringify(changed);
-  if (!drafts(shelf).some((d) => alike(d, choice)) || !current()) return null;
+  const available = alternatives(drafts(shelf), book);
+  if (!available.some((d) => alike(d, choice)) || !current()) return null;
   shelf.set(KEY, raw);
   return raw;
 }

@@ -1,3 +1,5 @@
+import { readableDay } from '../record';
+
 /** Fourteen stations of the old road from Edo to Kyoto, in its order. Each page walks one on. */
 export interface Station {
   picture: string;
@@ -24,8 +26,10 @@ export const ROAD: readonly Station[] = [
 
 const DAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
+export const noDate = 'This page has no readable date.';
 /** 2026-12-26 as 十二月二十六日（土） */
 export function dayInWords(day: string): string {
+  if (!readableDay(day)) return 'このページの日付は読み取れません。';
   const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
   const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const number = (n: number): string => {
@@ -38,6 +42,7 @@ export function dayInWords(day: string): string {
 
 /** The same place and day for the small line under it: Nihonbashi · Saturday 26 December */
 export function placeInEnglish(here: Station, day: string): string {
+  if (!readableDay(day)) return noDate;
   const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
   const say = (part: Intl.DateTimeFormatOptions): string =>
     new Date(y, m - 1, d).toLocaleDateString('en-GB', part);
