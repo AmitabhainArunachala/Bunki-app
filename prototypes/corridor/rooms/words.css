@@ -1174,7 +1174,7 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-count { font: 4
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-2) 0 0; font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
 
 /* More language tools: a section of rows with one line each */
-html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary { min-height: 0; display: block; padding: 0 0 var(--space-1); border: 0; list-style: none; cursor: default; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary { min-width: 44px; min-height: 44px; display: block; align-content: end; padding: 0 0 var(--space-1); border: 0; list-style: none; cursor: default; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary::-webkit-details-marker { display: none; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index > summary .today-detail-caret { display: none; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-index .foundation-doors { display: block; }

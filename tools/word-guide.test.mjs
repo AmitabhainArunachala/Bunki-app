@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compile } from 'css-select';
+import { parse as parseSelector } from 'css-what';
+import { Element } from 'domhandler';
+import postcss from 'postcss';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { articleWordAt } from '../prototypes/corridor/modules/article-words.mjs';
 import * as wordGuideModule from '../prototypes/corridor/modules/word-guide.mjs';
+import { renderWordsInboxTabs } from '../prototypes/corridor/modules/word-sheet.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CORRIDOR = resolve(REPO, 'prototypes/corridor');
@@ -2233,4 +2238,506 @@ it('a sentence keeps the bracket that closes it, and does not begin with the one
   assert.equal(around(12), '雨だ。');
   const plain = tokens('（', '笑', '）', '本', 'を', '読む');
   assert.deepEqual(wordGuideModule.sentenceAround(plain, 4), { start: 0, end: 5 });
+});
+
+/* What really applies to a control, not the first line that names it: every sheet of index.html in its order, with weight, layers,
+ * nesting, `!important` and the width of the screen, asked for the elements the app's own renderers make. */
+const SHEETS = [
+  ...readFileSync(resolve(CORRIDOR, 'index.html'), 'utf8').matchAll(
+    /rel="stylesheet" href="([^"]+)"/gu,
+  ),
+].map(([, file]) => [file, readFileSync(resolve(CORRIDOR, file), 'utf8')]);
+/* The whole app lays sheets of its own after these. This is what they do to the same controls. */
+const WHOLE_APP = `html[data-weave~='pages'] #sheet:has(> h2.headword) {
+  & .conj-form { min-width: 0; font: 600 22px/1.46 serif !important; color: navy !important; }
+  & > .word-built .built-row { grid-template-columns: auto minmax(0, 1fr); }
+}`;
+/* Where a property stands before any sheet speaks, and what a browser gives a button instead. */
+const START = {
+  display: 'inline',
+  visibility: 'visible',
+  opacity: '1',
+  position: 'static',
+  top: 'auto',
+  bottom: 'auto',
+  left: 'auto',
+  right: 'auto',
+  margin: '0',
+  'margin-top': '0',
+  'margin-bottom': '0',
+  transform: 'none',
+  translate: 'none',
+  scale: 'none',
+  rotate: 'none',
+  zoom: '1',
+  'clip-path': 'none',
+  'pointer-events': 'auto',
+  width: 'auto',
+  height: 'auto',
+  'min-width': 'auto',
+  'min-height': 'auto',
+  'max-width': 'none',
+  'max-height': 'none',
+  'overflow-x': 'visible',
+  'overflow-y': 'visible',
+  'overflow-wrap': 'normal',
+  'text-overflow': 'clip',
+  'line-clamp': 'none',
+  'white-space': 'normal',
+  'flex-wrap': 'unsaid',
+  'grid-template-columns': 'none',
+  'grid-column': 'auto',
+  padding: '0',
+  border: 'none',
+  background: 'none',
+  color: 'canvastext',
+  'font-family': 'serif',
+  'font-size': '16px',
+  'font-weight': '400',
+  'line-height': 'normal',
+  'letter-spacing': 'normal',
+  'text-align': 'start',
+  'text-transform': 'none',
+};
+const LETTERS = Object.keys(START).slice(Object.keys(START).indexOf('color'));
+const INHERITED = new Set([
+  ...LETTERS,
+  'visibility',
+  'pointer-events',
+  'overflow-wrap',
+  'white-space',
+]);
+const BUTTON = {
+  display: 'inline-block',
+  padding: '1px 6px',
+  border: '2px outset',
+  background: 'buttonface',
+  color: 'buttontext',
+  'font-family': 'system-ui',
+  'font-size': '13.333px',
+  'font-weight': '400',
+  'line-height': 'normal',
+  'letter-spacing': 'normal',
+  'text-align': 'center',
+  'text-transform': 'none',
+};
+const OTHER_NAMES = {
+  'min-inline-size': 'min-width',
+  'min-block-size': 'min-height',
+  'max-inline-size': 'max-width',
+  'max-block-size': 'max-height',
+  'inline-size': 'width',
+  'block-size': 'height',
+  'word-wrap': 'overflow-wrap',
+  'text-wrap': 'white-space',
+  'text-wrap-mode': 'white-space',
+  '-webkit-line-clamp': 'line-clamp',
+  'flex-flow': 'flex-wrap',
+  'grid-area': 'grid-column',
+  'grid-template': 'grid-template-columns',
+  grid: 'grid-template-columns',
+};
+const longhands = (prop, value) => {
+  if (prop === 'all') return Object.keys(START);
+  if (prop === 'overflow') return ['overflow-x', 'overflow-y'];
+  if (prop === 'inset') return ['top', 'bottom', 'left', 'right'];
+  if (prop === 'margin') return ['margin', 'margin-top', 'margin-bottom'];
+  if (prop === 'font') return ['font-family', 'font-size', 'font-weight', 'line-height'];
+  if (prop === 'flex-flow' && !/wrap/u.test(value)) return [];
+  const name = OTHER_NAMES[prop] ?? prop;
+  return name in START ? [name] : [];
+};
+
+const weigh = (tokens) =>
+  tokens.reduce((sum, { type, name, ignoreCase, data }) => {
+    if (type === 'tag') return sum + 1;
+    if (type === 'attribute') return sum + (name === 'id' && ignoreCase === 'quirks' ? 1e6 : 1e3);
+    if (type !== 'pseudo' || name === 'where') return sum;
+    return sum + (Array.isArray(data) ? Math.max(...data.map(weigh)) : 1e3);
+  }, 0);
+/** The selectors of a rule, a nested one written out with the rule around it. */
+const selectorsOf = (rule) => {
+  let up = rule.parent;
+  while (up.type === 'atrule') up = up.parent;
+  if (up.type === 'root') return rule.selectors;
+  const around = `:is(${selectorsOf(up).join(',')})`;
+  return rule.selectors.map((one) =>
+    one.includes('&') ? one.replaceAll('&', around) : `${around} ${one}`,
+  );
+};
+const underFinger = (el) => (el.parent ? underFinger(el.parent) : 'touched' in el.attribs);
+const never = () => false;
+const pseudos = { 'popover-open': never, 'placeholder-shown': never };
+for (const name of ['hover', 'active', 'focus', 'focus-visible', 'focus-within'])
+  pseudos[name] = underFinger;
+
+/** A selector, ready to be asked about an element: compiled only once its last part could be that element. */
+function asked(selector) {
+  const [tokens] = parseSelector(selector);
+  const from = tokens.findLastIndex(({ type }) =>
+    /^(?:descendant|child|sibling|adjacent)$/u.test(type),
+  );
+  const last = tokens.slice(from + 1);
+  let fits;
+  return {
+    weight: weigh(tokens),
+    fits: (el) =>
+      last.every(
+        ({ type, name, action, value }) =>
+          (type !== 'tag' || name === el.name) &&
+          (action !== 'element' || el.attribs[name]?.split(' ').includes(value)),
+      ) && (fits ??= compile(selector, { pseudos }))(el),
+  };
+}
+
+/** One sheet: what it says about our properties, kept with who it says it to. */
+function readSheet(css) {
+  const said = [];
+  const known = new Map();
+  postcss.parse(css).walkDecls((decl) => {
+    const props = longhands(decl.prop, decl.value);
+    const around = [];
+    let rule = null;
+    for (let up = decl.parent; up.type !== 'root'; up = up.parent)
+      if (up.type === 'atrule') around.push(up);
+      else rule ??= up;
+    if (!props.length || !rule || around.some(({ name }) => /keyframes$/u.test(name))) return;
+    if (!known.has(rule))
+      known.set(
+        rule,
+        selectorsOf(rule)
+          .filter((one) => !one.includes('::')) // a drawn extra, never the control itself
+          .map(asked),
+      );
+    said.push({
+      props,
+      value: decl.value.replace(/\s+/gu, ' ').replace(/ ?([,/]) ?/gu, '$1'),
+      selectors: known.get(rule),
+      important: decl.important,
+      layered: around.some(({ name }) => name === 'layer'),
+      media: around.filter(({ name }) => name === 'media').map(({ params }) => params),
+    });
+  });
+  return { said, heard: new Map() };
+}
+/** Everything this sheet says to this element, by property. */
+function heardBy(sheet, el) {
+  let mine = sheet.heard.get(el);
+  if (mine) return mine;
+  sheet.heard.set(el, (mine = {}));
+  const fitting = new Map();
+  for (const one of sheet.said) {
+    if (!fitting.has(one.selectors))
+      fitting.set(
+        one.selectors,
+        Math.max(-1, ...one.selectors.map(({ fits, weight }) => (fits(el) ? weight : -1))),
+      );
+    const weight = fitting.get(one.selectors);
+    if (weight < 0) continue;
+    const rank = one.important ? (one.layered ? 3 : 2) : one.layered ? 0 : 1;
+    for (const prop of one.props)
+      (mine[prop] ??= []).push({ ...one, strength: rank * 1e9 + weight });
+  }
+  return mine;
+}
+/** Widths are compared. Any other condition (a finger, a mouse, night, less motion) may hold, so its rule counts. */
+const holds = (query, width) =>
+  query
+    .split(',')
+    .some(
+      (one) =>
+        !/\bprint\b/u.test(one) &&
+        [...one.matchAll(/\((min|max)-width:\s*([\d.]+)(px|r?em)\)/gu)].every(
+          ([, edge, size, unit]) =>
+            edge === 'min'
+              ? width >= size * (unit === 'px' ? 1 : 16)
+              : width <= size * (unit === 'px' ? 1 : 16),
+        ),
+    );
+function applied(sheets, width, el, prop) {
+  let wins = null;
+  for (const sheet of sheets)
+    for (const one of heardBy(sheet, el)[prop] ?? [])
+      if (one.media.every((query) => holds(query, width)) && one.strength >= (wins?.strength ?? 0))
+        wins = one;
+  let value = wins?.value ?? (el.name === 'button' && BUTTON[prop]);
+  if (!value || /^(?:unset|revert)/u.test(value))
+    value = INHERITED.has(prop) ? 'inherit' : 'initial';
+  if (value === 'inherit' && el.parent) return applied(sheets, width, el.parent, prop);
+  return value === 'inherit' || value === 'initial' ? START[prop] : value;
+}
+
+describe('big enough to touch, and a meaning read to its end', () => {
+  const node = (tag, attribs, ...children) => {
+    const el = new Element(tag, attribs, children);
+    children.forEach((child, i) => {
+      Object.assign(child, { parent: el, prev: children[i - 1] ?? null });
+      child.next = children[i + 1] ?? null;
+    });
+    return el;
+  };
+  const real = (made) => {
+    const attribs = { class: made.className };
+    for (const name of ['id', 'type', 'lang', 'role']) if (made[name]) attribs[name] = made[name];
+    for (const [name, value] of Object.entries(made.dataset))
+      attribs['data-' + name.replace(/[A-Z]/gu, (c) => '-' + c.toLowerCase())] = value;
+    const inside = made.children.filter((child) => child instanceof FakeElement);
+    return node(made.tagName.toLowerCase(), attribs, ...inside.map(real));
+  };
+  const all = (el, name) => [
+    ...(el.attribs.class?.split(' ').includes(name) ? [el] : []),
+    ...el.children.flatMap((child) => all(child, name)),
+  ];
+
+  const inbox = () => {
+    const ownerDocument = { createElement: (tag) => new FakeElement(tag) };
+    const main = Object.assign(new FakeElement('main'), { ownerDocument });
+    const encounters = [
+      { surface: '登録', reading: 'とうろく' },
+      { surface: '山', reading: '' },
+    ];
+    renderWordsInboxTabs(main, { encounters }, { tx: (ja) => ja });
+    return main.children.map(real);
+  };
+  const builtOn = () => {
+    const D = { dict: { 登録: { r: 'とうろく', m: ['registration'] } } };
+    D.dict.登録商標 = { r: 'とうろくしょうひょう', m: ['registered trademark'] };
+    D.dict.登録者 = { r: 'とうろくしゃ', m: ['registrant'] };
+    wordGuideModule.configureWordGuideHost(makeFakeHost({ D }));
+    const sheet = new FakeElement('div');
+    assert.ok(wordGuideModule.renderWordsBuiltOn(sheet, '登録', 'とうろく', { id: '登録' }));
+    return sheet.children.map(real);
+  };
+  /* The form as the plain word it is today, and as a button. */
+  const forms = () => {
+    const row = (tag) =>
+      node(
+        'div',
+        { class: 'conj-row' },
+        node('span', { class: 'conj-label' }, node('span', { class: 'conj-en' })),
+        node(tag, { class: 'conj-form' }),
+      );
+    return node('div', { class: 'conj-table' }, row('span'), row('button'));
+  };
+  const TOOLS = 'foundation-section words-index words-sec';
+  const TOOLS_HEAD = 'words-index-row eyebrow';
+  const tools = (open) => {
+    const door = () => node('button', { class: 'foundation-door', type: 'button' });
+    return node(
+      'details',
+      { class: TOOLS, ...(open && { open: '' }) },
+      node('summary', { class: TOOLS_HEAD }),
+      node('div', { class: 'foundation-doors' }, door(), door(), door(), door()),
+    );
+  };
+  /* A word's page lying over the Words room, the one in the whole app's dress or not, at rest or under a finger. */
+  const pageOf = ({ whole, touched, lang }) =>
+    node(
+      'html',
+      {
+        lang,
+        'data-live-depth': '1',
+        'data-room': 'search',
+        'data-layout': 'places',
+        ...(whole && { 'data-weave': 'sky pages rooms memory', 'data-new-sky': '' }),
+        ...(touched && { touched: '' }),
+      },
+      node(
+        'body',
+        {
+          class: lang === 'en' ? 'has-primary-tabs ui-bi' : 'has-primary-tabs',
+          'data-view': 'search',
+        },
+        node(
+          'div',
+          { id: 'app' },
+          node(
+            'main',
+            {},
+            node('div', { class: 'words-book' }, ...inbox(), tools(true), tools(false)),
+          ),
+          node(
+            'div',
+            { class: 'sheet', id: 'sheet', role: 'dialog', 'data-node': 'word:登録' },
+            node('h2', { class: 'headword' }),
+            ...builtOn(),
+            forms(),
+          ),
+        ),
+      ),
+    );
+
+  let sheets, wholeApp, places;
+  beforeAll(() => {
+    sheets = SHEETS.map(([, css]) => readSheet(css));
+    wholeApp = readSheet(WHOLE_APP);
+    places = [false, true].flatMap((whole) =>
+      [false, true].flatMap((touched) =>
+        ['ja', 'en'].map((lang) => ({ whole, page: pageOf({ whole, touched, lang }) })),
+      ),
+    );
+  });
+  const WIDTHS = [320, 390, 1728];
+  const UNMOVED = ['transform', 'translate', 'scale', 'rotate', 'clip-path', 'max-height'];
+
+  it('the two parts drawn by hand here carry the names the app gives them', () => {
+    const makes = (file, maker, names) => {
+      const source = corridorDeclarations(file, [maker]);
+      for (const name of names) expect(source).toContain(`'${name}'`);
+    };
+    makes('corridor.js', 'renderWordsDoors', [TOOLS, TOOLS_HEAD, 'foundation-doors']);
+    makes('modules/dictionary.mjs', 'renderConjugation', ['conj-table', 'conj-row', 'conj-form']);
+  });
+
+  /** Every way a control fails the finger or a meaning is cut, in words. None: it holds. */
+  function faults(own) {
+    const found = new Set();
+    for (const { whole, page } of places)
+      for (const width of WIDTHS) {
+        const at = (el, prop) => applied(whole ? [...own, wholeApp] : own, width, el, prop);
+        const is = (el, name, prop, ok) => {
+          const value = at(el, prop);
+          if (!(typeof ok === 'function' ? ok(value) : ok.includes(value)))
+            found.add(`${name}: ${prop} ${value}${whole ? ' in the whole app' : ''} at ${width}`);
+        };
+        const finger = (value) => /^[\d.]+px$/u.test(value) && parseFloat(value) >= 44;
+        const inPlace = (el, name) => {
+          for (let up = el; up; up = up.parent) {
+            is(up, name, 'display', (value) => value !== 'none');
+            is(up, name, 'opacity', (value) => parseFloat(value) >= 0.5); // a pressed control dims
+          }
+          is(el, name, 'visibility', ['visible']);
+          is(el, name, 'pointer-events', ['auto']);
+          is(el, name, 'position', ['static', 'relative']);
+          for (const prop of UNMOVED) is(el, name, prop, ['none']);
+          for (const prop of ['top', 'bottom', 'left', 'right', 'height'])
+            is(el, name, prop, ['auto']);
+          for (const prop of ['margin', 'margin-top', 'margin-bottom'])
+            is(el, name, prop, (value) => !value.includes('-'));
+          is(el, name, 'zoom', ['1']);
+          is(el, name, 'width', ['auto', '100%']);
+        };
+        const bigEnough = (el, name) => {
+          for (const prop of ['min-width', 'min-height']) is(el, name, prop, finger);
+          is(el, name, 'display', (value) => value !== 'inline'); // no height counts on a line of text
+        };
+        const readWhole = (el, name, widest = ['none', '100%']) => {
+          inPlace(el, name);
+          is(el, name, 'max-width', widest);
+          is(el, name, 'white-space', ['normal']);
+          is(el, name, 'overflow-wrap', ['anywhere']);
+          for (const prop of ['overflow-x', 'overflow-y']) is(el, name, prop, ['visible']);
+          is(el, name, 'text-overflow', ['clip']);
+          is(el, name, 'line-clamp', ['none']);
+        };
+        const some = (name, count) => {
+          const list = all(page, name);
+          assert.equal(list.length, count, `${name} on the page`);
+          return list;
+        };
+
+        for (const button of some('ws-inbox-word-btn', 2)) {
+          bigEnough(button, 'inbox word');
+          readWhole(button, 'inbox word', ['100%']);
+          is(button, 'inbox word', 'display', ['inline-flex']);
+          is(button, 'inbox word', 'flex-wrap', ['wrap']);
+          for (const word of all(button, 'ws-inbox-word')) readWhole(word, 'inbox word', ['100%']);
+          for (const kana of all(button, 'ws-inbox-reading')) readWhole(kana, 'inbox reading');
+        }
+        for (const summary of some('words-index-row', 2)) {
+          bigEnough(summary, 'language tools');
+          inPlace(summary, 'language tools');
+        }
+        for (const door of some('foundation-door', 8)) is(door, 'a door', 'min-height', ['64px']);
+        for (const row of some('built-row', 2)) {
+          inPlace(row, 'longer word');
+          is(row, 'longer word', 'min-height', finger);
+          is(row, 'longer word', 'display', ['grid']);
+          is(row, 'longer word', 'grid-template-columns', ['auto minmax(0,1fr)']);
+          // it does nothing to a grid, but it asks for the very line that cut the meaning
+          is(row, 'longer word', 'flex-wrap', (value) => value !== 'nowrap');
+          const [word, kana, meaning] = row.children;
+          readWhole(word, 'longer word', ['min(11em,52vw)']);
+          readWhole(kana, 'its reading');
+          readWhole(meaning, 'its meaning', ['none']);
+          is(meaning, 'its meaning', 'grid-column', ['1/-1']);
+        }
+        const [plain, button] = some('conj-form', 2);
+        is(plain, 'a plain form', 'min-height', ['auto']);
+        is(plain, 'a plain form', 'min-width', [whole ? '0' : 'auto']);
+        bigEnough(button, 'a touched form');
+        readWhole(button, 'a touched form');
+        for (const prop of LETTERS) is(button, 'a touched form', prop, [at(plain, prop)]);
+        is(button, 'a touched form', 'padding', ['0']);
+        is(button, 'a touched form', 'border', ['0']);
+        is(button, 'a touched form', 'background', ['none']);
+      }
+    return [...found];
+  }
+  /** The app's sheets with one of them changed. */
+  const changed = (file, change) =>
+    SHEETS.map(([name, css], i) => (name === file ? readSheet(change(css)) : sheets[i]));
+
+  it('the inbox word, the language tools and a touched form are 44 by 44, and a meaning is read to its end', () => {
+    expect(faults(sheets)).toEqual([]);
+  });
+
+  const summary = "html[data-room='search']:not(#\\#):not(#\\#):not(#\\#) .words-index > summary";
+  it.each([
+    ['inbox word: min-height 23px', 'corridor.css', '.ws-inbox-word-btn { min-height: 23px; }'],
+    [
+      'inbox word: white-space nowrap at 320',
+      'corridor.css',
+      '@media (max-width: 320px) { .ws-inbox-word-btn .ws-inbox-word { max-width: none; white-space: nowrap; } }',
+    ],
+    [
+      'inbox word: pointer-events none',
+      'corridor.css',
+      '.ws-inbox-card-top > button.ws-inbox-word-btn { pointer-events: none; }',
+    ],
+    ['language tools: min-height 0', 'rooms/words.css', `${summary} { min-height: 0; }`],
+    ['language tools: display none', 'rooms/words.css', `${summary} { display: none; }`],
+    ['language tools: display inline', 'rooms/words.css', `${summary} { display: inline; }`],
+    [
+      'its meaning: max-width 12px',
+      'editorial.css',
+      '#sheet .built-gloss { max-width: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }',
+    ],
+    [
+      'longer word: flex-wrap nowrap',
+      'editorial.css',
+      '@media (max-width: 320px) { #sheet button.built-row { flex-wrap: nowrap; } }',
+    ],
+    [
+      'longer word: grid-template-columns auto auto',
+      'editorial.css',
+      '@media (max-width: 320px) { #sheet button.built-row { grid-template-columns: auto auto minmax(0, 1fr); } }',
+    ],
+    [
+      'longer word: transform translateY(-24px)',
+      'editorial.css',
+      '#sheet .built-row + .built-row { transform: translateY(-24px); }',
+    ],
+    [
+      'longer word: max-height 1em',
+      'editorial.css',
+      '#sheet span.built-word[lang="ja"] { overflow: clip; max-height: 1em; }',
+    ],
+    ['a touched form: min-height 0', 'corridor.css', 'button.conj-form { min-height: 0; }'],
+    [
+      'a touched form: min-width 0',
+      'corridor.css',
+      '#sheet button.conj-form:not(#\\#) { min-width: 0; }',
+    ],
+  ])('a later line is found out: %s', (fault, file, line) => {
+    const found = faults(changed(file, (css) => `${css}\n${line}\n`));
+    expect(found.filter((one) => one.startsWith(fault))).not.toEqual([]);
+  });
+
+  it('the whole app takes the width of a touched form away again wherever our line has less weight than its own', () => {
+    const lighter = (css) => css.replace('#sheet button.conj-form:not(#\\#)', 'button.conj-form');
+    const found = faults(changed('corridor.css', lighter));
+    expect(found).not.toEqual([]);
+    for (const one of found) expect(one).toMatch(/^a touched form: min-width 0 in the whole app/u);
+  });
 });
