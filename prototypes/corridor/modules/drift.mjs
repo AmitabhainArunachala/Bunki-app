@@ -741,7 +741,8 @@ function trayLine(item, dueKeys, captured) {
     line.setAttribute('role', 'button');
   }
   line.dataset.keptKey = key;
-  line.append(el('span', 'w', item.label));
+  const label = D.wordCaption?.(item)?.word || item.label;
+  line.append(el('span', 'w', label));
   // G2 · the saved word's dot, for the entry and reading it was saved as
   if (item.t === 'word') line.append(depthDot(learningItemNode(item)));
   // a words list wearing a [word] chip on every row was chip noise
@@ -767,7 +768,7 @@ function trayLine(item, dueKeys, captured) {
     const start = el('button', 'rest-toggle srs-start', tx('始める', 'start'));
     start.type = 'button';
     start.dataset.srsStart = key;
-    start.setAttribute('aria-label', tx(`「${item.label}」の復習を始める`, `start learning ${item.label}`));
+    start.setAttribute('aria-label', tx(`「${label}」の復習を始める`, `start learning ${label}`));
     const epoch = recordEpoch;
     const { ts, entrySeq, cueReading } = captured;
     start.disabled = trayItemPending.has(key) || !recordWritable(epoch);
@@ -830,7 +831,7 @@ function trayLine(item, dueKeys, captured) {
   }
   if (!canOpen) return line;
   const openRow = () => item.t === 'question' ? openAssessmentQuestionReview(item) : item.t === 'sentence' ? openSentencePractice(item.id) : go(learningItemNode(item));
-  line.setAttribute('aria-label', tx(`${item.label} の全項目`, `${item.label} — full entry`));
+  line.setAttribute('aria-label', tx(`${label} の全項目`, `${label} — full entry`));
   line.addEventListener('click', openRow);
   line.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
