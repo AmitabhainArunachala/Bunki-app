@@ -450,8 +450,7 @@ function srsLearnerPolicy() {
 function srsWhen(item) {
   if (S.suspended[srsKey(item.t, item.id)]) return tx('休み中', 'resting');
   const rec = S.srs[srsKey(item.t, item.id)];
-  // an unstarted row tells the truth: it holds no card and owes no review
-  if (!rec) return finiteNumber(item.started) ? tx('新規', 'new') : tx('未着手', 'not started');
+  if (srsCardKind(item) === 'new') return finiteNumber(item.started) ? tx('新規', 'new') : tx('未着手', 'not started');
   const now = new Date();
   const due = new Date(rec.due);
   const ms = due.getTime() - now.getTime();
@@ -478,7 +477,7 @@ function srsForecast(now = new Date()) {
     const key = srsKey(item.t, item.id);
     if (S.suspended[key]) continue;
     const rec = S.srs[key];
-    if (!rec) {
+    if (srsCardKind(item) === 'new') {
       if (finiteNumber(item.started)) f.fresh += 1;
       else f.unstarted += 1;
       continue;
@@ -516,7 +515,8 @@ function presentReviewAnswer(rv, record = S) {
   const key = wordPresentationKey(item, answer);
   const bound = rv.presented;
   if (!bound || bound.item !== item || bound.ix !== rv.ix) {
-    rv.presented = { item, ix: rv.ix, key };
+    // A second window can advance this word to its next learning step while the back is open.
+    rv.presented = { item, ix: rv.ix, key, reps: record.srs?.[srsKey(item.t, item.id)]?.reps ?? 0 };
     return { state: 'shown', answer };
   }
   return { state: bound.key === key ? 'shown' : 'changed', answer };

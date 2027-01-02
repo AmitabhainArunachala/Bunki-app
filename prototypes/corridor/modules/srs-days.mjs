@@ -131,6 +131,9 @@ export const createUtcDayScheduler = core.createScheduler;
 
 /* ---- the same day for the queue, the due gate and today's answered words: srs-core's own rules on the study day */
 export const dayOf = studyDayKey;
+
+/** A backup can contain FSRS's empty card before the first answer. Only a graded card has a schedule. */
+export const scheduledCard = (record) => record?.state === core.NEW ? undefined : record;
 export const endOfDay = endOfStudyDay;
 export const servable = (record, now, options = {}) => core.servable(record, now, { dayEnd: endOfStudyDay(now), ...options });
 export const answeredToday = (storage, now) => core.answeredToday(storage, studyClock(now));

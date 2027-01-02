@@ -729,12 +729,14 @@ function landOnKeptWords() {
   row.focus({ preventScroll: true });
 }
 
-function trayLine(item, dueKeys, captured) {
+function trayLine(item, dueKeys, captured, scheduledCard = Boolean) {
   const currentSurface = recordViewSurface();
   const line = el('div', 'tray-line');
   const key = srsKey(item.t, item.id);
   const same = sameItem(item);
-  const needsStart = !!captured && !S.srs[key] && !finiteNumber(captured.started) && !S.suspended[key];
+  // Without a scheduler, leave any stored card alone.
+  const unstarted = (row, record) => !!row && !scheduledCard(record.srs[key]) && !finiteNumber(row.started) && !record.suspended[key];
+  const needsStart = unstarted(captured, S);
   const canOpen = item.t !== 'question' || (!!captured && !needsStart && !S.suspended[key]);
   if (canOpen) {
     line.tabIndex = 0;
@@ -784,7 +786,7 @@ function trayLine(item, dueKeys, captured) {
           const index = latest.taken.findIndex(same);
           const row = latest.taken[index];
           if (!recordWritable(epoch) || !row || row.ts !== ts || row.entrySeq !== entrySeq || row.cueReading !== cueReading ||
-              finiteNumber(row.started) || latest.srs[key] || latest.suspended[key]) throw declineWrite('start-card-changed');
+              !unstarted(row, latest)) throw declineWrite('start-card-changed');
           const taken = latest.taken.slice();
           taken[index] = { ...row, started: now };
           return { taken };

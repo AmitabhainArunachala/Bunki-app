@@ -11787,7 +11787,9 @@ function restoreRemovedCapture(item, savedAnswer, removedSuppressionInfo = null)
 function savedItemNeedsStart(item, record = S) {
   if (!item) return false;
   const key = srsKey(item.t, item.id);
-  return !record.srs[key] && !record.suspended[key] && !Number.isFinite(item.started);
+  const schedule = typeof srsCore !== 'undefined' && srsCore?.scheduledCard;
+  const card = record.srs[key];
+  return !(schedule ? schedule(card) : card) && !record.suspended[key] && !Number.isFinite(item.started);
 }
 
 function promoteSavedItem(record, item, now) {
@@ -19122,7 +19124,7 @@ function renderSavedLists(main) {
       row.append(field, save);
       main.append(row);
     }
-    for (const item of sec.items) main.append(trayLine(item, dueKeys, takenByKey.get(srsKey(item.t, item.id))));
+    for (const item of sec.items) main.append(trayLine(item, dueKeys, takenByKey.get(srsKey(item.t, item.id)), srsCore?.scheduledCard));
   }
   main.append(maker);
 }
@@ -19232,7 +19234,7 @@ function renderListPage(main) {
   // SAVE · on Saved today each word says where it went: Review, or its list
   const takenByKey = new Map(savedCards(S.taken).map((item) => [srsKey(item.t, item.id), item]));
   for (const item of items) {
-    const line = trayLine(item, dueKeys, takenByKey.get(srsKey(item.t, item.id)));
+    const line = trayLine(item, dueKeys, takenByKey.get(srsKey(item.t, item.id)), srsCore?.scheduledCard);
     const at = todayRows?.find((row) => row.item === item)?.place;
     if (at) {
       const chip = el('span', `save-place-where${at.kind === 'list' ? ' is-list' : ''}`, tx(...placeWords(at)));
@@ -26093,7 +26095,8 @@ function buildCorridorFsrsProjection(adapter = null) {
   for (const row of S.taken || []) {
     if (!row?.t || !row?.id) continue;
     const key = srsKey(row.t, row.id);
-    const card = S.srs?.[key] || null;
+    const stored = S.srs?.[key];
+    const card = (typeof srsCore !== 'undefined' && srsCore?.scheduledCard ? srsCore.scheduledCard(stored) : stored) || null;
     const corridorKey = `corridor:${key}`;
     if (!owns(tasks, corridorKey)) tasks[corridorKey] = { card };
     if (row.t === 'word') {
@@ -31451,10 +31454,15 @@ function advanceReviewSession(rv, item, next, entry) {
   rv.history.push(entry);
   rv.done[entry.key] += 1;
   rv.ix += 1;
+  // Apply changed limits only to new cards still waiting.
+  const waiting = rv.queue[rv.ix];
+  if (waiting && rv.scope !== undefined && !S.focus && !srsCore.scheduledCard(S.srs[srsKey(waiting.t, waiting.id)])) {
+    const eligible = new Set(todayQueue(new Date(), rv.scope).order.map(i => srsKey(i.t, i.id)));
+    rv.queue = rv.queue.filter((row, i) => i < rv.ix || srsCore.scheduledCard(S.srs[srsKey(row.t, row.id)]) || eligible.has(srsKey(row.t, row.id)));
+  }
   rv.revealed = false;
-  // the next card asks its own question — no declaration carries over
+  // Each card binds its own declaration and answer.
   rv.declared = null;
-  // …and binds its own shown answer (D23, presentReviewAnswer)
   rv.presented = null;
   // …and the next card is chosen again by srs-core's rule (renderReview), early only by the learner's choice
   rv.early = false;
@@ -32155,8 +32163,6 @@ async function admitStandardGrade({ rv, item, key, skey, rating }) {
   return admitted.graded === true;
 }
 
-/** a review grade's save. Under the shared answer admission (admitStandardGrade) it also gets today's answered words,
- * the reservation and a report of the save's outcome; called without them it grades exactly as before. */
 async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answered = null, reserve = null, report = null, refuse = null }) {
   if (!rv.revealed) return false;
   if (!S.focus && rv.declared === 0) { rating = fsrsApi.Rating.Again; key = 'again'; }
@@ -32190,37 +32196,39 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
       if (result.planId !== item.id || result.alreadyGraded) throw new Error('question-response-already-graded');
       questionRoot = result.root; key = result.grade; rating = { again: 1, hard: 2, good: 3, easy: 4 }[key];
     }
-    const prevRec = latest.srs[skey];
+    const stored = latest.srs[skey];
     const taken = latest.taken.find((row) => row.t === item.t && row.id === item.id);
-    // a cardless row is graded once its learner started it, or while the sitting takes it by Study next (srsNewCards;
-    // typeof, because the verifiers that lift this function out of the file carry no queue)
-    const taking = () => typeof srsNewCards === 'function' && srsNewCards([taken]).length > 0;
-    if (!taken || (prevRec === undefined && !finiteNumber(taken.started) && !taking()) || latest.suspended[skey]) {
+    // A stored NEW has no prior schedule. Keep its exact card for grading and Undo.
+    const prevRec = stored && srsCore.scheduledCard(stored);
+    if (!taken || latest.suspended[skey]) throw new Error('Review card is no longer enrolled');
+    if (rv.presented?.reps === 0 && prevRec && srsCore.isLearning(prevRec)) decline('answered-elsewhere');
+    const checkPeer = (answered) => {
+      if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered, latest)) decline('answered-elsewhere');
+    };
+    const refreshPeer = () => answered && item.t === 'word' && checkPeer(srsCore.answeredToday(globalThis.localStorage, now));
+    checkPeer(answered); refreshPeer(); // A peer's mark can reach this tab after the answer lock.
+    // Limits choose the next card. For the one already shown, recheck only enrolment (including Skip).
+    if (!prevRec && !(typeof srsNewCards === 'function' ? srsNewCards([taken]).length : finiteNumber(taken.started))) {
       throw new Error('Review card is no longer enrolled');
     }
-    // srs-core's gate: a card that is not due now (a learning step within the learn-ahead limit at most) is never
-    // graded as a real review, whatever led here — a duplicate row, a second window, a practice lap, a list row
     if (prevRec !== undefined && !srsCore.servable(prevRec, now, { learnAhead: true })) throw new Error('Review card is not due');
-    // the commit-time re-check, by the sitting's own rule (srsDueItems): a word answered on another surface today rests,
-    // unless its card is in its learning steps
-    if (answered && item.t === 'word' && (!prevRec || prevRec.state === srsCore.REVIEW) && srsWordRests(item, answered, latest)) decline('answered-elsewhere');
-    const card = prevRec
-      ? { ...prevRec, due: new Date(prevRec.due), ...(prevRec.last_review ? { last_review: new Date(prevRec.last_review) } : {}) }
+    const card = stored
+      ? { ...stored, due: new Date(stored.due), ...(stored.last_review ? { last_review: new Date(stored.last_review) } : {}) }
       : fsrsApi.createEmptyCard(now);
     const schedNow = srsSchedulerInstant(card, now);
     committedNext = scheduler.repeat(card, schedNow)[rating].card;
     const revlog = [...(latest.revlog || []), srsReviewLogRow(skey, card, committedNext, rating, now, schedNow)];
     const srs = { ...latest.srs, [skey]: srsStoredRecord(committedNext) };
     const dayStats = { ...(latest.stats?.[day] || { n: 0, again: 0 }) };
-    entry = { key, prev: prevRec, day, logIx: revlog.length - 1, after: srs[skey], early: rv.early === true };
-    if (prevRec === undefined) {
+    entry = { key, prev: stored, day, logIx: revlog.length - 1, after: srs[skey], early: rv.early === true };
+    if (!prevRec) {
       dayStats.nnew = (dayStats.nnew || 0) + 1;
       entry.introduced = true;
     }
     dayStats.n = (dayStats.n || 0) + 1;
     if (key === 'again') dayStats.again = (dayStats.again || 0) + 1;
-    // today's answer is reserved before the grade is published (a word only; a home learning step already holds it)
     if (reserve && !reserve(srsWordAnswerIdentity(item, latest))) decline('mark-unavailable');
+    refreshPeer(); // On a refusal the admission releases only its own new mark.
     return { srs, revlog, stats: { ...(latest.stats || {}), [day]: dayStats }, ...(sentenceRoot ? { sentencePractice: sentenceRoot } : {}),
       ...(questionRoot ? { assessmentQuestionPractice: questionRoot } : {}) };
   }, () => advanceReviewSession(rv, item, committedNext, entry), report);
@@ -32419,13 +32427,7 @@ async function reportHookAttempt(evidence, binding = null) {
  * nowhere else; there is no second way into the schedule */
 window.__KAIRO_HOOKS__ = Object.freeze({ report: reportHookAttempt });
 
-/** Items ready to review: real reviews ordered most-overdue first, then
- * never-seen cards — capped a DAY (default 20, the learner's own number via
- * ペース), so a long list arrives as days of honest work instead of one
- * avalanche. The count of cards introduced today lives in S.stats[day].nnew,
- * written on a card's first grade and honoured across every session of the
- * day. srsDueItems answers "is this card due"; how much of it TODAY serves is
- * todayQueue below, the one source for every count and every session. */
+/** Items ready to review: due cards, then new ones within today's allowance. todayQueue also limits reviews. */
 const srsNewPerDay = () =>
   validNewPerDay(S.srsPrefs?.newPerDay) ? S.srsPrefs.newPerDay : NEW_PER_DAY_DEFAULT;
 /** Maximum reviews a day (card-system slice 1; Anki's default 200). */
@@ -32464,10 +32466,8 @@ function srsWordRests(item, answered, record = null) {
 function srsWordAnswerIdentity(item, record) {
   return item.t === 'word' && srsCore ? srsCore.wordIdentity(item.id, savedAnswerFor(item, record)?.reading) : null;
 }
-/** The new cards a sitting may take, in its order, out of the saved rows that have no card yet (`cardless`, in the order
- * they were saved). No-debt migration (PR70-P1-1): a cardless row joins the queue only when the learner explicitly
- * asked for it. Legacy and imported rows carry no `started` mark and wait for 始める — capture, import, and migration
- * never schedule anything by themselves. A standalone learner also asks in the Words inbox, and the sitting reads
+/** New rows have no schedule yet or carry a stored NEW (state 0). Neither capture nor import starts study.
+ * Both wait for 始める or the learner's Study next in the Words inbox (PR70-P1-1). The sitting reads
  * those choices through the inbox's own ordering (orderNewCardQueue over the same projection): a word chosen with
  * Study next comes first, in the order chosen, started or not; the started rows follow as saved; a word that
  * ordering leaves out (Skip, a draft saved without study or discarded) stays out. A saved word with neither a start
@@ -32479,7 +32479,7 @@ function srsNewCards(cardless) {
   if (!intents) return cardless.filter(started);
   // a word row's task key is the one the inbox's catalog gives it (buildCorridorCatalog); no other kind has one there
   const rows = new Map(cardless.map((item) => [item.t === 'word' ? `word:${item.id}` : `corridor:${srsKey(item.t, item.id)}`, item]));
-  // every row here is cardless, so FSRS has admitted none of them: the tiers need no schedule to tell
+  // Every candidate is still new, even if its empty card was serialized.
   const tiers = studyEngine.orderNewCardQueue([...rows.keys()], intents, null);
   return [...tiers.tier1, ...tiers.tier2.filter((key) => started(rows.get(key)))].map((key) => rows.get(key));
 }
@@ -32496,15 +32496,12 @@ function srsDueItems(now = new Date()) {
     const key = srsKey(item.t, item.id);
     if (S.suspended[key] || keys.has(key)) continue;
     keys.add(key);
-    const rec = S.srs[key];
+    const rec = srsCore?.scheduledCard ? srsCore.scheduledCard(S.srs[key]) : S.srs[key];
     if ((!rec || rec.state === 2) && srsWordRests(item, answered)) continue;
     if (!rec) cardless.push(item);
     else if (srsDueNow(rec, now)) reviews.push(item);
   }
-  // Most overdue first — the same total order the domain planner uses
-  // (plan.ts compareDueContracts): the earliest due instant wins and the
-  // scheduler key breaks ties, so two loads of one store never disagree.
-  // Never-seen cards keep their capture order and stay after every real due.
+  // As in the planner, order by due time then key. New arrivals follow in capture order.
   reviews.sort((a, b) => {
     const dueA = Date.parse(S.srs[srsKey(a.t, a.id)].due);
     const dueB = Date.parse(S.srs[srsKey(b.t, b.id)].due);
@@ -32558,7 +32555,7 @@ function todayQueue(now = new Date(), scope = null, pendingKey = null) {
     const key = srsKey(item.t, item.id);
     if (S.suspended[key] || (inScope && !inScope.has(key)) || keys.has(key)) continue;
     keys.add(key);
-    const rec = S.srs[key];
+    const rec = srsCore?.scheduledCard ? srsCore.scheduledCard(S.srs[key]) : S.srs[key];
     if (!rec) {
       cardless.push(item);
       continue;
@@ -33847,14 +33844,13 @@ function renderReview(main) {
   // orphan this predicate exists to prevent, one step further out. Practice
   // it, record the evidence, leave the enrolment to the learner.
   const takenRow = S.taken.find((t) => t.t === item.t && t.id === item.id);
-  // …and a card that is not due now (a future review in Kanji-only, a learning step brought back seconds later) is
-  // practice too: the dojo drills, but it never records an early review (srs-core's gate, lead's ruling 10-19)
+  // Focus practises early and out-of-budget cards without grading them.
   const drillRec = S.srs[srsKey(item.t, item.id)];
   const drillOnly =
     S.focus &&
     (item.drillPass === true ||
-      (drillRec === undefined &&
-        (!takenRow || !finiteNumber(takenRow.started))) ||
+      (!srsCore.scheduledCard(drillRec) &&
+        (!finiteNumber(takenRow?.started) || typeof srsDueItems !== 'function' || !srsDueItems().includes(takenRow))) ||
       (drillRec !== undefined && !srsCore.servable(drillRec, new Date())));
   const row = el('div', 'grade-row');
   if (drillOnly) row.setAttribute('data-practice', '');
@@ -33996,6 +33992,7 @@ const BROWSE_FILTERS = [
 const BROWSE_SORTS = [['due', '期日', 'due date'], ['added', '追加順', 'newest added'], ['interval', '間隔', 'interval'], ['lapses', '忘れた回数', 'lapses'], ['word', '語順', 'word']];
 function renderBrowse(main) {
   const cards = savedCards(S.taken);
+  const schedule = (typeof srsCore !== 'undefined' && srsCore?.scheduledCard) || (card => card);
   srsRoomBack(main);
   main.append(withEn(el('p', 'eyebrow', '札を探す'), 'browse', 'en-inline'));
   main.append(el('h1', 'view-title', tx(`すべての札 — ${cards.length} 件`, `All cards — ${cards.length}`)));
@@ -34049,7 +34046,7 @@ function renderBrowse(main) {
     return [item.label, item.id, ...fact.search].some((s) => String(s || '').toLowerCase().includes(needle));
   };
   const sortKey = {
-    due: (item) => { const rec = S.srs[srsKey(item.t, item.id)]; return rec ? Date.parse(rec.due) : Number.MAX_SAFE_INTEGER; },
+    due: (item) => { const rec = schedule(S.srs[srsKey(item.t, item.id)]); return rec ? Date.parse(rec.due) : Number.MAX_SAFE_INTEGER; },
     added: (item) => -(item.ts || 0),
     interval: (item) => -(S.srs[srsKey(item.t, item.id)]?.scheduled_days || 0),
     lapses: (item) => -(S.srs[srsKey(item.t, item.id)]?.lapses || 0),
@@ -34063,8 +34060,8 @@ function renderBrowse(main) {
     count.textContent = tx(`${hits.length} 件`, `${hits.length} card${hits.length === 1 ? '' : 's'}`);
     list.replaceChildren();
     for (const item of hits.slice(0, b.limit)) {
-      const line = trayLine(item, dueKeys, item);
-      const rec = S.srs[srsKey(item.t, item.id)];
+      const line = trayLine(item, dueKeys, item, schedule);
+      const rec = schedule(S.srs[srsKey(item.t, item.id)]);
       const fact = facts.get(item);
       const meta = el('span', 'browse-meta');
       const bits = [];
@@ -40308,7 +40305,7 @@ function posterHost() {
     getKanjiStanding(ch) {
       const key = srsKey('kanji', ch);
       const row = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
-      const srs = S.srs?.[key] || null;
+      const srs = (srsCore?.scheduledCard ? srsCore.scheduledCard(S.srs?.[key]) : S.srs?.[key]) || null;
       const suspended = Boolean(S.suspended?.[key]);
       const started = Boolean(row && (finiteNumber(row.started) || srs));
       const dueMs = srs?.due ? Date.parse(srs.due) : NaN;
@@ -40364,7 +40361,7 @@ function posterHost() {
           }
         }
         const persisted = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
-        const ok = Boolean(persisted && (finiteNumber(persisted.started) || S.srs?.[key]));
+        const ok = Boolean(persisted && (finiteNumber(persisted.started) || srsCore?.scheduledCard?.(S.srs?.[key])));
         if (ok && S.view === 'tray') render();
         return ok;
       } catch {

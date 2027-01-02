@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import './stored-new-study.mjs';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = resolve(HERE, '../prototypes/corridor/tools/verify-srs-hooks.mjs');
 
