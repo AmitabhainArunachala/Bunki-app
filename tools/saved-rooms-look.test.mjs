@@ -11,6 +11,7 @@ import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CORRIDOR = join(REPO, 'prototypes/corridor');
 const BROWSERS = !!process.env.CI || !!process.env.BUNKI_BROWSER;
+const STYLES = ['depth.css', 'tighten.css'];
 
 // Colour, ground, border, corner and height of the computed style.
 const FINISH_KEYS = [
@@ -21,8 +22,7 @@ const FINISH_KEYS = [
   'borderRadius',
   'height',
 ];
-// the commit before this repair, for the pictures and figures of before (SAVED_LOOK_BASE=24edbe09b); without it that one
-// case is left out: once the repair is committed there is no "before" in the working copy
+// Historical CSS is optional and used only for manual before/after pictures.
 const BASE = process.env.SAVED_LOOK_BASE || '';
 const DAY_THEME = '';
 const NIGHT_THEME = 'yoru';
@@ -56,8 +56,16 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-function headCss(name) {
-  return execFileSync('git', ['show', `${BASE}:prototypes/corridor/${name}`], { cwd: REPO });
+// Recreate the original single row and omitted Browse finish without needing Git history.
+function roomCss(name, mode) {
+  const css = readFileSync(join(CORRIDOR, name), 'utf8');
+  if (name === 'depth.css' && (mode === 'before' || mode === 'plant-room-browse')) {
+    return css.replaceAll(", [data-room='browse']", '');
+  }
+  if (name === 'tighten.css' && mode === 'before') {
+    return css.replace(/(\.browse-bar\s*\{\s*flex-wrap:\s*)wrap;/u, '$1nowrap;');
+  }
+  return css;
 }
 
 /** Serve prototypes/corridor from source, as tools/bars-floats-clear.test.mjs does. state.mode picks the CSS. */
@@ -69,8 +77,6 @@ function startSite(state) {
     'build-identity.json',
     JSON.stringify({ schemaVersion: 1, product: 'KAIRO', files: [] }),
   );
-  const styles = ['depth.css', 'tighten.css'];
-  const head = new Map(BASE ? styles.map((name) => [name, headCss(name)]) : []);
   const server = createServer((req, res) => {
     const path = decodeURIComponent((req.url || '/').split('?')[0]);
     const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
@@ -84,19 +90,9 @@ function startSite(state) {
       'Content-Type': MIME[extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
     });
-    if (styles.includes(rel) && state.mode !== 'work') {
-      const work = readFileSync(file, 'utf8');
-      if (state.mode === 'head') {
-        res.end(head.get(rel));
-        return;
-      }
-      if (state.mode.startsWith('plant-room-')) {
-        const leftOut = state.mode.slice('plant-room-'.length);
-        const marker = `, [data-room='${leftOut}']`;
-        const planted = work.replaceAll(marker, '').replaceAll(`[data-room='${leftOut}'], `, '');
-        res.end(planted);
-        return;
-      }
+    if (STYLES.includes(rel)) {
+      res.end(state.pictures?.get(rel) ?? roomCss(rel, state.mode));
+      return;
     }
     res.end(compiled.get(rel) ?? readFileSync(file));
   });
@@ -264,6 +260,7 @@ function readControls(specs) {
           kind: spec.kind,
           tag: el.tagName,
           id: el.id,
+          label: el.getAttribute('aria-label'),
           cls: typeof el.className === 'string' ? el.className : '',
           text: (el.textContent || '').trim().replace(/\s+/gu, ' ').slice(0, 40),
           color: cs.color,
@@ -271,6 +268,7 @@ function readControls(specs) {
           borderColor: cs.borderTopColor,
           borderWidth: cs.borderTopWidth,
           borderRadius: cs.borderTopLeftRadius,
+          onScreen: r.left >= -0.5 && r.right <= window.innerWidth + 0.5,
           height: Math.round(r.height * 100) / 100,
           effectiveBg: `rgb(${bg.map(Math.round).join(', ')})`,
           contrast,
@@ -359,6 +357,13 @@ describe('the judge of saved-room finish and field hints', () => {
     ],
   });
 
+  it('restores wrapping and the shared Browse finish after the single-row fault', () => {
+    expect(roomCss('tighten.css', 'before')).toMatch(/\.browse-bar\s*\{\s*flex-wrap:\s*nowrap;/u);
+    expect(roomCss('depth.css', 'before')).not.toContain("[data-room='browse']");
+    expect(roomCss('tighten.css', 'work')).toMatch(/\.browse-bar\s*\{\s*flex-wrap:\s*wrap;/u);
+    expect(roomCss('depth.css', 'work')).toContain("[data-room='browse']");
+  });
+
   it('a matching control and a hint that fits are clean', () => {
     expect(judgeRoomReads(cleanReads(), { roomLabel: 'Saved' })).toEqual([]);
   });
@@ -380,6 +385,8 @@ describe('the judge of saved-room finish and field hints', () => {
       expect(judgeRoomReads(r, { roomLabel: 'Browse' })).toEqual([
         expect.stringContaining('hint needs 256.4px (+1/8 = 288.5px), field gives 258px'),
       ]);
+      Object.assign(r.hints[0], { innerWidth: 298, overflowPx: -41.6, widerOverflowPx: -9.5 });
+      expect(judgeRoomReads(r, { roomLabel: 'Browse' })).toEqual([]);
     },
   );
 
@@ -419,12 +426,10 @@ describe('the judge of saved-room finish and field hints', () => {
   });
 });
 
-describe.skipIf(!BROWSERS).each([
-  ['chromium', chromium],
-  ['webkit', webkit],
-])(
-  '%s · saved, browse and a list look like Today and Words, with whole field hints',
-  (engineName, engine) => {
+const suite = 'saved, browse and a list look like Today and Words, with whole field hints';
+for (const engine of BROWSERS ? [chromium, webkit] : []) {
+  const engineName = engine.name();
+  describe(`${engineName} · ${suite}`, () => {
     let server;
     let origin;
     let browser;
@@ -436,6 +441,7 @@ describe.skipIf(!BROWSERS).each([
     const wantShots = process.env.SAVED_LOOK_SHOTS === '1' && !!outDir;
     const evidence = {
       comparisons: [],
+      levels: [],
       hints: [],
       baseline: null,
       planted: {},
@@ -580,7 +586,7 @@ describe.skipIf(!BROWSERS).each([
         );
         faults.push(...sf);
         evidence.comparisons.push({
-          mode: cssState.mode,
+          mode: tagPrefix || cssState.mode,
           room: 'saved',
           look: lookName,
           faults: sf,
@@ -611,7 +617,7 @@ describe.skipIf(!BROWSERS).each([
         );
         faults.push(...bf);
         evidence.comparisons.push({
-          mode: cssState.mode,
+          mode: tagPrefix || cssState.mode,
           room: 'browse',
           look: lookName,
           faults: bf,
@@ -841,6 +847,26 @@ describe.skipIf(!BROWSERS).each([
       );
     }, 120_000);
 
+    if (wantShots) {
+      beforeAll(async () => {
+        const refs = await getRefs();
+        if (BASE) {
+          cssState.pictures = new Map(
+            STYLES.map((name) => [
+              name,
+              execFileSync('git', ['show', `${BASE}:prototypes/corridor/${name}`], { cwd: REPO }),
+            ]),
+          );
+          try {
+            await inspectRoomsOnce(refs, 'before');
+          } finally {
+            delete cssState.pictures;
+          }
+        }
+        await inspectRoomsOnce(refs, 'after');
+      }, 120_000);
+    }
+
     afterAll(async () => {
       try {
         if (context) await context.close();
@@ -857,50 +883,56 @@ describe.skipIf(!BROWSERS).each([
       }
     }, 60_000);
 
-    it.skipIf(!BASE)(
-      'is red on the pre-fix stylesheet and takes the before pictures',
-      async () => {
-        cssState.mode = 'work';
-        const refs = await getRefs();
-        cssState.mode = 'head';
-        let run;
-        let preHintFaults;
-        try {
-          run = await inspectRoomsOnce(refs, wantShots ? 'before' : '');
-          await goSaved('en');
-          await clickBrowse();
-          await page.setViewportSize({ width: 320, height: 659 });
-          const preHints = await page.evaluate(readHints, [
-            '#browse-q',
-            { width: 320, lang: 'en' },
-          ]);
-          preHintFaults = judgeRoomReads(
-            { groups: [], hints: preHints },
-            { roomLabel: 'browse pre-fix hint' },
-          );
-        } finally {
-          cssState.mode = 'work';
+    it('detects the missing Browse finish and clipped 320px hint, then accepts the repair', async () => {
+      const refs = await getRefs();
+      const hintFaults = async () => {
+        await goSaved('en');
+        await clickBrowse();
+        await page.setViewportSize({ width: 320, height: 659 });
+        const faults = [];
+        for (const [look, theme] of LOOKS) {
+          await setTheme(theme);
+          const hints = await page.evaluate(readHints, ['#browse-q', { width: 320, lang: 'en' }]);
+          expect(hints).toHaveLength(1);
+          faults.push(...judgeRoomReads({ groups: [], hints }, { roomLabel: `browse ${look}` }));
         }
+        return faults;
+      };
+      cssState.mode = 'before';
+      try {
+        const run = await inspectRoomsOnce(refs);
+        const clipped = await hintFaults();
         evidence.baseline = {
           faultCount: run.mainFaults.length,
-          hintFaultCount: preHintFaults.length,
+          hintFaultCount: clipped.length,
           sample: run.mainFaults.slice(0, 3),
-          hintSample: preHintFaults.slice(0, 2),
+          hintSample: clipped,
         };
-        console.log(`pre-fix hint faults at 320px: ${preHintFaults.length}`);
-        console.log(
-          `pre-fix CSS finish faults: ${run.mainFaults.length}; first: ${(run.mainFaults[0] || '').slice(0, 400)}`,
-        );
-        expect(run.mainFaults.length).toBeGreaterThan(0);
-        expect(preHintFaults.length).toBeGreaterThan(0);
-      },
-      120_000,
-    );
+        for (const [look] of LOOKS) {
+          expect(run.mainFaults).toContainEqual(
+            expect.stringMatching(
+              new RegExp(
+                `^browse ${look} · search field INPUT#browse-q.* differs on [^=]*backgroundColor`,
+                'u',
+              ),
+            ),
+          );
+          expect(clipped).toContainEqual(
+            expect.stringMatching(
+              new RegExp(`^browse ${look} · hint .*#browse-q.*320px .*hint needs`, 'u'),
+            ),
+          );
+        }
+      } finally {
+        cssState.mode = 'work';
+      }
+      expect(await hintFaults()).toEqual([]);
+    }, 120_000);
 
-    it('in day and night looks secondary button, search field and sort control match Today and Words, and takes after pictures', async () => {
+    it('in day and night looks secondary button, search field and sort control match Today and Words', async () => {
       cssState.mode = 'work';
       const refs = await getRefs();
-      const run = await inspectRoomsOnce(refs, wantShots ? 'after' : '');
+      const run = await inspectRoomsOnce(refs);
       for (const f of run.faults.slice(0, 10)) console.log('MISMATCH:', f.slice(0, 500));
       for (const c of evidence.comparisons.filter((x) => x.mode === 'work')) {
         if (!c.groups) continue;
@@ -933,6 +965,56 @@ describe.skipIf(!BROWSERS).each([
       }
       expect(faults).toEqual([]);
     }, 120_000);
+
+    it('shows both sets of grades on the library front page in day and night looks', async () => {
+      for (const lang of LANGS) {
+        await page.setViewportSize({ width: 393, height: 659 });
+        await page.goto(`${origin}?layout=places&room=me&ui=${lang}`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await waitRoom('me');
+        await page.locator('#tab-tests').click();
+        await page.locator('#tests-hall [data-study-door="levels"]').click();
+        await waitRoom('reference');
+        const library = page.locator('#reference-library');
+        await library.waitFor();
+        // A learner with a chosen level lands in its vocabulary list first.
+        if ((await library.getAttribute('data-view')) === 'collection') {
+          await library.locator('#reference-back').click();
+        }
+        await page.locator('#reference-library[data-view="overview"]').waitFor();
+        const dayPaper = new Map();
+        for (const [look, theme] of LOOKS) {
+          await setTheme(theme);
+          for (const width of WIDTHS) {
+            await page.setViewportSize({ width, height: 720 });
+            const at = `levels ${lang} ${look} ${width}px`;
+            const paper = await page
+              .locator('#app > main')
+              .evaluate((el) => getComputedStyle(el).backgroundColor);
+            expect(paper, at).not.toBe('rgba(0, 0, 0, 0)');
+            if (theme === DAY_THEME) dayPaper.set(width, paper);
+            else expect(paper, at).not.toBe(dayPaper.get(width));
+            const groups = await page.evaluate(readControls, [
+              { kind: 'JLPT', selector: '.reference-jlpt-grid .reference-level' },
+              { kind: 'Kanken', selector: '.reference-kanken-grid .reference-level' },
+            ]);
+            for (const { kind, samples } of groups) {
+              expect(samples.length, `${at} ${kind}`).toBeGreaterThan(0);
+              for (const row of samples) {
+                expect(row.label, at).toMatch(/\S/u);
+                expect(row.onScreen, at).toBe(true);
+                expect(row.height, at).toBeGreaterThanOrEqual(44);
+                expect(row.contrast, at).toBeGreaterThanOrEqual(4.5);
+              }
+            }
+            evidence.levels.push({ lang, look, width, paper, groups });
+          }
+        }
+      }
+      await setTheme(DAY_THEME);
+      await page.setViewportSize({ width: 393, height: 659 });
+    }, 90_000);
 
     it('on a phone the saved words, all cards and a list of one’s own lie on the same paper', async () => {
       cssState.mode = 'work';
@@ -1044,5 +1126,5 @@ describe.skipIf(!BROWSERS).each([
       expect(cleanAfterHint).toEqual([]);
       expect(cleanAfterPlant.mainFaults).toEqual([]);
     }, 120_000);
-  },
-);
+  });
+}
