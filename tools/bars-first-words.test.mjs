@@ -302,6 +302,134 @@ it('keeps the report target outside the scrolling article path', () => {
   expect(values(path, 'border-inline-end')).toEqual([]);
 });
 
+it('keeps Stars in the article path and reserves the missing sentence until it arrives', () => {
+  const css = postcss.parse(read('bars.css'));
+  const html = new Element('html', { 'data-new-sky': '', 'data-weave': 'sky' });
+  const app = append(append(html, 'body', { 'data-view': 'reader' }), 'div', { id: 'app' });
+  const path = append(app, 'nav', {
+    class: 'scale-thread',
+    'data-scale-room': '',
+    'data-scale': 'article',
+  });
+  const stars = append(path, 'button', { 'data-scale-out': '', 'data-night-trip': '' });
+  expect(importantValues(css, stars, 'position')).toEqual(['static']);
+  const row = css.nodes
+    .flatMap((node) => node.nodes ?? [])
+    .filter((node) => node.params === '(max-width: 599px)')
+    .flatMap((node) => node.nodes)
+    .find((rule) => rule.selector?.endsWith("[data-scale-room][data-scale='article']"));
+  const declarations = (selector) =>
+    Object.fromEntries(
+      row.nodes
+        .filter((node) => node.selector === selector)
+        .flatMap((rule) => rule.nodes.filter((d) => d.important).map((d) => [d.prop, d.value])),
+    );
+  expect(declarations('&:not(:has(> .scale-in))::after')).toMatchObject({
+    content: "''",
+    flex: '0 0 var(--bars-sentence)',
+  });
+});
+
+it('gives the current place its own width before sharing the rest of a long path', () => {
+  const css = postcss.parse(read('bars.css'));
+  const html = new Element('html', { 'data-weave': 'sky', 'data-new-sky': '' });
+  const sheet = append(append(html, 'body', {}), 'section', { id: 'sheet' });
+  const row = append(sheet, 'nav', {
+    class: 'scale-thread',
+    'data-scale': 'part',
+    'data-pl-edge': '',
+  });
+  append(row, 'button', { 'data-scale-out': '' });
+  append(row, 'button', { 'data-scale-home': '' });
+  for (const name of ['海', '水 さんずい', '池'])
+    append(row, 'button', { class: 'scale-bead', title: name });
+  const current = append(row, 'span', { class: 'scale-current', 'aria-current': 'step' });
+  for (const scale of ['part', 'kanji', 'word', 'entry']) {
+    row.attribs['data-scale'] = scale;
+    expect(importantValues(css, current, 'flex')).toEqual(['0 0 max-content']);
+    expect(importantValues(css, current, 'max-width')).toContain(
+      'calc(100% - var(--bars-standing) - 2px)',
+    );
+    expect(importantValues(css, current, 'flex-basis')).toEqual([]);
+  }
+  row.attribs['data-scale'] = 'article';
+  expect(importantValues(css, current, 'flex')).not.toContain('0 0 max-content');
+});
+
+it('refits a radical when its name grows without a window resize and yields to a touch', () => {
+  const source = corridorDeclarations(
+    'modules/return.mjs',
+    ['threadRest', 'refitSheetThread', 'revealMountedScaleCurrent'],
+    ['refitSheetThread'],
+  );
+  const frames = [],
+    events = {};
+  let resized,
+    width = 64;
+  const cell = (left, size) => ({
+    getClientRects: () => [1],
+    getBoundingClientRect() {
+      const x = left - (left < 133 ? 0 : row.scrollLeft);
+      const w = size ?? width;
+      return { left: x, width: w, right: x + w, height: 44 };
+    },
+  });
+  const out = cell(0, 83),
+    home = cell(83, 50),
+    now = cell(325);
+  const row = {
+    parentElement: { id: 'sheet' },
+    isConnected: true,
+    clientWidth: 390,
+    clientLeft: 0,
+    scrollLeft: 0,
+    get scrollWidth() {
+      return Math.max(390, 326 + width);
+    },
+    dataset: { scale: 'part' },
+    style: { getPropertyValue: () => '', setProperty() {} },
+    children: [out, home, cell(133, 44), cell(177, 104), cell(281, 44), now],
+    querySelector: (q) => (q.includes('scale-out') ? out : q.includes('scale-home') ? home : now),
+    closest: () => null,
+    contains: () => false,
+    getBoundingClientRect: () => ({ left: 0, width: 390, height: 44 }),
+    addEventListener: (key, fn) => {
+      events[key] = fn;
+    },
+    removeEventListener: (key) => {
+      delete events[key];
+    },
+  };
+  now.parentElement = row;
+  now.getAttribute = () => 'step';
+  runInNewContext(source + '\nrevealMountedScaleCurrent(row)', {
+    row,
+    document: { documentElement: { clientWidth: 390 } },
+    window: { addEventListener() {} },
+    requestAnimationFrame: (fn) => frames.push(fn),
+    getComputedStyle: () => ({ flexDirection: 'row' }),
+    ResizeObserver: class {
+      constructor(fn) {
+        resized = fn;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  });
+  const paint = () => frames.splice(0).forEach((fn) => fn());
+  paint();
+  width = 86;
+  resized?.();
+  paint();
+  expect(now.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+  expect(now.getBoundingClientRect().left).toBeGreaterThanOrEqual(133);
+  events.pointerdown();
+  row.scrollLeft = 0;
+  resized();
+  paint();
+  expect(row.scrollLeft).toBe(0);
+});
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -931,6 +1059,62 @@ describe.skipIf(!BROWSERS).each([
     return at;
   };
 
+  it('keeps the second 水 さんずい whole after 海, さんずい, 池, さんずい', async () => {
+    const { context, page } = await visitor(PHONE);
+    try {
+      await page.goto(origin + '/?kanji=海&ui=bi');
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-new-sky', '');
+        document.documentElement.setAttribute('data-weave', 'sky');
+      });
+      const part = (kanji) =>
+        page.locator(`#sheet[data-node="kanji:${kanji}"] .kj-part-tile[data-radical]`);
+      await part('海').tap();
+      await page.locator('#sheet .cat-grid button[data-kanji="池"]').tap();
+      await part('池').tap();
+      const current = page.locator(
+        '#sheet[data-node^="catalog:classical-radical:"] > .scale-thread > .scale-current',
+      );
+      await current.waitFor();
+      await page
+        .locator('#sheet .radical-tile-stroke.is-radical')
+        .first()
+        .waitFor({ state: 'attached' });
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const check = () =>
+        current.evaluate((node) => {
+          const box = node.getBoundingClientRect(),
+            row = node.parentElement;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const text = range.getBoundingClientRect();
+          return {
+            labels: [...row.querySelectorAll('.scale-bead,.scale-current')].map((n) =>
+              n.textContent.trim(),
+            ),
+            left: box.left,
+            right: box.right,
+            sky: row.querySelector('[data-scale-home]').getBoundingClientRect().right,
+            fits:
+              text.left >= box.left - 1 &&
+              text.right <= box.right + 1 &&
+              node.scrollWidth <= node.clientWidth + 1,
+            line: getComputedStyle(node).textDecorationLine,
+          };
+        });
+      const first = await check();
+      expect(first.labels.slice(-4)).toEqual(['海', '水 さんずい', '池', '水 さんずい']);
+      expect(first.left).toBeGreaterThanOrEqual(first.sky - 1);
+      expect(first.right).toBeLessThanOrEqual(390);
+      expect(first.fits).toBe(true);
+      expect(first.line).toContain('underline');
+      await page.waitForTimeout(400);
+      expect(await check()).toEqual(first);
+    } finally {
+      await context.close();
+    }
+  }, 60000);
+
   it('at 320 with larger letters the last path button opens the sentence, clear of Report', async () => {
     const { context, page } = await visitor({ ...PHONE, viewport: { width: 320, height: 568 } });
     try {
@@ -952,8 +1136,18 @@ describe.skipIf(!BROWSERS).each([
         const waiting = start();
         door.setAttribute('data-night-trip', '');
         const stars = start();
+        const title = row.querySelector('.scale-current');
+        const loaded = title.getBoundingClientRect().width;
+        button.remove();
+        const spacer = getComputedStyle(row, '::after').content;
+        const pending = title.getBoundingClientRect().width;
+        row.append(button);
         row.scrollLeft = row.scrollWidth;
         return {
+          position: getComputedStyle(door).position,
+          spacer,
+          pending,
+          loaded,
           waiting,
           stars,
           end: row.getBoundingClientRect().left + row.clientWidth,
@@ -962,6 +1156,9 @@ describe.skipIf(!BROWSERS).each([
       });
       const button = await last.boundingBox();
       const sign = await report.boundingBox();
+      expect(edges.position).toBe('static');
+      expect(edges.spacer).toBe('""');
+      expect(edges.pending).toBeCloseTo(edges.loaded, 0);
       expect(edges.waiting).toBe(edges.stars);
       expect(edges.end).toBeLessThan(sign.x);
       expect(edges.labelFits).toBe(true);

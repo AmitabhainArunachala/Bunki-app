@@ -501,12 +501,34 @@ body:not(.zen):is(:not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[d
   html[data-new-sky] body:not(.zen):not([data-view='drift']) #app:has(> .chrome[data-bar='room'] > .bar-home) > .scale-thread > [data-scale-out]:not([data-night-trip]):not(:focus-visible),
   html[data-new-sky] body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > .bar-home) > .scale-thread > [data-scale-out]:not([data-night-trip]):not(:focus-visible) { color: transparent !important; pointer-events: none !important; }
 }
-/* a phone: the places of the path share what the two standing doors leave */
-@media (min-width: 320px) and (max-width: 599px) {
-  html[data-weave~='sky']:not([data-pl-ito='on']) body:not(.zen) :is(#app, #sheet) > .scale-thread[data-pl-edge]:has(> [data-scale-home]) {
-    scroll-padding-inline-start: calc(var(--bars-out) + var(--bars-root)) !important;
-    & > :is(.scale-bead, .scale-current, .scale-in) {
-      flex-basis: calc((100% - var(--bars-out) - var(--bars-root)) / var(--ws-stops, 1)) !important; font-size: var(--bars-step) !important;
+/* Keep the current name at its natural width. The earlier steps yield first, then scroll behind the
+   two sticky buttons. Use the same widths before and after the tools measure the path. */
+body:not(.zen) :is(#app, #sheet:not([data-sheet-side])) > .scale-thread[data-scale]:not([data-scale='article']) {
+  --bars-standing: calc(var(--bars-out, 44px) + 2px);
+  &:has(> [data-scale-home]) { --bars-standing: calc(var(--bars-out, 44px) + var(--bars-root, 44px) + 4px); }
+  & > .scale-bead {
+    flex: 0 1 auto !important; min-width: max(44px, 2.25rem) !important;
+    max-width: min(12rem, calc(100% - var(--bars-standing) - 2px)) !important;
+    padding-inline: 2px !important;
+  }
+  & > .scale-bead:has(+ .scale-current) { flex-shrink: 0 !important; }
+  & > .scale-current {
+    flex: 0 0 max-content !important; min-width: min(44px, calc(100% - var(--bars-standing) - 2px)) !important;
+    max-width: calc(100% - var(--bars-standing) - 2px) !important;
+    padding-inline: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+    text-decoration-line: underline !important; text-decoration-skip-ink: none !important;
+  }
+  & > .scale-current:last-child { scroll-snap-align: end !important; }
+  & > .scale-in { flex: none !important; max-width: calc(100% - var(--bars-standing) - 2px) !important; }
+}
+/* On a wide desk a word's path hangs vertically. Shorten ancestors along that axis. */
+@media (min-width: 1520px) {
+  #sheet[data-sheet-side] > .scale-thread {
+    & > .scale-bead { flex-shrink: 1000 !important; min-height: 44px !important; }
+    & > .scale-bead:has(+ .scale-current) { flex-shrink: 10 !important; }
+    & > .scale-current {
+      flex: 0 1 max-content !important; min-height: 44px !important; max-height: none !important;
+      text-decoration-line: underline !important; text-decoration-skip-ink: none !important;
     }
   }
 }
