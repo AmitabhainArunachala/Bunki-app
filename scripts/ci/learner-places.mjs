@@ -504,6 +504,19 @@ export const OTHER_PLACES = [
   ],
   ['time of the last app update', 'modules/app-update.mjs', 'local', 'bunki-app-changed-at'],
   [
+    'films: light, dots under new words',
+    'modules/rooms/films/index.mjs',
+    'local',
+    'kairo-films-light-v1',
+    'kairo-films-marks-v1',
+  ],
+  [
+    'films: how much of a scene goes onto a card',
+    'modules/rooms/films/film-keep.mjs',
+    'local',
+    'kairo-films-scene-v1',
+  ],
+  [
     'test copy of the study room',
     'shared-study-test-host.mjs',
     'database',

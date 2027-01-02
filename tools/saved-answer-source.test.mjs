@@ -113,7 +113,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 65 since the words for the harvested grammar points (2027-01-01): modules/learner.mjs reads modules/grammar-notes.mjs
     // 66 since a saved sentence is found by its checksum (2027-01-01): corridor.js reads the voice's event.mjs
     // 68 since Page Light moved (2027-01-02). Its host and room are both static shell imports.
-    assert.equal(Object.keys(report.pins.before).length, 68);
+    // 69 with the shared listening forms and sentence cards. Films load only when opened.
+    assert.equal(Object.keys(report.pins.before).length, 69);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -151,6 +152,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/learning-room.mjs',
       'modules/lexical-relations.mjs',
       'modules/library.mjs',
+      'modules/listening-source.mjs',
       'modules/lookup-rows.mjs',
       'modules/nihongo-speech/schema/event.mjs',
       'modules/pinned-word-study.mjs',
