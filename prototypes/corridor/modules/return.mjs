@@ -318,9 +318,9 @@ function revealMountedScaleCurrent(thread, refit = false) {
   if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
   let cancelled = false, observer = null, queued = false;
   // Mandatory snap can change scrollLeft without input. Only the reader's events take the rail.
-  // Late fonts, chrome reservations and width changes may otherwise finish
-  // after first paint. Observe a room's rail alone until the learner takes over;
-  // a sheet's kanji and part rails refit on a resize instead (refitSheetThread).
+  // The names can grow after the first measurement without a window resize.
+  // Observe them until the learner takes over. A real resize can still refit
+  // a kanji or part path after that (refitSheetThread).
   const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
   const cleanup = () => {
     observer?.disconnect();
@@ -391,7 +391,7 @@ function revealMountedScaleCurrent(thread, refit = false) {
     queued = true;
     requestAnimationFrame(reveal);
   };
-  if (!track && !refit && typeof ResizeObserver === 'function') {
+  if (!refit && typeof ResizeObserver === 'function') {
     observer = new ResizeObserver(schedule);
     observer.observe(thread);
     // Preceding label widths can move the current one without changing its size.
