@@ -5,6 +5,15 @@ import { Script } from 'node:vm';
 import { test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { fakeDocument } from './support/fake-dom.mjs';
+import { orderNewCardQueue } from '../prototypes/corridor/vendor/shared-study-engine/client/player/intent-journal.mjs';
+import {
+  projectReadingEncounters,
+  projectHistoricalCapturePreview,
+} from '../prototypes/corridor/vendor/shared-study-engine/client/player/reading-encounters.mjs';
+import {
+  renderWordsInboxTabs,
+  launchUngradedPracticeOnce,
+} from '../prototypes/corridor/modules/word-sheet.mjs';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
 import { dom, rows } from '../prototypes/corridor/tools/lookup-fixture.mjs';
 import { lessonWithdrawals } from '../prototypes/corridor/modules/learning-map.mjs';
@@ -32,6 +41,7 @@ const app = new Script(
     buildSearchIndex searchResults renderSearchResults renderLevels recentLookups
     renderWordWeb wwPlate wwReadingDoor WW_W WW_H WW_CX WW_CY removeKept
     TODAY_JA_WORD TODAY_SKY_CAP TODAY_SKY_MISS_DAYS todaySkyPicks todaySky
+    readAdapterCatalogEntries buildCorridorCatalog filterPairedWordsNextUpCandidates mountWordsInboxSection
     go enterWord recede back startReview wireWordWebHold
   `,
     ),
@@ -493,3 +503,98 @@ test('Back from a word keeps the review side only for the same card', () => {
     else checkCard(other, false);
   }
 });
+
+for (const [id, printed] of [
+  ['～くらい; ぐらい', '～くらい・～ぐらい'],
+  ['足; 脚', '足・脚'],
+  ['学校', '学校'],
+]) {
+  test('Words keeps the same card and capture behind the spelling of ' + id, () => {
+    const a = session(['電話', id].map((id) => ({ t: 'word', id, label: id })));
+    const { document: doc, S } = a;
+    const create = doc.createElement;
+    doc.createElement = (tag) =>
+      Object.defineProperty(create(tag), 'childElementCount', {
+        get() {
+          return this.children.length;
+        },
+      });
+    doc.createDocumentFragment = () =>
+      Object.defineProperty(create('fragment'), 'firstElementChild', {
+        get() {
+          return this.children[0];
+        },
+      });
+    const taskKey = 'word:' + id;
+    const actions = [];
+    const bridge = {
+      getCatalog: () => a.buildCorridorCatalog(),
+      getFsrsProjection: () => null,
+      getDraftsWithRecovery: () => [{ draftId: 'd', term: id, taskKey }],
+      readCaptures: () => [{ id: 'tap', kind: 'unknown', surface: id, ts: 1 }],
+      intentJournal: {
+        readProjection: () => ({ pinnedTaskKeys: [taskKey] }),
+        isHistoricalPreviewDismissed: () => false,
+        readDismissedHistoricalKeys: () => [],
+      },
+      dispatchIntentAction: (action) => actions.push(action),
+    };
+    Object.assign(a, {
+      studyEngine: { orderNewCardQueue, projectReadingEncounters, projectHistoricalCapturePreview },
+      renderWordsInboxTabs,
+      launchUngradedPracticeOnce,
+      studySurfaceReady: () => true,
+      getCorridorStudyBridge: () => bridge,
+      dictionaryCardNode: noop,
+      dictionaryRowsForForm: () => [],
+      showReaderToast: noop,
+      wordsPress: (fn) => fn,
+      bi: noop,
+      flowText: null,
+      refreshWordsInboxSlot: () => true,
+      go: (node) => actions.push(node),
+    });
+    const host = doc.body;
+    assert.ok(a.mountWordsInboxSection(host));
+    const chips = host.querySelectorAll('.ws-queue-chip');
+    assert.deepEqual(
+      chips.map((chip) => chip.dataset.queueTaskKey),
+      [taskKey, 'word:電話'],
+    );
+    assert.equal(chips[0].dataset.queuePinned, 'true');
+    const labels = {
+      next: chips[0].textContent,
+      met: host.querySelector('.ws-inbox-word').textContent,
+    };
+    host.querySelector('.ws-inbox-word-btn').click();
+    assert.equal(actions.pop().id, id.normalize('NFKC'));
+    host.querySelector('[data-inbox-action="practice-once"]').click();
+    labels.prompt = host.querySelector('.ws-practice-once-sentence').textContent;
+    host.querySelector('[data-practice-once-reveal]').click();
+    labels.answer = host.querySelector('.ws-practice-once-word').textContent;
+    host.querySelector('[data-practice-once-close]').click();
+
+    // Historical requests are only offered before the word joins the catalog.
+    host.replaceChildren();
+    S.taken = [];
+    S.wordsInboxTab = 'drafts';
+    assert.ok(a.mountWordsInboxSection(host));
+    labels.card = host.querySelector('.ws-inbox-word').textContent;
+    labels.history = host.querySelector('.ws-historical-word').textContent;
+    const box = host.querySelector('.ws-historical-check');
+    box.checked = true;
+    box.dispatch('change');
+    host.querySelector('[data-historical-request-selected]').click();
+    assert.equal(actions.pop().surface, id.normalize('NFKC'));
+    host.querySelector('[data-draft-disposition="save"]').click();
+    assert.equal(actions.pop().taskKey, taskKey);
+    assert.deepEqual(labels, {
+      next: printed,
+      met: printed,
+      prompt: printed,
+      answer: printed,
+      card: printed,
+      history: printed,
+    });
+  });
+}

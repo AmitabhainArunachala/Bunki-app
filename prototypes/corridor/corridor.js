@@ -45711,7 +45711,7 @@ function mountWordsInboxSection(host, existingSection = null) {
   if (personalHost || typeof renderWordsInboxTabs !== 'function') return false;
   if (!existingSection && !host) return false;
   if (!studySurfaceReady()) {
-    // the inbox keeps its place and is filled there when the engine lands (refreshWordsInboxSlot)
+    // Reserve the slot until the engine loads.
     if (!existingSection) {
       const slot = document.createElement('section');
       slot.id = 'words-inbox-slot';
@@ -45772,6 +45772,7 @@ function mountWordsInboxSection(host, existingSection = null) {
     if (!refreshWordsInboxSlot()) render();
   };
   const frag = document.createDocumentFragment();
+  const labels = { tx, bi, wordCaption: D.wordCaption };
   renderWordsInboxTabs(
     frag,
     {
@@ -45784,10 +45785,8 @@ function mountWordsInboxSection(host, existingSection = null) {
       queuedNewOrder,
     },
     {
-      tx,
-      bi,
-      go,
-      flowText,
+      ...labels,
+      go, flowText,
       onSelectTab: (tabId) => {
         S.wordsInboxTab = tabId;
         refreshInbox();
@@ -45798,7 +45797,7 @@ function mountWordsInboxSection(host, existingSection = null) {
         return card ? saveWord(card, nodeTitle(card)) : bridge.dispatchIntentAction(action);
       }, refreshInbox, showReaderToast),
       onPracticeOnce: (practiceCtx) => {
-        launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
+        launchUngradedPracticeOnce(document.body, practiceCtx, labels);
       },
       onHistoricalRequest: (items) => {
         const handleHistErr = () => {

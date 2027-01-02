@@ -578,6 +578,15 @@ function closeActivePracticeOnce() {
   }
 }
 
+// The intent journal folds ～ to ~ with NFKC. Restore it only for the caption lookup.
+function wsInboxLabel(deps, word, reading = '') {
+  const id = String(word).replaceAll('~', '～');
+  const cue = reading ? String(reading).replaceAll('~', '～') : undefined;
+  const caption = deps.wordCaption?.({ t: 'word', id }, cue);
+  if (!caption || caption.word === word) return { word, reading };
+  return { word: caption.word, reading: reading && caption.reading !== caption.word ? caption.reading : '' };
+}
+
 function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const doc = wsDoc(hostEl, deps);
   const root = hostEl || doc.body;
@@ -672,6 +681,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     : ctx.contextSentenceEn || ctx.gloss || '';
   const targetSurface = ctx.surface || ctx.lemma || '';
   const targetReading = ctx.reading || ctx.transferSentence?.reading || '';
+  const label = wsInboxLabel(deps, targetSurface, targetReading);
   const targetGloss = ctx.gloss || '';
 
   const overlay = wsEl(doc, 'div', 'ws-practice-once-overlay');
@@ -713,13 +723,13 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     if (showTarget && targetSurface && sentenceJa.includes(targetSurface)) {
       const idx = sentenceJa.indexOf(targetSurface);
       if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
-      const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
+      const mark = wsEl(doc, 'mark', 'ws-practice-once-target', sentenceJa === targetSurface ? label.word : targetSurface);
       sentEl.append(mark);
       if (idx + targetSurface.length < sentenceJa.length) {
         sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
       }
     } else {
-      sentEl.textContent = sentenceJa || targetSurface;
+      sentEl.textContent = sentenceJa || label.word;
     }
   };
   paintSentence(!articlePrompt);
@@ -780,7 +790,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       doc,
       'p',
       'ws-practice-once-word',
-      [targetSurface, targetReading ? `（${targetReading}）` : ''].filter(Boolean).join(' '),
+      [label.word, label.reading ? `（${label.reading}）` : ''].filter(Boolean).join(' '),
     );
     wordLine.lang = 'ja';
     revealBox.append(wordLine);
@@ -1752,7 +1762,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
       qBar.dataset.intentQueueStrip = 'true';
       qBar.append(wsEl(doc, 'span', 'ws-queue-label', wsTx(deps, '次の学習順:', 'Next up:')));
       for (const item of labelledQueue.slice(0, 6)) {
-        const chip = wsEl(doc, 'span', `ws-queue-chip${item.pinned ? ' is-pinned' : ''}`, item.displayLabel);
+        const { word } = wsInboxLabel(deps, item.displayLabel);
+        const chip = wsEl(doc, 'span', `ws-queue-chip${item.pinned ? ' is-pinned' : ''}`, word);
         chip.lang = 'ja';
         chip.dataset.queueTaskKey = item.taskKey || '';
         if (item.pinned) chip.dataset.queuePinned = 'true';
@@ -1785,11 +1796,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         const top = wsEl(doc, 'div', 'ws-inbox-card-top');
         const wordBtn = wsEl(doc, 'button', 'ws-inbox-word-btn');
         wordBtn.type = 'button';
-        const surf = wsEl(doc, 'span', 'ws-inbox-word', row.surface || row.lemma || '');
+        const label = wsInboxLabel(deps, row.surface || row.lemma || '', row.reading);
+        const surf = wsEl(doc, 'span', 'ws-inbox-word', label.word);
         surf.lang = 'ja';
         wordBtn.append(surf);
-        if (row.reading) {
-          const rd = wsEl(doc, 'span', 'ws-inbox-reading', row.reading);
+        if (label.reading) {
+          const rd = wsEl(doc, 'span', 'ws-inbox-reading', label.reading);
           rd.lang = 'ja';
           wordBtn.append(rd);
         }
@@ -1924,11 +1936,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         if (effectiveDisposition) card.dataset.draftDispositionState = effectiveDisposition;
 
         const top = wsEl(doc, 'div', 'ws-inbox-card-top');
-        const head = wsEl(doc, 'span', 'ws-inbox-word', draft.word || draft.term || draft.surface || '');
+        const label = wsInboxLabel(deps, draft.word || draft.term || draft.surface || '', draft.reading);
+        const head = wsEl(doc, 'span', 'ws-inbox-word', label.word);
         head.lang = 'ja';
         top.append(head);
-        if (draft.reading) {
-          const rd = wsEl(doc, 'span', 'ws-inbox-reading', draft.reading);
+        if (label.reading) {
+          const rd = wsEl(doc, 'span', 'ws-inbox-reading', label.reading);
           rd.lang = 'ja';
           top.append(rd);
         }
@@ -2068,10 +2081,11 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           else selectedSet.delete(item);
           reqBtn.disabled = selectedSet.size === 0;
         });
-        const surf = wsEl(doc, 'span', 'ws-historical-word', item.surface);
+        const shown = wsInboxLabel(deps, item.surface, item.reading);
+        const surf = wsEl(doc, 'span', 'ws-historical-word', shown.word);
         surf.lang = 'ja';
         label.append(cb, surf);
-        if (item.reading) label.append(wsEl(doc, 'span', 'ws-inbox-reading', item.reading));
+        if (shown.reading) label.append(wsEl(doc, 'span', 'ws-inbox-reading', shown.reading));
         if (item.count > 1) label.append(wsEl(doc, 'span', 'ws-inbox-meta', `×${item.count}`));
         checkList.append(label);
       }
