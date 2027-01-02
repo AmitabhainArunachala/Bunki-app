@@ -31,6 +31,7 @@ const app = new Script(
     searchIndex JLPT_RANK jlptRank GLOSS_MESSY GLOSS_LEAD KATA_TO_HIRA_OFFSET kataToHira
     buildSearchIndex searchResults renderSearchResults renderLevels recentLookups
     renderWordWeb wwPlate wwReadingDoor WW_W WW_H WW_CX WW_CY removeKept
+    TODAY_JA_WORD TODAY_SKY_CAP TODAY_SKY_MISS_DAYS todaySkyPicks todaySky
     go enterWord recede back startReview wireWordWebHold
   `,
     ),
@@ -40,7 +41,10 @@ const app = new Script(
     ),
     declarations('modules/library.mjs', 'openReferenceEntry'),
     declarations('modules/worlds.mjs', 'wwSlipNode wwLearn wwInkLabel'),
-    declarations('modules/drift.mjs', 'trayLine'),
+    declarations(
+      'modules/drift.mjs',
+      'trayLine todayKanji todaySkyWhy todayLearning todayPlaceSky',
+    ),
     declarations('modules/learner.mjs', 'meRevoked meCameHome'),
     declarations(
       'modules/word-entry.mjs',
@@ -236,6 +240,59 @@ test('Recent prints the graded spelling and leaves the choice of entry open', ()
   } finally {
     rows.setResultCaptions(null);
   }
+});
+
+test('Today prints repeated lookups as words and opens their original entries', () => {
+  const a = session([]);
+  const opened = [];
+  Object.assign(a, {
+    todaySkyDeckMisses: () => [],
+    notYetMarks: () => [],
+    todayStoryWords: () => [],
+    nearLevelFirst: (list) => list,
+    wordLevelNumber: noop,
+    todayDressWord: noop,
+    bi: () => true,
+    miniAnchor: null,
+    openSlip: (node) => opened.push({ ...node }),
+  });
+  const keys = ['足; 脚', '～くらい; ぐらい', '学校'];
+  const taps = (key, gap = 600000) => [
+    [1, 'tap', key, 2, 'bank'],
+    [1 + gap, 'tap', key, 2, 'bank'],
+  ];
+  a.S.obslog = [
+    ...keys.flatMap((id) => taps('word:' + id)),
+    ...taps('word:初め; 始め', 599999),
+    ...taps('word:未収録; 語'),
+    ...taps('kanji:川; 河'),
+  ];
+  const hero = a.el('div');
+  a.document.body.append(hero);
+  hero.append(a.todaySky('', null, null));
+  a.todayPlaceSky(hero);
+  const stars = hero.querySelectorAll('.today-star').filter((star) => !star.hidden);
+  assert.deepEqual(
+    stars.map((star) => star.textContent),
+    ['足・脚', '～くらい・～ぐらい', '学校'],
+  );
+  for (const star of stars) {
+    assert.equal(star.dataset.why, 'you looked it up twice');
+    star.click();
+  }
+  assert.deepEqual(
+    opened,
+    keys.map((id) => ({ t: 'word', id })),
+  );
+  assert.deepEqual(
+    stars.map((star) => JSON.parse(star.dataset.depthNode).id),
+    keys,
+  );
+  // The tutor still gets only ordinary words, never a composite key.
+  assert.deepEqual(
+    Array.from(a.todaySkyPicks('', null, null), (pick) => pick.word),
+    ['学校'],
+  );
 });
 
 test('The word web and removal notice print spellings while their actions keep the keys', async () => {

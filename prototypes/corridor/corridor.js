@@ -18253,15 +18253,15 @@ function todaySkyDeckMisses() {
  * marked not yet, words he looked up more than once and has not kept, words due today; then today's story (his own words
  * in it first, then in reading order) and the day word's family. Each carries the one plain line that says why. No
  * random filler: a thin record gives a thin sky. Reads his record and the deck ledgers; writes nothing. */
-function todaySkyPicks(dayWord, today, readPick) {
+function todaySkyPicks(dayWord, today, readPick, wordCaption = null) {
   const picks = [];
   const seen = new Set([dayWord]);
   const taken = new Set(S.taken.map((item) => srsKey(item.t, item.id)));
-  const add = (word, kind, why, item = null, reading = '') => {
+  const add = (word, kind, why, item = null, reading = '', caption = '') => {
     word = String(word || '');
-    if (!word || seen.has(word) || !TODAY_JA_WORD.test(word)) return;
+    if (!word || seen.has(word) || (!caption && !TODAY_JA_WORD.test(word))) return;
     seen.add(word);
-    picks.push({ word, kind, why, item, rank: picks.length + 1, ...(reading ? { reading } : {}) });
+    picks.push({ word, kind, why, item, rank: picks.length + 1, ...(reading ? { reading } : {}), ...(caption ? { caption } : {}) });
   };
   const since = Date.now() - TODAY_SKY_MISS_DAYS * 86400000;
   const label = (key) => {
@@ -18344,7 +18344,9 @@ function todaySkyPicks(dayWord, today, readPick) {
         reading = lookReading(passage, word);
         if (!reading) return void todayAwaitLook(passage);
       }
-      add(word, 'looked', todaySkyWhy('looked', { times: times.length }), null, reading);
+      // Only Today requests printed spellings. The tutor must never receive a composite key.
+      const caption = key.startsWith('word:') && wordCaption?.({ t: 'word', id: word }, reading || undefined)?.word;
+      add(word, 'looked', todaySkyWhy('looked', { times: times.length }), null, reading, caption);
     });
   // 4 · due today, in the queue's own order
   for (const item of today?.order || []) add(item.label || item.id, 'due', todaySkyWhy('due'), itemOf(srsKey(item.t, item.id)));
@@ -18361,17 +18363,13 @@ function todaySkyPicks(dayWord, today, readPick) {
   }
   return picks.slice(0, TODAY_SKY_CAP);
 }
-/** The sky over Today (round 4, T1): a window onto the whole universe of words, in its own band between the title and
- * the day's word (the header stays clean). S: its stars are todaySkyPicks — his learning first — laid nearest first by
- * rank: the near lane, then the middle lanes, then the far lanes that float by; a star says why it is there when its
- * card opens (data-why → the slip's .mini-why). A word opens that word; open sky in the band opens the universe itself
- * (todayOpenUniverse). Mouse and touch only: the keyboard has the labelled door to the universe and the same saved
- * words in the rows below. */
+/** Today groups the stars by reason in todayPlaceSky. The caption belongs on the button alone:
+ * the depth dot and the slip share the original word and its reading. */
 function todaySky(dayWord, today, readPick) {
   const sky = el('div', 'today-sky');
   sky.setAttribute('aria-hidden', 'true');
   sky.todayArgs = [dayWord, today, readPick];
-  const picks = todaySkyPicks(dayWord, today, readPick);
+  const picks = todaySkyPicks(dayWord, today, readPick, D.wordCaption);
   // five lanes, top to bottom: far (floats), middle, far (floats), middle, near. Filled nearest first, in rank order.
   const lanes = [[], [], [], [], []];
   // two a lane: the near lane shares its width with the band's caption (Explore all words)
@@ -18383,8 +18381,8 @@ function todaySky(dayWord, today, readPick) {
   sky.todayLanes = lanes.map((list, li) => {
     const lane = el('div', 'today-sky-lane');
     lane.dataset.lane = String(li + 1);
-    const stars = list.map(({ item, word, kind, why, rank, reading }, i) => {
-      const star = todayLearning('button', `today-star ${kind}`, word);
+    const stars = list.map(({ item, word, caption, kind, why, rank, reading }, i) => {
+      const star = todayLearning('button', `today-star ${kind}`, caption || word);
       star.type = 'button';
       star.tabIndex = -1;
       star.hidden = true;
