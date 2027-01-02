@@ -46,10 +46,11 @@ import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot,
 import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
-// Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
+// Recent can name a spelling without claiming an entry or reading.
 setResultCaptions((e) => {
-  const caption = resultCaption(e, D.dict, D.words);
-  return { word: caption?.word || e.w, reading: e.r && (!caption || caption.word !== caption.reading) ? caption?.reading || e.r : '',
+  const caption = e.recent && !e.core && !e.seq ? D.wordCaption(e) : resultCaption(e, D.dict, D.words);
+  const word = e.recent && caption ? caption.word.replace('・', '／') : caption?.word || e.w;
+  return { word, reading: e.r && (!caption || caption.word !== caption.reading) ? caption?.reading || e.r : '',
     gloss: e.g ? resultGloss(e, D.dict) : '' };
 });
 
@@ -14121,16 +14122,17 @@ async function removeKept(node, label) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed()) return false;
   const epoch = recordEpoch;
+  const shown = typeof D !== 'undefined' && D.wordCaption?.({ ...node, label })?.word || label;
   const took = await unsaveEverywhere(node);
   if (recordEpoch !== epoch || !allowed()) return false;
   if (!took) {
-    showReaderToast(tx(`「${label}」を外せませんでした。もう一度試してください。`, `Could not remove ${label}. Please try again.`));
+    showReaderToast(tx(`「${shown}」を外せませんでした。もう一度試してください。`, `Could not remove ${shown}. Please try again.`));
     return false;
   }
   refreshWordSaveControls(node, label, { refreshSheet: true });
   refreshSavedCounts();
   took.undo = () => allowed() && recordWritable(epoch) && restoreKept(node, label, took);
-  saySaveNews(tx(`「${label}」を外しました`, `Removed ${label}`), [tx('元に戻す', 'Undo'), took.undo]);
+  saySaveNews(tx(`「${shown}」を外しました`, `Removed ${shown}`), [tx('元に戻す', 'Undo'), took.undo]);
   return true;
 }
 const sameItem = (node) => (row) => !!row && row.t === node.t && row.id === node.id;
@@ -24695,7 +24697,7 @@ function renderLevels(main) {
       getReturnLabel: () => {
         const home = S.navigationReturns.at(-1);
         return home?.destination === 'levels' && home.stack.length
-          ? `← ${nodeTitle(home.stack.at(-1))}` : null;
+          ? `← ${nodeTitle(home.stack.at(-1), 'caption')}` : null;
       },
       onStudy: () => {
         keepNavigationReturn('tray');
@@ -27473,13 +27475,12 @@ function wwPlate(model, section) {
   centre.style.setProperty('--y', String(WW_CY));
   if (c.reading) centre.append(c.type === 'word'
     ? wwReadingDoor(c, section, 'ww-c-r') : wwLearn('span', 'ww-c-r', c.reading));
-  // the plate's headword opens the app's one slip beside it (contract §1): word · reading · meaning · Save ▾,
-  // and the slip's band is the door into the full entry. A part that is also a kanji opens as that kanji; a
-  // radical that is not has no slip of its own and opens its entry directly.
+  // Print the spelling on the plate. Keep the original key for the slip and the full entry.
   const centreNode = wwSlipNode(c);
-  const glyph = wwLearn('button', 'ww-c-glyph', c.glyph);
+  const shown = D.wordCaption?.(centreNode, c.reading)?.word || c.glyph;
+  const glyph = wwLearn('button', 'ww-c-glyph', shown);
   glyph.type = 'button';
-  glyph.dataset.len = String(Math.min([...c.glyph].length, 4));
+  glyph.dataset.len = String(Math.min([...shown].length, 4));
   glyph.title = tx('語釈を開く', 'Open the quick look');
   glyph.setAttribute('aria-haspopup', 'dialog');
   const openCentre = (keyboard = false) => {
@@ -27534,10 +27535,11 @@ function wwPlate(model, section) {
       b.dataset.uiContentValue = n.label;
       b.setAttribute('aria-label', tx(`文法「${n.label}」をひらく`, `Open the grammar point ${n.label}`));
     } else {
-      box.append(n.type === 'word' ? wwInkLabel(n.key, n.hi) : wwLearn('span', 'ww-g', n.key));
-      b.dataset.uiContentValue = n.key;
+      const label = D.wordCaption?.(wwSlipNode(n))?.word || n.key;
+      box.append(n.type === 'word' ? wwInkLabel(label, n.hi) : wwLearn('span', 'ww-g', label));
+      b.dataset.uiContentValue = label;
       const kind = { word: tx('語', 'word'), kanji: tx('漢字', 'kanji'), part: tx('部品', 'part') }[n.type];
-      b.setAttribute('aria-label', tx(`${kind}「${n.key}」をひらく`, `Open the ${kind} ${n.key}`));
+      b.setAttribute('aria-label', tx(`${kind}「${label}」をひらく`, `Open the ${kind} ${label}`));
     }
     // a drafting annotation: the kanji's real stroke count at the disc's shoulder
     if (n.type === 'kanji' && D.kanji[n.key]?.st) {
@@ -27559,7 +27561,7 @@ function wwPlate(model, section) {
     });
     // The word follows the same ladder in place; its stage offers the web's
     // separate re-centring action, so exploring the graph remains one tap.
-    if (n.type === 'word' || n.type === 'kanji' || n.type === 'part') wireWordWebHold(b, () => wwSlipNode({ type: n.type, key: n.key }),
+    if (n.type === 'word' || n.type === 'kanji' || n.type === 'part') wireWordWebHold(b, () => wwSlipNode(n),
       () => openWordWebLadder(n, section, b, true, true));
     layer.append(b);
   });
@@ -27590,7 +27592,7 @@ function wwPlate(model, section) {
 /** A reading printed for a Words entry belongs to that entry. Generic prose
  * lookup deliberately cannot infer this ownership from kana alone. */
 function wwReadingDoor(c, section, className = '') {
-  const button = wwLearn('button', `ww-reading-door ${className}`, c.reading);
+  const button = wwLearn('button', `ww-reading-door ${className}`, D.wordCaption?.(wwSlipNode(c), c.reading)?.reading || c.reading);
   button.type = 'button';
   button.setAttribute('aria-haspopup', 'dialog');
   button.addEventListener('click', (event) => {
@@ -27931,9 +27933,7 @@ function renderWordWeb({ quiet = false, room = false } = {}) {
   walk.setAttribute('aria-label', tx('最近', 'Recent'));
   walk.append(el('span', 'ww-walk-label', tx('最近', 'Recent')));
   const trail = wwTrail();
-  // one step is the centre itself, drawn on the plate: a walk is shown once there is a word to go back to (tighten pass)
   walk.hidden = trail.length < 2;
-  // a phone keeps the walk to one line: the last four steps, the rest folded into …
   const shown = trail.slice(-4);
   if (trail.length > shown.length) walk.append(el('span', 'ww-walk-sep ww-walk-fold', '…'));
   shown.forEach((n, i) => {
@@ -27941,10 +27941,11 @@ function renderWordWeb({ quiet = false, room = false } = {}) {
     const here = i === shown.length - 1;
     const b = el('button', here ? 'ww-crumb ww-here' : 'ww-crumb');
     b.type = 'button';
-    b.dataset.uiContentValue = n.key;
-    b.append(wwLearn('span', null, n.key));
+    const label = D.wordCaption?.(wwSlipNode(n))?.word || n.key;
+    b.dataset.uiContentValue = label;
+    b.append(wwLearn('span', null, label));
     if (here) b.setAttribute('aria-current', 'step');
-    b.setAttribute('aria-label', tx(`「${n.key}」へ戻る`, `Back to ${n.key}`));
+    b.setAttribute('aria-label', tx(`「${label}」へ戻る`, `Back to ${label}`));
     b.addEventListener('click', () => { if (!here) wwRecentre(n, section, null); });
     walk.append(b);
   });
@@ -45672,10 +45673,9 @@ function recentLookups(limit = 5) {
     let matches;
     try { matches = searchResults(w).filter((e) => e.t === 'word' && e.w === w); } catch { continue; }
     if (!matches.length) continue;
-    // A historical tap owns the spelling. Rank is no evidence of which
-    // homograph was read. Open the chooser instead of assigning a sense.
-    if (matches.length > 1) out.push({ t: 'word', id: w, w, g: tx('項目を選ぶ', 'Choose an entry') });
-    else out.push(matches[0]);
+    // A tap records a spelling. Never borrow the first homograph's reading or sense.
+    const hit = matches.length === 1 ? matches[0] : { t: 'word', id: w, w, g: tx('項目を選ぶ', 'Choose an entry') };
+    out.push({ ...hit, recent: true });
   }
   return out;
 }

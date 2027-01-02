@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { fakeDocument } from './support/fake-dom.mjs';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
+import { dom, rows } from '../prototypes/corridor/tools/lookup-fixture.mjs';
 import { lessonWithdrawals } from '../prototypes/corridor/modules/learning-map.mjs';
 import { studyDayKey } from '../prototypes/corridor/modules/study-day.mjs';
 
@@ -28,7 +29,8 @@ const app = new Script(
     plainRecord nonEmptyString nonBlankMeanings wordSelection NODE_KIND srsKey nodeTitle
     savedAnswerFor wordAnswerIdentity wordCardIdentity wordNodeIdentity wordStudied wordCapturePlan captureStorePatch
     searchIndex JLPT_RANK jlptRank GLOSS_MESSY GLOSS_LEAD KATA_TO_HIRA_OFFSET kataToHira
-    buildSearchIndex searchResults renderSearchResults renderLevels
+    buildSearchIndex searchResults renderSearchResults renderLevels recentLookups
+    renderWordWeb wwPlate wwReadingDoor WW_W WW_H WW_CX WW_CY removeKept
     go enterWord recede back startReview wireWordWebHold
   `,
     ),
@@ -37,6 +39,7 @@ const app = new Script(
       'lookup normalizeGloss hiraToKata dictionarySearchContext',
     ),
     declarations('modules/library.mjs', 'openReferenceEntry'),
+    declarations('modules/worlds.mjs', 'wwSlipNode wwLearn wwInkLabel'),
     declarations('modules/drift.mjs', 'trayLine'),
     declarations('modules/learner.mjs', 'meRevoked meCameHome'),
     declarations(
@@ -177,6 +180,117 @@ test('lists, Me and sky keep the waiting word without a guessed reading', () => 
   assert.equal(a.D.wordCaption(member).word, caption);
 });
 
+test('Recent prints the graded spelling and leaves the choice of entry open', () => {
+  const a = session([]);
+  const { el, main, go, events } = dom();
+  Object.assign(a, {
+    setResultCaptions: rows.setResultCaptions,
+    PARTICLES: [],
+    GRAMMARS: () => [],
+    ROMAJI: noop,
+    dictionaryInflectionCandidates: () => [],
+    requestDictionarySearch: noop,
+  });
+  const id = '～くらい; ぐらい';
+  const [graded] = a.searchResults(id);
+  const [school] = a.searchResults('学校');
+  assert.equal(graded.id, id);
+  const homographs = data('dict-v2/index')
+    .entries.filter(([, head]) => head === '生物')
+    .map(([seq, w, r, g]) => ({ t: 'word', id: w, w, r, g, seq, reading: r }));
+  assert.deepEqual(new Set(homographs.map((hit) => hit.r)), new Set(['せいぶつ', 'なまもの']));
+  const wiring = corridor.match(/^setResultCaptions\([\s\S]*?^\}\);/mu);
+  assert.ok(wiring);
+  new Script(wiring[0]).runInContext(a);
+  try {
+    function recent(key, hits) {
+      a.S.obslog = [[1, 'tap', 'word:' + key, 2]];
+      a.searchResults = () => hits;
+      const [hit] = a.recentLookups();
+      assert.equal(hit.w, key);
+      const row = rows.resultRow(el, hit, 'recent', go);
+      main.append(row);
+      row.click();
+      assert.deepEqual(events.pop().node, { t: 'word', id: key });
+      return row;
+    }
+    // Simulate a second result arriving for the graded key, in either rank order.
+    const other = { ...homographs[0], id, w: id };
+    for (const hits of [[graded, other], [other, graded], homographs]) {
+      const key = hits[0].id;
+      const row = recent(key, hits);
+      assert.equal(
+        row.querySelector('.nsr-glyph').textContent,
+        key === id ? '～くらい／～ぐらい' : '生物',
+      );
+      assert.equal(row.querySelector('.nsr-read'), null);
+      assert.equal(row.querySelector('.nsr-gloss').textContent, 'Choose an entry');
+    }
+    assert.equal(
+      recent(id, [graded]).querySelector('.nsr-glyph').textContent,
+      '～くらい／～ぐらい',
+    );
+    const plain = recent('学校', [school]);
+    assert.equal(plain.querySelector('.nsr-glyph').textContent, '学校');
+    assert.equal(plain.querySelector('.nsr-read').textContent, school.r);
+  } finally {
+    rows.setResultCaptions(null);
+  }
+});
+
+test('The word web and removal notice print spellings while their actions keep the keys', async () => {
+  const a = session([]);
+  const key = '高校; 高等学校';
+  const previous = { type: 'word', key: '足; 脚' };
+  const centre = { type: 'word', key, glyph: key, reading: dict[key].r };
+  const { el } = a;
+  let opened, returned, notice, undo, restored;
+  Object.assign(a, {
+    el: (tag, cls, text) => el(tag, cls ?? '', text),
+    warmSealStripFaces: noop,
+    wwReady: () => true,
+    wwTrail: () => [previous, centre],
+    wwDefault: () => centre,
+    wwValid: () => true,
+    wwMine: noop,
+    wwModel: () => ({ centre, nodes: [{ ...previous, from: [], x: 80, y: 80 }] }),
+    wwSvg: (tag) => a.el(tag),
+    wwDetail: () => a.el('div'),
+    wwWatchPassages: noop,
+    wwRecentre: (n) => (returned = n),
+    bi: () => true,
+    wordWeb: {},
+    openSlip: (node) => (opened = node),
+    keptState: () => 'taken',
+    recordEpoch: 1,
+    recordWritable: () => true,
+    unsaveEverywhere: async () => ({}),
+    refreshWordSaveControls: noop,
+    refreshSavedCounts: noop,
+    saySaveNews: (message, action) => {
+      notice = message;
+      undo = action[1];
+    },
+    restoreKept: (_, label) => (restored = label),
+  });
+  const web = a.renderWordWeb();
+  const crumb = web.querySelector('.ww-crumb');
+  assert.equal(crumb.textContent, '足・脚');
+  assert.equal(crumb.getAttribute('aria-label'), 'Back to 足・脚');
+  crumb.click();
+  assert.equal(returned, previous);
+  assert.equal(web.querySelector('.ww-n-word').textContent, '足・脚');
+  assert.equal(web.querySelector('.ww-c-r').textContent, 'こうこう・こうとうがっこう');
+  const glyph = web.querySelector('.ww-c-glyph');
+  assert.equal(glyph.textContent, '高校・高等学校');
+  glyph.dispatch('click', { detail: 0 });
+  assert.equal(opened.id, key);
+  await a.removeKept(opened, key);
+  assert.equal(notice, 'Removed 高校・高等学校');
+  undo();
+  assert.equal(restored, key);
+});
+
 test('Search, saved words and sky show familiar spellings and keep dictionary keys', () => {
   const a = session([]);
   const { S, D, el } = a;
@@ -258,8 +372,11 @@ test('Search, saved words and sky show familiar spellings and keep dictionary ke
     assert.deepEqual(JSON.parse(star.key), [id, 'text', null, r, g]);
 
     library.state.query = query;
+    S.navigationReturns = [{ destination: 'levels', stack: [node] }];
     const page = el('main');
     library.render(page);
+    assert.equal(page.querySelector('#reference-back').textContent, '← ' + caption);
+    S.navigationReturns = [];
     const entry = page
       .querySelectorAll('.reference-entry')
       .find((row) => row.dataset.entryId === id);
