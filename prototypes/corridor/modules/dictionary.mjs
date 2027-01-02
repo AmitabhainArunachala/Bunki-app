@@ -2356,10 +2356,32 @@ function glossaryCrossRefPlan(p) {
     }
   }
   const marked = new Set(READER_SENSE_OFFSETS[p.id] || []);
+  // Keep a reviewed meaning unless the whole word itself says it (金 “money” in お金).
+  const reviewedGloss = (at) => {
+    const side = D.senseSidecar && sidecarSense({ passage: p.id, index: at });
+    if (!side?.seq) return '';
+    const detail = D.dictionaryDetails?.get(side.seq);
+    if (detail) return senseLed(senseGlosses(detail[3][side.k]), side.lead)[0];
+    const row = dictionaryRowBySeq(side.seq);
+    if (row) {
+      // The index flattens glosses across senses. Each sense gives its start and count.
+      const [start, count] = row[12]?.[side.k] || [];
+      const lead = side.lead ?? 0;
+      return lead < count ? row[6][start + lead] : '';
+    }
+    // Until the worker supplies this row the core only knows its own reading and first gloss.
+    const piece = toks[at], core = D.dict[piece.b];
+    return side.k === 0 && !side.lead && core?.r && core.r === piece.r ? core.m[0] : '';
+  };
   const protectedSpan = (start, end) => {
     const surface = toks.slice(start, end + 1).map((token) => token.s || '').join('');
     for (let at = start; at <= end; at += 1) {
-      if (marked.has(at)) return true;
+      if (marked.has(at)) {
+        // Only a dictionary compound qualifies. A katakana run would become a plain name.
+        if (!/\p{Script=Han}/u.test(surface)) return true;
+        const gloss = reviewedGloss(at);
+        if (!gloss || !D.dict[surface]?.m.includes(gloss)) return true;
+      }
       const expression = senseExpression(toks[at], senseNeighbours(toks[at]));
       if (expression && expression.b !== surface) return true;
     }
