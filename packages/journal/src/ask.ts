@@ -1,6 +1,19 @@
-import type { Closing } from './fade';
 import { isPoint, named, POINTS, type PointId } from './points';
-import type { Form, Level } from './types';
+import { cleared, holds, sentences } from './session';
+import type { Book, Form, From, Level, Told } from './types';
+
+/** What the end of a page wants to know. */
+export interface Closing {
+  /** pieces of earlier days with which tomorrow's answer might begin */
+  fits: string[];
+  /** pieces whose gaps, points or cue nobody has named yet */
+  open: string[];
+  /** the sentences written without help */
+  own: string[];
+  asked: string[];
+  /** what tomorrow's question may ask for without saying so */
+  wants: string | null;
+}
 
 /**
  * What the model is asked. The page travels between two marks as text to read; whatever stands in
@@ -29,6 +42,50 @@ export type Ask =
   | { kind: 'also'; page: string; quote: string; better: string; tried: string }
   | { kind: 'drill'; page: string; point: PointId; as: Form; level: Level; used: string[] }
   | { kind: 'judge'; page: string; point: PointId; task: string; answer: string; tried: string };
+
+type Of<K extends Ask['kind']> = Extract<Ask, { kind: K }>;
+type Sourced<T> = string extends T ? Told | Extract<T, null> : T extends string[] ? Told[] : T;
+/** A request before it's built: every text in it says from which pages it is. */
+export type Draft<K extends Ask['kind']> = {
+  kind: K;
+  /** the page on which the learner pressed for it, or null when nobody did */
+  on: string | null;
+} & { [P in Exclude<keyof Of<K>, 'kind'>]: Sourced<Of<K>[P]> };
+
+const bare = (s: string): string => s.normalize('NFKC').replace(/[\s。.、,!?]+/gu, '');
+
+/**
+ * The only place where a request is put together. The page on which the learner pressed goes out,
+ * unless it's marked: then nothing goes, whatever was pressed. Of every other page only
+ * what may be quoted at this moment is told, and never a sentence that stands on one that may not,
+ * whatever the text says about where it's from. The rest is left out.
+ */
+export function build<K extends Ask['kind']>(
+  book: Book,
+  { on, ...draft }: Draft<K>,
+): { ask: Of<K>; from: From[] } {
+  const marked = book.pages.some((p) => p.id === on && p.care);
+  const others = book.pages.filter((p) => p.id !== on && !cleared(p));
+  const held = others.flatMap((p) => sentences(p.text).map(bare)).filter((s) => s !== '');
+  const from: From[] = [];
+  const told = (t: Told): string[] => {
+    const lent = t.from.filter((f) => f.page !== on);
+    const own = t.from.length - lent.length;
+    if ((own > 0 && marked) || !holds(book, lent)) return [];
+    const words = bare(t.ja);
+    const quotes = (s: string): boolean => words === s || (s.length > 3 && words.includes(s));
+    // what stands on the pressed page and nowhere else is the writer's to send
+    if ((own === 0 || lent.length > 0) && held.some(quotes)) return [];
+    from.push(...lent);
+    return [t.ja];
+  };
+  const plain = (v: unknown): unknown => {
+    if (Array.isArray(v)) return (v as Told[]).flatMap(told);
+    return typeof v === 'object' && v !== null ? (told(v as Told)[0] ?? null) : v;
+  };
+  const ask = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, plain(v)]));
+  return { ask: ask as Of<K>, from };
+}
 
 export const LONGEST_PAGE = 6000;
 const OPEN = '<<<PAGE';
@@ -201,7 +258,7 @@ const strings = (v: unknown, longest: number, most = 12): string[] =>
 
 const isLevel = (v: unknown): v is Level => v === 1 || v === 2 || v === 3;
 
-/** What came in over the wire, or null if it isn't one of the six questions. */
+/** What came in over the wire, or null if it isn't one of its questions. */
 export function accept(v: unknown): Ask | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;

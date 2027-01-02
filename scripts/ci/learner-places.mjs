@@ -222,6 +222,14 @@ export const LEARNER_PLACES = [
     loses: true,
   },
   {
+    name: 'the last journal restore notice, a local duplicate for sleeping windows',
+    keys: ['bunki.journal.trial.v1.restore'],
+    kind: 'local',
+    file: '/packages/journal/src/page/desk.ts',
+    copy: false,
+    loses: false,
+  },
+  {
     name: 'problem reports written by the learner, with pictures',
     keys: ['bunki-maintenance-reports-v1'],
     kind: 'database',

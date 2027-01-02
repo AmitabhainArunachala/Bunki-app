@@ -14,7 +14,19 @@ import {
 } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { KEY, parse, type Ask, type Book } from '../src/index';
+import {
+  dayOf,
+  emptyBook,
+  KEY,
+  noteWritten,
+  open,
+  parse,
+  put,
+  signed,
+  type Ask,
+  type Book,
+  type Page as JournalPage,
+} from '../src/index';
 
 /** Set to a folder, the test leaves a picture of every state there. */
 const PICTURES = process.env['BUNKI_JOURNAL_PICTURES'];
@@ -103,9 +115,9 @@ function branches(ask: Extract<Ask, { kind: 'lead' }>): string {
 /** The end of a page: a question for tomorrow, and where the gaps of a borrowed piece are. */
 const close = (ask: Extract<Ask, { kind: 'close' }>): string =>
   JSON.stringify({
-    question: ['それから、どうしましたか。', '町で何を見ましたか。'].find(
-      (q) => !ask.asked.includes(q),
-    ),
+    question:
+      ['それから、どうしましたか。', '町で何を見ましたか。'].find((q) => !ask.asked.includes(q)) ??
+      '',
     en: 'What then?',
     fits: ask.fits.map((_, i) => i + 1),
     open: ask.open.map(
@@ -196,6 +208,13 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
       '/': ['text/html; charset=utf-8', await readFile(at('../src/page/index.html'))],
       '/page.css': ['text/css; charset=utf-8', await readFile(at('../src/page/page.css'))],
       '/page.js': ['text/javascript; charset=utf-8', made.outputFiles[0]?.contents ?? ''],
+      '/nohelper': [
+        'text/html; charset=utf-8',
+        (await readFile(at('../src/page/index.html'), 'utf8')).replace(
+          '<html lang="ja">',
+          '<html lang="ja" data-helper="/absent/">',
+        ),
+      ],
     };
     server = createServer((q, a) => {
       const file = files[q.url ?? ''];
@@ -632,6 +651,160 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await second.locator('textarea').count()).toBe(0);
     await second.close();
   }, 30_000);
+
+  async function seedBook(rawBook: unknown): Promise<void> {
+    const tag = `seed-${Math.random()}`;
+    await page.addInitScript(
+      ([k, raw, t]) => {
+        if (sessionStorage.getItem(t as string) !== '1') {
+          localStorage.setItem(k as string, raw as string);
+          sessionStorage.setItem(t as string, '1');
+        }
+      },
+      [KEY, JSON.stringify(rawBook), tag],
+    );
+  }
+
+  it('advises from the book, and teaches a small lesson or leaves it', async () => {
+    const browserNow = await page.evaluate(() => Date.now());
+    const day = dayOf(new Date(browserNow));
+    const when = { at: browserNow, day };
+    let b = emptyBook();
+    const ids: string[] = [];
+    for (let i = 1; i <= 3; i += 1) {
+      const id = `coach-${engine}-${i}`;
+      ids.push(id);
+      const o = open(b, new Date(`${day}T09:00:0${i}Z`), id);
+      const text =
+        i === 3
+          ? '雨なので出かけました。駅のカフェに入りました。'
+          : `雨なので、${i}日目を過ごしました。`;
+      const putText = i === 3 ? 'ので' : 'ので';
+      const pageSeed: JournalPage = signed({
+        ...o.page,
+        day,
+        text,
+        pieces: [
+          {
+            ja: 'ので',
+            parts: [],
+            en: 'so',
+            level: 1,
+            put: putText,
+            way: 'click',
+            less: 0,
+            open: null,
+            points: ['link-sentences'],
+            cue: null,
+          },
+        ],
+        halves: [{ text, half: 'led' }],
+      });
+      const closed: JournalPage =
+        i === 3
+          ? {
+              ...pageSeed,
+              step: 'done',
+              looks: [
+                {
+                  quote: 'カフェに',
+                  better: 'カフェで',
+                  hint: 'どこ？',
+                  hintEn: 'Where?',
+                  why: 'で marks an action place.',
+                  point: 'ni-de-place',
+                  at: text.indexOf('カフェに'),
+                  tries: [],
+                  shown: true,
+                  also: null,
+                  again: null,
+                  stands: false,
+                },
+              ],
+            }
+          : { ...pageSeed, step: 'done' };
+      b = noteWritten(put(o.book, closed), closed, when);
+    }
+    const last = b.pages.at(-1)!;
+    await seedBook(b);
+    await page.reload();
+    await page.locator('.coach .advice').waitFor();
+    expect(await page.locator('.coach .advice').textContent()).toContain('ので');
+    expect(await page.locator('.coach .advice').textContent()).toContain('three');
+
+    const originalText = (await book()).pages.find((p) => p.id === last.id)!.text;
+
+    // the three-minute lesson from the writer's own sentences
+    await page.getByRole('button', { name: /Three minutes now/ }).click();
+    await page.locator('.pair-lines p').first().waitFor();
+    expect(await page.locator('.pair-lines p').count()).toBe(2);
+    await page.getByRole('button', { name: /^Next$|次へ/ }).click();
+    await page.getByText('How does it go on?').waitFor();
+    await page.locator('.lesson-card .foot button').first().click();
+    if (await page.getByText('Once more.').isVisible())
+      await page.locator('.lesson-card .foot button').nth(1).click();
+    await page.getByLabel('Finish this line alone').waitFor();
+    await page.getByLabel('Finish this line alone').fill('ので、一人で書きました。');
+    await page.getByRole('button', { name: /I wrote it/ }).click();
+    await page.locator('.own-lines .own-line').waitFor();
+    const afterLesson = await book();
+    const lp = afterLesson.pages.find((p) => p.id === last.id)!;
+    expect(lp.text).toBe(originalText);
+    expect(lp.ownLines?.length).toBeGreaterThanOrEqual(1);
+    expect(afterLesson.notes.some((n) => n.kind === 'offer' && n.event === 'alone')).toBe(true);
+    await page.getByRole('button', { name: /^Close$|とじる/ }).click();
+    expect(await page.getByRole('button', { name: /Three minutes now/ }).count()).toBe(0);
+    expect(afterLesson.notes.some((n) => n.kind === 'offer' && n.event === 'taken')).toBe(true);
+  }, 60_000);
+
+  it('keeps Not now across a restart', async () => {
+    // fresh book on today's page with borrowed pieces and one advice
+    const browserNow = await page.evaluate(() => Date.now());
+    const day = dayOf(new Date(browserNow));
+    let b = emptyBook();
+    for (let i = 1; i <= 3; i += 1) {
+      const id = `off-${engine}-${i}`;
+      const o = open(b, new Date(`${day}T10:00:0${i}Z`), id);
+      const text = '雪なので歩きました。';
+      const seed: JournalPage = signed({
+        ...o.page,
+        id,
+        day,
+        step: 'done',
+        text,
+        pieces: [
+          {
+            ja: 'ので',
+            parts: [],
+            en: 'so',
+            level: 1,
+            put: 'ので',
+            way: 'click',
+            less: 0,
+            open: null,
+            points: [],
+            cue: null,
+          },
+        ],
+      });
+      b = noteWritten(put(o.book, seed), seed, { at: browserNow, day });
+    }
+    await seedBook(b);
+    await page.reload();
+    await page.getByRole('button', { name: /Not now/ }).waitFor();
+    await page.getByRole('button', { name: /Not now/ }).click();
+    expect(await page.getByRole('button', { name: /Three minutes now/ }).count()).toBe(0);
+    await page.reload();
+    await page.locator('.coach .advice').waitFor();
+    expect(await page.getByRole('button', { name: /Three minutes now/ }).count()).toBe(0);
+
+    // with no helper, the advice still stands from the book alone
+    await page.goto(`${origin}nohelper`);
+    await page.locator('.coach .advice').waitFor();
+    expect(await page.getByRole('button', { name: /Three minutes now/ }).count()).toBe(0);
+    await page.goto(origin);
+    await page.locator('#sheet > *').first().waitFor();
+  }, 60_000);
 
   it('ran without a fault in the page', () => {
     expect(errors).toEqual([]);

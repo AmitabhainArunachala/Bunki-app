@@ -177,9 +177,58 @@ const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, valu
 const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
   was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
 const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(isPlain) ? book : null; };
+function journalReceipt(previous, here, text) {
+  const prior = parsed(previous);
+  const before = bookOf(here), after = bookOf(text);
+  const pages = new Map(before?.pages.map((p) => [p.id, p]));
+  const unchanged = Object.fromEntries(after.pages.filter((p) => same(p, pages.get(p.id)))
+    .map((p) => [p.id, before?.changed?.[p.id] ?? 0]));
+  const clocks = prior?.raw === text && here === text
+    ? { count: prior.count, unchanged: prior.unchanged }
+    : { count: before?.count ?? 0, unchanged };
+  return JSON.stringify({ id: globalThis.crypto.randomUUID(), ...clocks, raw: text });
+}
+
+/* The journal leaves a place for notices when it first opens. This device-only copy lets even
+ * a sleeping editor see what was restored if an old window has already saved over it. Reserve the
+ * space before touching the book. Only the complete notice counts, once per window. */
+function putBook(storage, key, here, text) {
+  const notice = `${key}.restore`;
+  const previous = storage.getItem(notice);
+  // A full browser may have refused the empty slot when the journal opened.
+  // Try once more after writing the book. Only a readable page can have an open editor.
+  if (previous === null) {
+    if (here !== text) keep(storage, key, text);
+    try {
+      if (bookOf(text).pages.some((page) => Array.isArray(page.looks) && Array.isArray(page.more)) &&
+          storage.getItem(key) === text && storage.getItem(notice) === null)
+        keep(storage, notice, journalReceipt(previous, here, text));
+    } catch {
+      // Without a notice the journal joins both copies and offers the other draft.
+    }
+    return;
+  }
+  const receipt = journalReceipt(previous, here, text);
+  const pending = '?' + receipt;
+  try {
+    keep(storage, notice, pending);
+    if (storage.getItem(key) !== here) throw new Error('not-kept');
+    if (here !== text) keep(storage, key, text);
+    keep(storage, notice, receipt);
+  } catch (error) {
+    if (storage.getItem(notice) === pending) {
+      if (here !== null && storage.getItem(key) === text && here !== text) keep(storage, key, here);
+      keep(storage, notice, previous);
+    }
+    throw error;
+  }
+}
 function putOne(storage, key, text, { what, how, match }, srs) {
   const here = storage.getItem(key);
-  if (here === text) return;
+  if (here === text) {
+    if (how === 'book' && bookOf(text)) putBook(storage, key, here, text);
+    return;
+  }
   if (how === 'aside') return void setAside(storage, match[1], text, what !== 'journal');
   if (how === 'ledger') {
     // an unreadable ledger travels too, but never into the place of one that can be read
@@ -200,14 +249,16 @@ function putOne(storage, key, text, { what, how, match }, srs) {
     const mine = here !== null && bookOf(here), theirs = bookOf(text);
     const layAside = (book) => setAside(storage, `${key}.unread.1`, book, false);
     if (!theirs) return void layAside(text); // on an empty device too: the live place is for a book that can be read
-    if (!mine) { if (here !== null) layAside(here); return void keep(storage, key, text); }
+    if (!mine) { if (here !== null) layAside(here); return putBook(storage, key, here, text); }
     // of two that part, the one from the file is laid aside
     const on = bookGoesOn(mine, theirs) ? mine : bookGoesOn(theirs, mine) ? theirs : null;
     if (!on) { layAside(text); throw new Error('apart'); }
     // what this device chose stays chosen; a book that was only opened has chosen nothing, and the file's choices stand
     const [first, then] = mine.pages.length || mine.notes?.length ? [mine, theirs] : [theirs, mine];
     const next = { ...on, habit: mine.habit ?? theirs.habit, led: first.led ?? then.led, level: first.level ?? then.level };
-    return void (same(next, mine) || keep(storage, key, JSON.stringify(next)));
+    if (!same(next, mine)) putBook(storage, key, here, JSON.stringify(next));
+    else if (bookGoesOn(theirs, mine)) putBook(storage, key, here, here);
+    return;
   }
   if (here === null) keep(storage, key, text);
 }

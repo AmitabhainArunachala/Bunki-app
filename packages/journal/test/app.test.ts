@@ -143,9 +143,8 @@ describe.each(engines)('the journal inside the app, %s', (engine, type) => {
       expect(await page.locator('.path').textContent()).toContain(
         'Today’s page is written and kept',
       );
-      expect(await page.locator('.morrow').textContent()).toContain(
-        'Next time begins with this line',
-      );
+      // nobody has read it, so no line of it is promised for the next time
+      expect(await page.locator('.morrow').textContent()).toBe('');
       await shot(page, 'phone-done');
       const kept = await book(page);
       // it was written alone, and the wish to be led is only waiting for a place where that works

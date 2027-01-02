@@ -1,16 +1,17 @@
-import type { Ask } from '../ask';
+import { here } from '../fade';
 import { named } from '../points';
 import { HOLE, met, ownDrill, waiting, standings, type Drill, type Standing } from '../record';
 import { same } from '../session';
-import type { Form, Verdict } from '../types';
+import type { Form, From, Told, Verdict } from '../types';
 import { passDrill, passVerdict } from '../wall';
-import { desk, draw, keep, now } from './desk';
+import { desk, draw, keep, mayQuote, now, pageOf, tell } from './desk';
 import { both, el } from './dom';
-import { say } from './line';
 
 /** A point that has come back, while it's being worked on. */
 export interface Going {
   s: Standing;
+  /** the page whose line it is, or is made after, and then the others that were in the question */
+  from: [From, ...From[]];
   /** null while it's being made */
   item: Drill | null;
   tried: string[];
@@ -21,27 +22,35 @@ export interface Going {
   judging: boolean;
 }
 
-const used: string[] = [];
-let ready: { key: string; as: Form; item: Promise<Drill | null> } | null = null;
+type Made = Pick<Going, 'from'> & { item: Drill };
+let used: Told[] = [];
+let ready: { s: Standing; as: Form; own: From; made: Promise<Made | null> } | null = null;
+
+/** A prepared exercise and a reply on its way belong to the previous book. */
+export function leavePractice(): void {
+  used = [];
+  ready = null;
+}
+
+const source = ({ place: { page } }: Standing): From => ({ page, seal: pageOf(page)?.seal });
 
 const line = (s: Standing): string => {
   const own = ownDrill(desk.book, s);
   return own === null ? '' : own.as === 'gap' ? own.line.replace(HOLE, own.answer) : own.answer;
 };
 
-async function make(s: Standing, as: Form): Promise<Drill | null> {
-  const ask: Ask = {
-    kind: 'drill',
-    page: line(s),
-    point: s.point,
-    as,
-    level: desk.book.level,
-    used: used.slice(-8),
-  };
-  const raw = await say(ask);
-  const item = raw === null ? null : passDrill(raw, as, s.point);
-  if (item) used.push(item.line || item.en);
-  return item;
+async function make(s: Standing, as: Form): Promise<Made | null> {
+  const own = source(s);
+  const { level } = desk.book;
+  const about = { kind: 'drill', on: null, point: s.point, as, level } as const;
+  const history = used;
+  const sent = tell({ ...about, page: { ja: line(s), from: [own] }, used: used.slice(-8) });
+  const raw = await sent?.raw;
+  const item = raw ? passDrill(raw, as, s.point) : null;
+  if (!sent || !item || used !== history) return null;
+  const from: Made['from'] = [own, ...sent.from];
+  used.push({ ja: item.line || item.en, from });
+  return { item, from };
 }
 
 const ORDER: readonly Form[] = ['gap', 'mend', 'turn', 'own'];
@@ -49,13 +58,16 @@ const after = (as: Form): Form => ORDER[(ORDER.indexOf(as) + 1) % ORDER.length] 
 
 /** The next one is made ahead of time, in silence, so that nobody waits for it. */
 function prepare(s: Standing, as: Form): void {
-  if (ready?.key === s.key && ready.as === as) return;
-  ready = { key: s.key, as, item: make(s, as) };
+  // the same point may have come back on another page since
+  const there = ready?.s.key === s.key && ready.as === as && mayQuote([ready.own]);
+  if (!there) ready = { s, as, own: source(s), made: make(s, as) };
 }
 
-const fresh = (s: Standing, item: Drill | null): Going => ({
+/** An exercise as it begins: one that was made, or the learner's own line. */
+const fresh = (s: Standing, own: Drill | null, made: Made | null = null): Going => ({
   s,
-  item,
+  from: made?.from ?? [source(s)],
+  item: made?.item ?? own,
   tried: [],
   hinted: false,
   right: undefined,
@@ -77,12 +89,14 @@ export function begin(s: Standing, as: Form = s.next): void {
 
 async function fetchOne(s: Standing, as: Form): Promise<void> {
   const going = desk.drill;
-  const waitingFor = ready?.key === s.key && ready.as === as ? ready.item : make(s, as);
+  prepare(s, as);
+  const coming = ready?.made;
   ready = null;
-  const item = (await waitingFor) ?? ownDrill(desk.book, s);
+  const made = (await coming) ?? null;
   if (desk.drill !== going) return;
-  desk.drill = item ? fresh(s, item) : null;
-  if (item) prepare(s, after(item.as));
+  const next = fresh(s, ownDrill(desk.book, s), made && mayQuote(made.from) ? made : null);
+  desk.drill = next.item && next;
+  if (next.item) prepare(s, after(next.item.as));
   draw();
 }
 
@@ -116,16 +130,14 @@ async function answer(g: Going, words: string): Promise<void> {
   if ([d.answer, ...d.others].some((a) => a !== '' && same(a, tried))) return settle(g, true);
   g.judging = true;
   draw();
-  const raw = await say({
-    kind: 'judge',
-    page: d.line,
-    point: g.s.point,
-    task: d.as === 'turn' ? `Say in Japanese: ${d.en}` : `${WHAT[d.as]?.[1] ?? ''} ${d.line}`,
-    answer: d.answer,
-    tried,
-  });
+  const of = (ja: string): Told => ({ ja, from: g.from });
+  const task = d.as === 'turn' ? `Say in Japanese: ${d.en}` : `${WHAT[d.as]?.[1] ?? ''} ${d.line}`;
+  const raw = await tell({
+    ...{ kind: 'judge', on: desk.page.id, point: g.s.point, tried: here(desk.page, tried) },
+    ...{ page: of(d.line), task: of(task), answer: of(d.answer) },
+  })?.raw;
   if (desk.drill !== g) return;
-  const v = raw === null ? null : passVerdict(raw);
+  const v = raw ? passVerdict(raw) : null;
   if (v?.fits) return settle(g, true, v);
   // a second try with the rule in view, and after that always the answer
   if (d.as !== 'own' && !g.hinted) {
@@ -222,8 +234,12 @@ export function drillCard(): HTMLElement | null {
     attr: { 'aria-label': en, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' },
   });
   input.maxLength = 160;
-  input.value = g.tried[g.tried.length - 1] ?? (d.as === 'mend' ? d.line : '');
+  input.value = g.tried.at(-1) ?? (d.as === 'mend' ? d.line : '');
   input.readOnly = g.judging;
+  desk.line = () =>
+    input.value && !(d.as === 'mend' && input.value === d.line)
+      ? { ja: input.value, target: g.s.key }
+      : null;
   const [before = '', behind = ''] = d.line.split(HOLE);
   const form = el('form', {
     on: {

@@ -1,12 +1,12 @@
-import type { Ask } from '../ask';
-import { aheadFor, comeAgain, grey, middle, phrases, veil, type Phrase } from '../fade';
+import { aheadFor, comeAgain, grey, here, middle, phrases, veil, type Phrase } from '../fade';
 import { waiting } from '../record';
+import { askedOn, readAs } from '../session';
 import { opener, ownLead } from '../steps';
 import { passBranches, putRight, rest, sameWords, word, type Choice } from '../tree';
-import type { Branch, Level, Mend, Taken, Way } from '../types';
-import { desk, keep, keepPage, now } from './desk';
+import type { Branch, From, Level, Mend, Taken, Told, Way } from '../types';
+import type { Lead } from '../wall';
+import { desk, keep, keepPage, mayQuote, now, tell } from './desk';
 import { both, el } from './dom';
-import { follow } from './line';
 
 /**
  * The tree of choices for somebody who is led. The page up to `root` is the trunk; `choices` are
@@ -16,14 +16,19 @@ import { follow } from './line';
  */
 interface Turn {
   text: string;
+  /** the page with the piece on it: as long as it's that, the piece can be taken back */
+  whole: string;
   /** how many pieces lay on the page then */
   pieces: number;
-  choices: Choice[];
+  choices: Offer[];
 }
 
+/** A choice with the earlier pages that were in the question it answers, or that it's quoted from. */
+type Offer = Choice & { from: From[] };
+
 let root = '';
-let choices: Choice[] = [];
-let shown: Choice | null = null;
+let choices: Offer[] = [];
+let shown: Offer | null = null;
 let mend: Mend | null = null;
 let silent = false;
 let hidden = false;
@@ -53,6 +58,8 @@ interface Stream {
   raw: string;
   done: boolean;
   page: string;
+  /** the earlier pages that are in the question */
+  from: From[];
   stop: AbortController;
   hear: () => void;
 }
@@ -60,36 +67,29 @@ const streams = new Map<string, Stream>();
 let current: Stream | null = null;
 const keyOf = (page: string): string => `${desk.lead?.ja ?? ''}\n${page}`;
 
-function ask(
-  page: string,
-  how: { question: string | null; used?: string[]; typed?: boolean },
-): Stream {
+function ask(page: Told, question: Told | null, used: Told[] = [], byHand = false): Stream {
   const { book } = desk;
-  const what: Ask = {
-    kind: 'lead',
-    page,
-    question: how.question,
-    asked: desk.page.asked.slice(-12),
-    level: book.level,
-    weave: waiting(book, now().day)[0]?.point ?? null,
-    used: how.used ?? [],
-    typed: how.typed ?? false,
-    again: comeAgain(past, desk.page),
-    middle: middle(book),
-  };
-  const s: Stream = {
-    raw: '',
-    done: false,
-    page,
-    stop: new AbortController(),
-    hear: () => undefined,
-  };
-  void follow(what, s.stop.signal, (soFar) => {
+  const stop = new AbortController();
+  const s: Stream = { raw: '', done: false, page: page.ja, from: [], stop, hear: () => undefined };
+  const hear = (soFar: string): void => {
     s.raw = soFar;
     s.hear();
-  }).then((whole) => {
+  };
+  const sent = tell(
+    {
+      ...{ kind: 'lead', on: desk.page.id, page, question, used, typed: byHand },
+      asked: askedOn(book, desk.page).slice(-12),
+      level: book.level,
+      weave: waiting(book, now().day)[0]?.point ?? null,
+      again: comeAgain(past, desk.page),
+      middle: middle(book),
+    },
+    { signal: stop.signal, hear },
+  );
+  s.from = sent?.from ?? [];
+  void (sent?.raw ?? Promise.resolve(null)).then((end) => {
     s.done = true;
-    if (!whole) for (const [k, v] of streams) if (v === s) streams.delete(k);
+    if (end === null) for (const [k, v] of streams) if (v === s) streams.delete(k);
     s.hear();
   });
   return s;
@@ -105,34 +105,41 @@ function only(...keep: (Stream | null)[]): void {
 }
 
 /** The one that stands on the sheet first: of the writer's depth, and with as much to see as there is. */
-const first = (): Choice | null => {
+const first = (): Offer | null => {
   const most = [...choices].sort((a, b) => lessOf(a) - lessOf(b));
   return most.find((c) => c.level === desk.book.level && lessOf(c) < 3) ?? most[0] ?? null;
 };
 
 /** A piece of an earlier day is that very piece again, or its open places would be somewhere else. */
-function asBefore(c: Choice): Choice {
+function asBefore(c: Offer): Offer {
   const p = before(c);
-  return p ? { ...c, ja: p.ja, parts: p.parts, en: p.en } : c;
+  return p ? { ...c, ja: p.ja, parts: p.parts, en: p.en, from: [...c.from, ...p.from] } : c;
 }
 
-function listen(s: Stream, there: Choice[]): void {
+function listen(s: Stream, there: Offer[]): void {
   current = s;
   s.hear = () => {
     if (current !== s) return;
-    const b = passBranches(s.raw, s.page, s.done);
-    if (b.question && b.question.ja !== desk.lead?.ja) setQuestion(b.question);
+    // once a page that is in the question may not be quoted any more, it's as if nobody had answered
+    const raw = mayQuote(s.from) ? s.raw : '';
+    const b = passBranches(raw, s.page, s.done);
+    if (b.question && b.question.ja !== desk.lead?.ja) pose({ ...b.question, from: s.from });
     if (b.mend && typed && !letGo.has(b.mend.quote + b.mend.better)) mend = b.mend;
     // what already stands there stays where it is, and no column gets longer than three
-    const come = b.choices.filter((c) => !there.some((x) => sameWords(x, c))).map(asBefore);
+    const come = b.choices
+      .filter((c) => !there.some((x) => sameWords(x, c)))
+      .map((c) => asBefore({ ...c, from: s.from }));
     choices = there.map((c) => {
       const same = b.choices.find((x) => sameWords(x, c));
-      return same && same.then.length > 0 ? { ...c, then: same.then } : c;
+      return same && same.then.length > 0
+        ? { ...c, then: same.then, from: [...c.from, ...s.from] }
+        : c;
     });
     for (const c of come)
       if (choices.filter((x) => x.level === c.level).length < 3) choices.push(c);
-    silent = s.done && s.raw === '';
-    if (s.done && !b.question && asking) setQuestion(ownLead(desk.page.asked, desk.book.level));
+    silent = s.done && raw === '';
+    if (s.done && !b.question && asking)
+      pose({ ...ownLead(desk.page.asked, desk.book.level), from: [] });
     if (s.done) asking = false;
     if (s.done && choices.length === 0) fallBack();
     const was = shown;
@@ -154,16 +161,25 @@ function fallBack(): void {
     ...p,
     level: 1 as const,
     then: [],
+    from: [],
   }));
 }
 
-function setQuestion(q: { ja: string; en: string }): void {
-  desk.lead = { ...q, start: '', words: ownLead(desk.page.asked, desk.book.level).words };
-  keepPage({ ...desk.page, asked: [...desk.page.asked, q.ja] });
-  head?.replaceChildren(both(q.ja, q.en));
+/**
+ * A question stands over the page from now on, and the page keeps it with where it comes from: the
+ * page itself, and the others. Over a page that was marked meanwhile none is put any more.
+ */
+function pose({ ja, en, from, ...own }: Told & Pick<Lead, 'en'> & Partial<Lead>): void {
+  if (desk.page.care) return;
+  const { words } = ownLead(desk.page.asked, desk.book.level);
+  desk.lead = { start: '', words, ...own, ja, en, from };
+  const { asked, asks = [] } = desk.page;
+  const q = { ja, from: [readAs(desk.page), ...from] };
+  keepPage({ ...desk.page, asked: [...asked, ja], asks: [...asks, q] });
+  head?.replaceChildren(both(ja, en));
 }
 
-function grow(page: string, there: Choice[], used: string[] = []): void {
+function grow(page: string, there: Offer[], used: Offer[] = []): void {
   asking = false;
   root = page;
   choices = there;
@@ -172,8 +188,8 @@ function grow(page: string, there: Choice[], used: string[] = []): void {
   hidden = false;
   const key = keyOf(page);
   let s = used.length === 0 ? streams.get(key) : undefined;
-  if (!s) {
-    s = ask(page, { question: desk.lead?.ja ?? null, used, typed });
+  if (!s || !mayQuote(s.from)) {
+    s = ask(here(desk.page, page), desk.lead, used, typed);
     streams.set(key, s);
   }
   only(s);
@@ -186,20 +202,18 @@ function grow(page: string, there: Choice[], used: string[] = []): void {
  */
 export function beginLead(): void {
   past = phrases(desk.book, now().day);
-  let there: Choice[] = [];
-  if (!desk.lead) {
+  let there: Offer[] = [];
+  if (!desk.lead || !mayQuote(desk.lead.from)) {
     const { page, book } = desk;
     const first = page.asked.length === 0;
     const left = first && page.text === '' ? aheadFor(book, page) : null;
     const own = first ? opener(book.pages.length, book.level) : ownLead(page.asked, book.level);
-    desk.lead = left ? { ...left, start: '', words: own.words } : { ...own };
     there = (left?.fits ?? []).flatMap((ja) => {
       const p = past.find((x) => x.ja === ja && !x.known);
-      return p ? [{ ja, parts: p.parts, en: p.en, level: p.level, then: [] }] : [];
+      return p ? [{ ...p, then: [] }] : [];
     });
-    keepPage({ ...desk.page, asked: [...desk.page.asked, desk.lead.ja] });
+    pose({ ...own, from: [], ...(left && { ...left, start: '' }) });
   }
-  head?.replaceChildren(both(desk.lead.ja, desk.lead.en));
   trail = [];
   mend = null;
   typed = desk.page.text !== '';
@@ -213,7 +227,7 @@ function another(): void {
   mend = null;
   asking = true;
   head?.replaceChildren(both('考えています……', 'Thinking of another question'));
-  const s = ask(root, { question: null, typed });
+  const s = ask(here(desk.page, root), null, [], typed);
   streams.set(`?${Date.now()}`, s);
   only(s);
   listen(s, []);
@@ -221,6 +235,9 @@ function another(): void {
 
 export function leaveTree(): void {
   only();
+  streams.clear();
+  past = [];
+  ahead = null;
   window.clearTimeout(pause);
   current = null;
   desk.lead = null;
@@ -261,29 +278,42 @@ function put(b: Branch, level: Level, by: Way, written = b.ja): Taken {
   };
 }
 
-/** Up the tree by one piece, or by two. `written` is the page when the piece was typed to its end. */
-function take(c: Choice, by: Way, and: Branch | null = null, written: string | null = null): void {
+/** What was typed is the beginning of this very piece, which takes it up. Of a word nothing is sure. */
+const begins = (c: Choice, text: string): boolean =>
+  text.startsWith(root) &&
+  rest(c, text.slice(root.length)) !== null &&
+  !/[a-zａ-ｚ]$/iu.test(text.slice(root.length));
+
+/**
+ * Up the tree by one piece, or by two. `written` is the page when the piece was typed to its end. A
+ * piece goes where it was made for, or else behind all that stands on the page by now.
+ */
+function take(c: Offer, by: Way, and: Branch | null = null, written: string | null = null): void {
+  if (!mayQuote(c.from)) return drawTree();
+  if (written === null && !begins(c, desk.page.text)) root = desk.page.text;
   const n = desk.page.pieces.length;
-  trail.push({ text: root, choices, pieces: n });
-  if (c.level !== desk.book.level) keep({ ...desk.book, level: c.level });
-  const whole = root + c.ja;
-  const next: Choice[] = (and ? [] : c.then).map((p) => ({ ...p, level: c.level, then: [] }));
+  const whole = written ?? root + c.ja;
+  const next: Offer[] = c.then.map((p) => ({ ...p, level: c.level, then: [], from: c.from }));
   const pieces = [...desk.page.pieces, put(c, c.level, by, written?.slice(root.length))];
+  trail.push({ text: root, whole, choices, pieces: n });
+  const text = whole + (and?.ja ?? '');
   if (and) {
-    const others = c.then.map((p) => ({ ...p, level: c.level, then: [] }));
-    trail.push({ text: whole, choices: others, pieces: n + 1 });
+    trail.push({ text: whole, whole: text, choices: next, pieces: n + 1 });
     pieces.push(put(and, c.level, by));
   }
+  if (c.level !== desk.book.level) keep({ ...desk.book, level: c.level });
   keepPage({ ...desk.page, pieces });
   typed = false;
   mend = null;
-  const text = and ? whole + and.ja : (written ?? whole);
   if (written === null) write(text);
-  grow(text, next);
+  grow(text, and ? [] : next);
 }
 
+/** The last piece can be taken back as long as nothing else was written since. */
+const canGoBack = (): boolean => trail.at(-1)?.whole === desk.page.text;
+
 function backOne(): void {
-  const t = trail.pop();
+  const t = canGoBack() ? trail.pop() : undefined;
   if (!t) return;
   typed = false;
   mend = null;
@@ -332,8 +362,9 @@ export function typedOn(open: boolean): void {
   if (left !== null && since !== '' && shown && ahead !== root + shown.ja) {
     // somebody is typing this one: what follows is fetched meanwhile
     ahead = root + shown.ja;
+    const { from } = here(desk.page, ahead);
     if (!streams.has(keyOf(ahead)))
-      streams.set(keyOf(ahead), ask(ahead, { question: desk.lead?.ja ?? null }));
+      streams.set(keyOf(ahead), ask({ ja: ahead, from: [...from, ...shown.from] }, desk.lead));
   }
   if (left === null) {
     typed = true;
@@ -403,7 +434,7 @@ const press = (go: () => void) => ({
 });
 
 let resting = 0;
-function card(c: Choice): HTMLElement {
+function card(c: Offer): HTMLElement {
   return el(
     'button',
     {
@@ -435,6 +466,8 @@ const ROWS: readonly [Level, string, string][] = [
 
 function drawTree(): void {
   if (!ghost || !box || !area) return;
+  choices = choices.filter((c) => mayQuote(c.from));
+  if (shown && !choices.includes(shown)) shown = first();
   const left = hidden ? null : match();
   const since = desk.page.text.startsWith(root) ? desk.page.text.slice(root.length) : null;
   ghost.replaceChildren(
@@ -524,14 +557,14 @@ function drawTree(): void {
       { className: 'turns' },
       el(
         'button',
-        { set: { disabled: trail.length === 0 }, on: press(backOne) },
+        { set: { disabled: !canGoBack() }, on: press(backOne) },
         both('ひとつ戻る', 'Back one'),
       ),
       el(
         'button',
         {
           set: { disabled: busy },
-          on: press(() => grow(desk.page.text, [], since === '' ? choices.map((x) => x.ja) : [])),
+          on: press(() => grow(desk.page.text, [], since === '' ? choices : [])),
         },
         both('ほかの案', 'Other choices'),
       ),
@@ -555,7 +588,7 @@ export function hang(sheet: HTMLTextAreaElement, after: () => void): Led {
   sheet.addEventListener('compositionend', () => window.setTimeout(() => typedOn(false)));
   sheet.setAttribute('aria-describedby', 'along');
   head = el('p', { className: 'ask', attr: { 'aria-live': 'polite' } });
-  if (desk.lead) head.append(both(desk.lead.ja, desk.lead.en));
+  if (desk.lead && mayQuote(desk.lead.from)) head.append(both(desk.lead.ja, desk.lead.en));
   ghost = el('div', { className: 'ghost', lang: 'ja', attr: { 'aria-hidden': 'true' } });
   box = el('section', { className: 'tree', attr: { 'aria-label': 'What can come next' } });
   drawTree();
