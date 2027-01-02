@@ -43,7 +43,7 @@ import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStruct
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
+import { repaintReaderJoins, archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, fitSealLists, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -11016,6 +11016,10 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     ...(kanjiOnly ? { kanjiOnly: true } : {}), ...(readMiss ? { readMiss: true } : {}) };
   const entryNode = record ? { t: 'word', id: token.b, ...(record.seq ? { seq: record.seq, reading: record.r } : {}) }
     : hasKanjiEntry ? { t: 'kanji', id: text } : null;
+  if (context.readerToken && entryNode?.t === 'word' && !D.senseSidecar) {
+    entryNode.from = context.from;
+    (D.waitingReaderSenses ||= new WeakMap()).set(entryNode, context.readerToken);
+  }
   // Ladder · the English under the word: the gloss its box leads with (the record above; R4: boxLeadGloss), a lone kanji's
   // meaning, or nothing
   const english = record?.m?.length ? boxLeadGloss(record) : (context.kanjiOnly || hasKanjiEntry) ? String(D.kanji[text]?.m || '').toLowerCase() : '';
@@ -14825,8 +14829,9 @@ function ensureSenseSidecar(retry = true) {
         return null;
       }
       D.senseSidecar = rows;
+      const joins = S.view === 'reader' ? readerTokenPainters.get('senses')?.() : null;
       if (S.taken?.some(item => item.readerPending)) warmReaderCards();
-      if (D.waitingReaderSenses) void restoreReaderSense(S.stack.at(-1), refreshWordSheet);
+      if (D.waitingReaderSenses) void restoreReaderSense(S.stack.at(-1), refreshWordSheet, joins);
       return rows;
     });
   return senseSidecarPromise;
@@ -14909,6 +14914,7 @@ function reserveSenseRoom(said, g) {
  * finger may be on is replaced (a slip drawn again detaches the word's own button). Whether it could: an expression
  * read whole, another entry, or a slip of another shape (te-form lines, a wait, a miss) is drawn again instead. */
 function sensePatch(slip, token, door, anchor = null) {
+  if (anchor?.isConnected === false && readerTokenDoors.get(anchor)?.followJoin) return true; // joined word owns this slip
   const choice = senseChoice(token, door);
   const wait = slip.querySelector('.mini-gloss[data-sense-wait]');
   // nothing to bring it up to: a slip still at its placeholder is drawn again, with the word's own meaning
@@ -15217,8 +15223,8 @@ function wireTokenGestures(span, token, index, p) {
     if (D.senseSidecar === null) void ensureSenseSidecar();
     Promise.resolve(readyTokenReading(token)).then(() => ensureSense(token, readingTokenEntry(token))).catch(() => {});
   };
-  const quickLook = (modality = 'pointer', { restore = false, demo = false } = {}) => activateWordLadder(span, {
-    surface: displayPairs(token).map(pair => pair.t).join(''), reading: token.r, modality, restore, demo,
+  const quickLook = (modality = 'pointer', { restore = false, demo = false, redo = false } = {}) => activateWordLadder(span, {
+    surface: displayPairs(token).map(pair => pair.t).join(''), reading: token.r, modality, restore, demo, redo,
     reveal: () => { setReaderTake(token.b, index, p.id); markReaderReading(index); senseAhead(); },
     clearReveal: () => clearReaderReadings(),
     readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index) || (S.dials.furigana === 1 && aboveLearnerLevel(token.b)),
@@ -15326,11 +15332,13 @@ function wireLookupToken(span, token, index, p, lookupContext, named) {
     if (!restore) SENSE_GAVE_UP.delete(token);
     if (!restore && D.senseSidecar === null) void ensureSenseSidecar();
     await prepare();
+    if (!span.isConnected) return door.followJoin?.(modality, { restore });
     setReaderTake(token.b || text, index, p.id);
-    return openJapaneseLookup(span, text, { ...lookupContext, ...answer, from, restore, surface: printed, surfaceReading: token.r,
+    const result = await openJapaneseLookup(span, text, { ...lookupContext, ...answer, from, restore, readerToken: token, surface: printed, surfaceReading: token.r,
       ...readingRung,
       sentence: () => readerSentenceRow(sentence(), index, token.readerSourceEnd ?? index),
       focusPopup: modality === 'keyboard', wordNote: readerWordNote(p, token) });
+    return !result && door.followJoin ? door.followJoin(modality, { restore }) : result;
   };
   span.addEventListener('click', (event) => {
     if (event.detail !== 0 && Date.now() < swallowClickUntil) return;
@@ -16585,13 +16593,10 @@ function renderReader(main) {
     main.append(dials); main.classList.add('has-dials');
   }
 
-  // a narrated article's listen door, open: one tap to hear the article, one tap to stop (folded, it is in the head);
-  // above it, G5's 層 mark (the only way into the layers)
   if (listenRow.dataset.open !== 'false') main.append(listenRow);
   // 層 rests at the foot, where it is in reach at any scroll: it opens the layers of the paragraph at the reading line
   // (John, 2026-10-15). For a night (2026-11-23) it was a third tool in the article's head and scrolled away with it.
   main.append(readerLayersMark());
-  // the sentence's actions live in the word popup and the word menu: no bar floats over the text (#18)
 
   const reader = el('div', 'reader');
   reader.id = 'reader';
@@ -16606,24 +16611,17 @@ function renderReader(main) {
 
   const paraBreaks = new Set(p.paras || []);
   const readingAnnotations = phoneticAnnotationIndices(p.tokens);
-  // the shared learner model, visible in the text itself: words on the
-  // memorize list carry a quiet under-ink — deeper when the card is due
-  // right now. The reader and the review pile never disagree about what
-  // you are learning, because they read the same store.
+  // The review pile also decides the reader's underlines and due marks.
   const learning = new Set();
   for (const t of S.taken) if (t.t === 'word') learning.add(t.id);
   const dueNow = new Date();
   // M10 · on the "on touch" dial a word harder than the learner's level shows its reading from the start
   const levelReadings = S.dials.furigana === 1 ? learnerLevel() : null;
-  // N2 · whatever brought the text here, its te-form auxiliaries are marked before any of its words is drawn; R3 · and
-  // every word's place in it (markSenseContext)
   markTeFormAuxiliaries(p.tokens);
   markSenseContext(p.tokens, p.id);
   const crossRefs = glossaryCrossRefPlan(p);
   let group = null;
   reader.sentenceGroups = new Map();
-  // set when the token just placed reaches FORWARD for what completes it — a numeral for its
-  // counter, a 接頭辞 for its stem
   let groupHolds = false;
   let para = 0;
   let prevToken = null;
@@ -16648,48 +16646,16 @@ function renderReader(main) {
     clear: () => clearReaderReadings(),
     register: (i, repaint) => readerTokenPainters.set(i, repaint),
   });
-  for (const { index, token } of drawn) {
-    if (index > 0 && paraBreaks.has(index)) {
-      reader.append(el('span', 'para-break'));
-      group = null;
-      groupHolds = false;
-      prevToken = null;
-      para += 1;
-    }
-    if (!token.s) continue;
-    if (crossRefs) {
-      const refTarget = crossRefs.doors.get(index);
-      if (refTarget) {
-        const refDoor = el('button', 'sent-door glossary-ref', '▷');
-        refDoor.type = 'button';
-        refDoor.dataset.glossaryRef = refTarget.id;
-        refDoor.setAttribute(
-          'aria-label',
-          tx(`用語集「${refTarget.title}」をひらく`, `open the glossary entry ${refTarget.title}`),
-        );
-        refDoor.addEventListener('click', () => openPassage(refTarget.id));
-        if (S.dials.spacing === 2 && group) group.append(refDoor);
-        else reader.append(refDoor);
-      }
-      if (crossRefs.skip.has(index)) continue;
-    }
+  const drawWord = (token, index, paragraph) => {
     const particle = !token.c && token.p !== '助動詞' ? PARTICLE_BY_SURFACE[token.s] : null;
-    // A name is exactly what a learner cannot read. The `c` flag comes from
-    // the GRADER, whose 固有名詞/数詞 exclusion means "do not count this as a
-    // content word" — a readability rule that was doing double duty as the
-    // reader's interactivity law, leaving 知床半島 and 藤田譲瑠チマ as dead
-    // text with no reading, no gloss, no 覚える (E3 round-A, reader lens).
-    // Any token written with kanji that carries a reading is now a door,
-    // whatever the grader thinks of it; punctuation and bare kana are not.
+    // The grader excludes names and numerals. They still need lookup and readings.
     const namedReading =
       !token.c && !particle && !!token.r && /[一-鿌々〆ヶ]/.test(String(token.s || ''));
     // A name whose reading the dial leaves to reveal shows it while it is the touched word (触れて).
     // Every Japanese token still opens lookup, including names already shown in kana.
     const namedDoor = namedReading && S.dials.furigana !== 2 && displayPairs(token).some((pair) => pair.r);
     const interactive = !readingAnnotations.has(index) && (!!token.c || !!particle || namedDoor || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || ''));
-    // its own class: a door, but never mistaken for a graded content word —
-    // the app and its verifiers both select on .tok.content, and a name with
-    // no dictionary entry answering to that name breaks both
+    // Names never count as graded .tok.content.
     const span = el(
       'span',
       readingAnnotations.has(index) ? 'tok annotation' : token.c ? 'tok content' : namedReading ? 'tok named' : 'tok plain',
@@ -16717,7 +16683,7 @@ function renderReader(main) {
       span.dataset.targetKind = 'particle';
       span.setAttribute('aria-haspopup', 'dialog');
     }
-    if (interactive) span.dataset.para = String(para);
+    if (interactive) span.dataset.para = String(paragraph);
     if (S.revealed && S.revealed.has(index)) span.classList.add('lit');
     // the word last tapped wears the one vermilion accent: current
     if (S.readerTake?.p === p.id && S.readerTake.index === index) span.classList.add('tok-current');
@@ -16756,6 +16722,43 @@ function renderReader(main) {
       }
       rendered = wrapper;
     }
+    return { rendered, interactive, span, namedReading };
+  };
+  if (!D.senseSidecar) readerTokenPainters.set('senses', () => {
+    readerTokenPainters.delete('senses');
+    if (!reader.isConnected || passage() !== p) return;
+    return repaintReaderJoins(reader, p, readerRenderedTokens(p, crossRefs), {
+      drawWord, painters: readerTokenPainters, doors: readerTokenDoors, rovers: proseWordRovers,
+      visit: () => ladderVisit, gloss: glossReaderToken, moveSlip: (span) => { miniAnchor = span; },
+      ladderPages, heroSource, afterPress: ladderPointers.size ? afterPressLands : null,
+    });
+  });
+  for (const { index, token } of drawn) {
+    if (index > 0 && paraBreaks.has(index)) {
+      reader.append(el('span', 'para-break'));
+      group = null;
+      groupHolds = false;
+      prevToken = null;
+      para += 1;
+    }
+    if (!token.s) continue;
+    if (crossRefs) {
+      const refTarget = crossRefs.doors.get(index);
+      if (refTarget) {
+        const refDoor = el('button', 'sent-door glossary-ref', '▷');
+        refDoor.type = 'button';
+        refDoor.dataset.glossaryRef = refTarget.id;
+        refDoor.setAttribute(
+          'aria-label',
+          tx(`用語集「${refTarget.title}」をひらく`, `open the glossary entry ${refTarget.title}`),
+        );
+        refDoor.addEventListener('click', () => openPassage(refTarget.id));
+        if (S.dials.spacing === 2 && group) group.append(refDoor);
+        else reader.append(refDoor);
+      }
+      if (crossRefs.skip.has(index)) continue;
+    }
+    let { rendered, span, interactive, namedReading } = drawWord(token, index, para);
     rendered = calendar.put(index, rendered, interactive ? span : null);
     if (!rendered) {
       prevToken = token;
@@ -16763,12 +16766,8 @@ function renderReader(main) {
       continue;
     }
     if (S.dials.spacing === 2) {
-      // 文節 by part of speech, never by the grader's c flag alone (PR #77 1398bc2c): keyed on c
-      // the dial shattered every date into [2005] [年7] [月14日、] and split 第29回. A phrase
-      // opens at a content word, a name, a numeral or a 接頭辞 — never at a 接尾辞, which
-      // belongs to what precedes it — and a numeral or 接頭辞 holds it open for what completes
-      // it. Nothing here reads the ふりがな dial. The tokenizer splits kanji numerals one
-      // character a token, so they count as numerals too, or 二〇二六年八月 fell apart per digit.
+      // 文節 follow part of speech, independently of grading and furigana. A suffix stays
+      // with its stem, a prefix or numeral (including kanji digits) with what follows.
       const pos = String(token.p || '');
       const suffix = pos === '接尾辞';
       const prefix = pos === '接頭辞';

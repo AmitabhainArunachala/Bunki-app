@@ -938,13 +938,108 @@ function readerEntryNode(token, index, p) {
   return node;
 }
 
+/** Only a reviewed compound can change after the first paint. Use the same word builder,
+ * leaving paragraphs, unrelated doors, sentence playback and the return stack mounted. */
+function repaintReaderJoins(reader, p, rows, {
+  drawWord, painters, doors, rovers, visit, gloss, moveSlip, ladderPages, heroSource, afterPress,
+}) {
+  const joins = new Map();
+  const changes = rows.filter(({ index, token }) => token.c && token.readerSourceEnd > index && !reader.sentenceGroups.has(index));
+  if (!changes.length) return joins;
+  const paint = (pending) => {
+    if (!reader.isConnected || S.view !== 'reader' || S.passageId !== p.id) return;
+    const selection = window.getSelection?.();
+    const held = [];
+    let anchor = window.scrollY > 0 && [...reader.querySelectorAll('.tok[data-index]')]
+      .find(node => node.getBoundingClientRect().bottom > 0);
+    const top = anchor && anchor.getBoundingClientRect().top;
+    for (const { index, token } of pending) {
+      const pieces = [];
+      for (let at = index; at <= token.readerSourceEnd; at++) {
+        const node = reader.querySelector(`.tok[data-index="${at}"]`);
+        if (node) pieces.push(node);
+      }
+      if (pieces.length !== token.readerSourceEnd - index + 1 || pieces.some(node => !node.closest('.token-door'))) continue;
+      // Never replace a native selection's endpoints. Retry just the held words when it moves.
+      if (selection && !selection.isCollapsed && pieces.some(node => selection.containsNode(node, true))) {
+        held.push({ index, token });
+        continue;
+      }
+      const marked = S.readerTake;
+      if (marked?.p === p.id && marked.index >= index && marked.index <= token.readerSourceEnd)
+        S.readerTake = { ...marked, index, id: token.b };
+      for (const node of pieces) {
+        const at = Number(node.dataset.index);
+        painters.delete(at);
+        if (S.revealed?.delete(at)) S.revealed.add(index);
+        if (S.glossed?.delete(at)) S.glossed.add(index);
+      }
+      const { rendered, span } = drawWord(token, index, pieces[0].dataset.para);
+      if (pieces.includes(anchor)) anchor = span;
+      const focused = pieces.includes(document.activeElement);
+      if (pieces.some(node => node.hasAttribute('data-speaking'))) span.dataset.speaking = '';
+      const door = doors.get(span);
+      for (const [offset, node] of pieces.entries()) {
+        // A lookup can still be waiting on its first dictionary request.
+        const old = doors.get(node);
+        if (old) old.followJoin = (modality, options) => {
+          const active = visit()?.anchor;
+          if (!active || active === span) return door.quickLook(modality, options);
+        };
+        const wrapper = node.closest('.token-door');
+        if (offset) wrapper.remove();
+        else wrapper.replaceWith(rendered);
+      }
+      rovers.get(span.closest('[data-prose-roving]'))?.retire(span);
+      if (focused) span.focus({ preventScroll: true });
+      // A dive parks the visit on the page. Back uses that very visit's anchor and openStage.
+      const current = [visit(), ...S.stack.map(page => ladderPages.get(page))]
+        .find(owner => pieces.includes(owner?.anchor));
+      for (const page of S.stack) if (pieces.includes(heroSource.get(page))) heroSource.set(page, span);
+      if (S.dialogInvoker?.kind === 'reader-lookup' && pieces.some(node => node.dataset.index === S.dialogInvoker.index))
+        S.dialogInvoker = { kind: 'reader-token', index: span.dataset.index, targetKind: 'word' };
+      if (!current) continue;
+      current.anchor = span;
+      current.surface = token.s;
+      current.reading = token.r;
+      span.dataset.ladderRung = current.rung;
+      if (current.clearGloss) current.clearGloss = gloss(index);
+      const reopen = () => door.quickLook('programmatic', { restore: true, redo: true });
+      if (current.rung === 'page') current.openStage = reopen;
+      else if (current.rung === 'stage') {
+        moveSlip(span);
+        reopen();
+      }
+    }
+    if (held.length) document.addEventListener('selectionchange', () => paint(held), { once: true });
+    if (anchor?.isConnected) {
+      const delta = anchor.getBoundingClientRect().top - top;
+      if (Math.abs(delta) > 0.5) window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+  };
+  for (const row of changes)
+    for (let at = row.index; at <= row.token.readerSourceEnd; at++) joins.set(p.tokens[at], row);
+  // Let the current click land on the same element that received the press.
+  if (afterPress) afterPress(() => paint(changes));
+  else paint(changes);
+  return joins;
+}
+
 /** A late article answer can correct a general reading without opening a second page. */
-async function restoreReaderSense(node, refresh) {
+async function restoreReaderSense(node, refresh, joins) {
   const token = D.waitingReaderSenses.get(node);
   if (!token || (node.readerChoice && (!node.readerPending || node.readerChoice.requested)) || node.t !== 'word') return;
   const { passage, index } = node.from;
   const p = D.passages.find((item) => item.id === passage);
   const current = () => S.stack.at(-1) === node && S.view === 'reader' && S.passageId === passage && p?.tokens?.[index] === token;
+  const joined = joins?.get(token);
+  if (joined && current()) {
+    const named = readerEntryNode(joined.token, joined.index, p);
+    for (const key of ['readerPending', 'readerChoice', 'seq', 'reading', 'dictionaryResolvedSeq', 'sense']) delete node[key];
+    Object.assign(node, named);
+    refresh(node);
+    return;
+  }
   const row = D.senseSidecar[passage]?.[index];
   if (!current() || (!node.readerPending && !Array.isArray(row))) return;
   try { await ensureSense(token, readingTokenEntry(token)); } catch { return; }
@@ -1257,4 +1352,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { repaintReaderJoins, archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, restoreReaderSense, readerSaveEntry, warmReaderCards, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
